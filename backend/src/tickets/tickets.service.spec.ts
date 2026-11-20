@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -304,7 +304,9 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
   let writeContractMock: jest.Mock;
   let waitForTransactionReceiptMock: jest.Mock;
   let queryBuilderExecuteMock: jest.Mock;
+  let orderManagerQuery: jest.Mock;
 
+  const organizerUserId = 99;
   const ownerWallet = '0xAbCdEf0123456789AbCdEf0123456789AbCdEf01';
   const validNik = '3578012345670001';
   const validNikHash = keccak256(stringToBytes(validNik));
@@ -372,6 +374,10 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
 
   beforeEach(async () => {
     queryBuilderExecuteMock = jest.fn().mockResolvedValue({ affected: 1 });
+    // organizer users_id 99 -> organizers.id 5, dan event milik organizer 5
+    orderManagerQuery = jest.fn(async (sql: string) =>
+      sql.includes('FROM organizers') ? [{ id: 5 }] : [{ id: 1, organizers_id: 5 }],
+    );
     ticketCacheRepository = {
       findOne: jest.fn().mockResolvedValue({
         tokenId: 7,
@@ -420,7 +426,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
         },
         {
           provide: getRepositoryToken(Order),
-          useValue: { manager: { query: jest.fn() } },
+          useValue: { manager: { query: orderManagerQuery } },
         },
         {
           provide: getRepositoryToken(TicketCache),
@@ -505,6 +511,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
 
     const res = await service.verifyDualScanGate({
       tokenId: 7,
+      organizerUserId,
       walletAddress: ownerWallet,
       signedAt,
       nonce,
@@ -555,6 +562,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         nonce,
@@ -596,6 +604,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         nonce,
@@ -625,6 +634,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
       await expect(
         service.verifyDualScanGate({
           tokenId: 7,
+          organizerUserId,
           walletAddress: ownerWallet,
           signedAt: badTime,
           nonce: 1,
@@ -652,6 +662,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: otherWallet,
         signedAt,
         nonce: 2,
@@ -663,6 +674,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         signature: assertion.signature,
@@ -677,6 +689,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: '',
         signedAt: new Date().toISOString(),
         signature: '0xforged',
@@ -687,6 +700,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt: new Date().toISOString(),
         signature: '0xmanual',
@@ -700,6 +714,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
   it('allows valid 0xmanual mode when walletAddress is empty and NIK matches', async () => {
     const res = await service.verifyDualScanGate({
       tokenId: 7,
+      organizerUserId,
       walletAddress: '',
       signedAt: new Date().toISOString(),
       signature: '0xmanual',
@@ -742,6 +757,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         nonce: 10,
@@ -761,6 +777,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         nonce: 10,
@@ -780,6 +797,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         nonce: 10,
@@ -799,6 +817,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         nonce: 10,
@@ -818,6 +837,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         nonce: 10,
@@ -832,6 +852,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     // Fallback without credentialId queries all credentials for customer.id and succeeds
     const fallbackRes = await service.verifyDualScanGate({
       tokenId: 7,
+      organizerUserId,
       walletAddress: ownerWallet,
       signedAt,
       nonce: 10,
@@ -868,6 +889,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         credentialId: 'cred-123',
@@ -879,6 +901,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt,
         nonce: Number.NaN,
@@ -917,6 +940,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt: spoofedNow,
         credentialId: 'cred-123',
@@ -928,6 +952,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     await expect(
       service.verifyDualScanGate({
         tokenId: 7,
+        organizerUserId,
         walletAddress: ownerWallet,
         signedAt: spoofedNow,
         nonce: 12345,

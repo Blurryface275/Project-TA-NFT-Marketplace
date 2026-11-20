@@ -156,6 +156,10 @@ export async function createSnapPaymentAction(
 
 // Cek status order di backend (polling tiap 2 detik) untuk update status
 export async function checkOrderStatusAction(orderId: string) {
+  const session = await getSession();
+  if (!session?.userId) {
+    return { success: false, status: "unknown", message: "Sesi tidak ditemukan." };
+  }
   try {
     const response = await backendFetch(
       `/api/tickets/order-status/${orderId}`,
@@ -186,10 +190,12 @@ export async function checkOrderStatusAction(orderId: string) {
 }
 
 // Mengambil seluruh tiket on-chain nyata milik akun user dari backend
-export async function fetchMyTicketsAction(walletAddress: string) {
+export async function fetchMyTicketsAction() {
+  const session = await getSession();
+  if (!session?.walletAddress) return [];
   try {
     const res = await backendFetch(
-      `/api/tickets/my-tickets/${walletAddress}`,
+      `/api/tickets/my-tickets/${session.walletAddress}`,
       { cache: "no-store" },
     );
     if (res.ok) {

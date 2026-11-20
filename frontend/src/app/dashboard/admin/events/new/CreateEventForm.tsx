@@ -26,11 +26,7 @@ interface CategoryInput {
   quota: number;
 }
 
-export default function CreateEventForm({
-  organizersId = 1,
-}: {
-  organizersId?: number;
-}) {
+export default function CreateEventForm() {
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -229,7 +225,6 @@ export default function CreateEventForm({
       formData.append("venueLocation", venueLocation.trim());
       formData.append("capacity", String(capacity));
       formData.append("maxPerWallet", "1");
-      formData.append("organizersId", String(organizersId));
 
       if (imageFile) {
         formData.append("image", imageFile);

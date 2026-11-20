@@ -17,7 +17,8 @@ import {
   QrCode,
   Lock,
 } from "lucide-react";
-import { buyResaleTicketAction, checkResaleOrderStatusAction } from "../actions";
+import { buyResaleTicketAction } from "../actions";
+import { checkOrderStatusAction } from "../../buy/actions";
 import { ResaleListingItem } from "../ResaleCatalogClient";
 
 interface ResaleDetailClientProps {
@@ -100,7 +101,7 @@ export default function ResaleDetailClient({
               return;
             }
 
-            const pollRes = await checkResaleOrderStatusAction(result.orderId);
+            const pollRes = await checkOrderStatusAction(result.orderId);
             if (pollRes.success && (pollRes.status === "paid" || pollRes.status === "sold")) {
               clearInterval(interval);
               setStatusMsg({

@@ -53,17 +53,3 @@ export async function buyResaleTicketAction(listingId: string) {
   }
 }
 
-// Cek status pembayaran order resale untuk auto-polling & rekonsiliasi
-export async function checkResaleOrderStatusAction(orderId: string) {
-  try {
-    const response = await backendFetch(`/api/tickets/order-status/${orderId}`, {
-      method: "GET",
-      cache: "no-store",
-    });
-    if (!response.ok) return { success: false, status: "unknown" };
-    return { success: true, ...(await response.json()) };
-  } catch (err) {
-    return { success: false, status: "unknown" };
-  }
-}
-

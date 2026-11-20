@@ -27,12 +27,14 @@ export type CreateEventResult = {
 
 export async function createEventAction(formData: FormData): Promise<CreateEventResult> {
   const session = await getSession();
-  if (!session?.userId) {
+  if (!session?.userId || session.role !== "ORGANIZER" || !session.organizersId) {
     return {
       success: false,
-      message: "Sesi tidak ditemukan atau telah kedaluwarsa. Silakan login kembali.",
+      message: "Akses ditolak: hanya organizer yang boleh membuat event.",
     };
   }
+  // Organizer diambil dari session yang ditandatangani, bukan dari form browser
+  formData.set("organizersId", String(session.organizersId));
 
   try {
     const backendUrl = getBackendUrl();

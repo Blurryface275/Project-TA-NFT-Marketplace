@@ -390,7 +390,7 @@ export default function BuyTicketCard({
 
               if (orderStatus.success && orderStatus.status === "paid") {
                 clearInterval(interval);
-                const updatedTickets = await fetchMyTicketsAction(activeWallet);
+                const updatedTickets = await fetchMyTicketsAction();
                 setOwnedTickets(updatedTickets);
 
                 setConfirmedOrderSummary({

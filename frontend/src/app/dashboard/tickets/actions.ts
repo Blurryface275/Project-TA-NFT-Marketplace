@@ -86,6 +86,8 @@ export type ResaleActionState = {
 export async function checkTicketStatusAction(
   tokenId: number,
 ): Promise<{ used: boolean }> {
+  const session = await getSession();
+  if (!session?.userId) return { used: false };
   try {
     const res = await backendFetch(`/api/tickets/status/${tokenId}`, {
       cache: "no-store",

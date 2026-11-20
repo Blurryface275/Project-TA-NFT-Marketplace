@@ -1,4 +1,3 @@
-import { backendFetch } from "@/lib/backend";
 import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import CreateEventForm from "./CreateEventForm";
@@ -8,21 +7,6 @@ export default async function CreateEventPage() {
 
   if (!session?.userId) {
     redirect("/login");
-  }
-
-  let organizersId = (session?.organizersId as number) || 1;
-  try {
-    const res = await backendFetch(`/api/events/user/${session.userId}`, {
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.organizer?.id) {
-        organizersId = data.organizer.id;
-      }
-    }
-  } catch (e) {
-    console.error("Gagal ambil organizer id:", e);
   }
 
   return (
@@ -38,7 +22,7 @@ export default async function CreateEventPage() {
       </div>
 
       {/* Form Buat Event yang menggunakan struktur kartu dan ketebalan yang sama */}
-      <CreateEventForm organizersId={organizersId} />
+      <CreateEventForm />
     </div>
   );
 }
