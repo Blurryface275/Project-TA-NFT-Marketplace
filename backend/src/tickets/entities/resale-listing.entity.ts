@@ -8,7 +8,11 @@ import {
 import { TicketCache } from './ticket-cache.entity';
 
 export enum ResaleStatus {
+    PENDING = 'PENDING', // Tercatat di MySQL, transaksi listTicket sedang dikirim ke Sepolia
+    FAILED = 'FAILED', // Transaksi listTicket gagal on-chain; penjual bisa listing ulang
     ACTIVE = 'ACTIVE', // Terdaftar di pasar sekunder, siap dibeli
+    CANCELLING = 'CANCELLING', // Pembatalan tercatat di MySQL, transaksi cancelListing sedang dikirim
+    TRANSFERRING = 'TRANSFERRING', // Pembayaran resale sukses, transaksi executeResale sedang dikirim
     LOCKED = 'LOCKED', // Sedang dalam checkout Midtrans (reservasi 10 menit)
     SOLD = 'SOLD', // Pembayaran sukses & NFT sudah pindah tangan dan sudah dicatat secara on-chain
     CANCELLED = 'CANCELLED', // Dibatalkan oleh penjual

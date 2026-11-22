@@ -1,6 +1,13 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
 import { TicketCategory } from './ticket-category.entity';
 
+// Status sinkronisasi event ke TicketContract (MySQL ditulis dulu, baru on-chain)
+export enum EventChainStatus {
+    PENDING = 'PENDING', // baris DB sudah ada, transaksi Sepolia sedang/akan dikirim
+    ACTIVE = 'ACTIVE', // createEvent + semua addCategory sukses on-chain
+    FAILED = 'FAILED', // salah satu transaksi gagal, bisa diulang via retry-chain
+}
+
 @Entity('events')
 export class Event{
     @PrimaryGeneratedColumn()
@@ -52,4 +59,12 @@ export class Event{
 
     @Column({name: 'max_per_wallet', type: 'int', default: 1})
     maxPerWallet: number; // by default limitnya 1 tickets per user
+
+    // default ACTIVE supaya event lama (sebelum kolom ini ada) tetap tampil
+    @Column({name: 'chain_status', type: 'enum', enum: EventChainStatus, default: EventChainStatus.ACTIVE})
+    chainStatus: EventChainStatus;
+
+    // URI metadata ERC-721 (Pinata) yang dikirim ke createEvent, disimpan agar retry bisa mengirim ulang
+    @Column({name: 'metadata_uri', length: 255, nullable: true})
+    metadataUri: string | null;
 }

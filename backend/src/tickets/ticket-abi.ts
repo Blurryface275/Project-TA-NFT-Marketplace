@@ -107,4 +107,18 @@ export const TICKET_CONTRACT_ABI = [
       { name: 'seatNumber', type: 'uint256', indexed: false },
     ],
   },
+  // Custom error dipakai jalur retry createEvent/addCategory agar idempoten
+  {
+    type: 'error',
+    name: 'EventAlreadyExists',
+    inputs: [{ name: 'eventId', type: 'uint256' }],
+  },
+  {
+    type: 'error',
+    name: 'CategoryAlreadyExist',
+    inputs: [
+      { name: 'eventId', type: 'uint256' },
+      { name: 'categoryId', type: 'uint256' },
+    ],
+  },
 ] as const;

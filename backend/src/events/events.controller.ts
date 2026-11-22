@@ -86,4 +86,11 @@ export class EventsController {
   ) {
     return this.eventsService.create(dto, file);
   }
+
+  // Method: POST /api/events/:id/retry-chain
+  // Mengulang pendaftaran on-chain untuk event berstatus FAILED/PENDING
+  @Post(':id/retry-chain')
+  retryChainSync(@Param('id', ParseIntPipe) id: number) {
+    return this.eventsService.retryChainSync(id);
+  }
 }

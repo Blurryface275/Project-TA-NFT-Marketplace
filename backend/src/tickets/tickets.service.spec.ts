@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as crypto from 'crypto';
-import { keccak256, stringToBytes } from 'viem';
+import { hashNik } from '../common/nik-hash';
 import { PasskeyCredential } from '../auth/entities/passkey-credential.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { EventsService } from '../events/events.service';
@@ -142,6 +142,47 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
+  it('refunds and does not mint when settlement arrives for an already CANCELLED regular order', async () => {
+    const mintSpy = jest.spyOn(service, 'mintTicket');
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ status_code: '200', status_message: 'Success' }),
+    } as Response);
+    const order = {
+      id: 'ORDER-LATE-1',
+      status: OrderStatus.CANCELLED,
+      totalPrice: 105000,
+      customer: { user: { email: 'buyer@test.local', name: 'Buyer' } },
+    } as unknown as Order;
+    orderRepository.findOne.mockResolvedValue(order);
+
+    const result = await service.handleMidtransWebhook({
+      order_id: order.id,
+      status_code: '200',
+      gross_amount: '105000.00',
+      signature_key: makeSignature(order.id, '200', '105000.00'),
+      transaction_status: 'settlement',
+    });
+
+    expect(result).toMatchObject({ status: 'refunded', orderId: order.id, refunded: true });
+    expect(mintSpy).not.toHaveBeenCalled();
+    expect(orderRepository.update).not.toHaveBeenCalled();
+    expect(orderRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ status: OrderStatus.REFUNDED }),
+    );
+    expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toMatchObject({
+      refund_key: `REFUND-${order.id}`,
+      amount: 105000,
+    });
+    expect(mailService.sendTransactionFailedEmail).toHaveBeenCalledWith(
+      'buyer@test.local',
+      'Buyer',
+      order.id,
+      105000,
+      true,
+    );
+  });
+
   it('returns ignored_order_not_found when signature_key is valid and order is null', async () => {
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     orderRepository.findOne.mockResolvedValue(null);
@@ -164,9 +205,13 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
     expect(warnSpy).toHaveBeenCalled();
   });
 
-  it('returns ignored_resale_order_not_found for RESALE- order_id when signature_key is valid and listing is null', async () => {
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  it('refunds a settled RESALE- payment whose listing reservation no longer exists (late payment after lock expired)', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
     resaleListingRepository.findOne.mockResolvedValue(null);
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ status_code: '200', status_message: 'Success' }),
+    } as Response);
 
     const orderId = 'RESALE-MISSING-1';
     const payload = {
@@ -179,12 +224,40 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
 
     const result = await service.handleMidtransWebhook(payload);
 
+    expect(result).toMatchObject({ status: 'refunded', orderId, refunded: true });
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(String(url)).toContain(`/v2/${orderId}/refund`);
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      refund_key: `REFUND-${orderId}`,
+      amount: 150000,
+    });
+    fetchSpy.mockRestore();
+  });
+
+  it('still ignores a non-paid (expire) RESALE- notification whose listing no longer exists', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    resaleListingRepository.findOne.mockResolvedValue(null);
+
+    const orderId = 'RESALE-MISSING-2';
+    const payload = {
+      order_id: orderId,
+      status_code: '407',
+      gross_amount: '150000.00',
+      signature_key: makeSignature(orderId, '407', '150000.00'),
+      transaction_status: 'expire',
+    };
+
+    const result = await service.handleMidtransWebhook(payload);
+
     expect(result).toEqual({
       status: 'ignored_resale_order_not_found',
       orderId,
       message: 'Resale order tidak ditemukan di database lokal',
     });
     expect(warnSpy).toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 
   it('returns already_processed and skips mintTicket when orderRepository.update returns affected: 0', async () => {
@@ -206,7 +279,7 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
     });
     expect(orderRepository.update).toHaveBeenCalledWith(
       { id: 'ORDER-RACE-1', status: OrderStatus.PENDING },
-      { status: OrderStatus.PAID, midtransTransactionId: 'TRX-123' },
+      { status: OrderStatus.MINTING, midtransTransactionId: 'TRX-123' },
     );
     expect(mintSpy).not.toHaveBeenCalled();
   });
@@ -285,6 +358,73 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
       error: 'RPC timeout',
     });
   });
+
+  it('commits order as MINTING before mintTicket is sent, then finalizes PAID with ticket_cache', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    orderRepository.update.mockResolvedValue({ affected: 1 });
+    ticketCacheRepository.save.mockResolvedValue({});
+    const mintSpy = jest.spyOn(service, 'mintTicket').mockImplementation(async () => {
+      // MySQL harus sudah mencatat MINTING sebelum transaksi chain dikirim
+      expect(orderRepository.update).toHaveBeenCalledWith(
+        { id: 'ORDER-OK-1', status: OrderStatus.PENDING },
+        { status: OrderStatus.MINTING, midtransTransactionId: 'TRX-OK-1' },
+      );
+      return { success: true, tokenId: 7, recipient: '', txHash: '0xabc', seatNumber: 1 } as any;
+    });
+
+    const order = {
+      id: 'ORDER-OK-1',
+      status: OrderStatus.PENDING,
+      amount: 1,
+      midtransTransactionId: null,
+      customer: { walletAddress: `0x${'a'.repeat(40)}`, user: {} },
+      ticketCategory: { id: '1', eventsId: 3, price: 100000 },
+    } as unknown as Order;
+
+    const result = await service.processPaidOrder(order, 'TRX-OK-1');
+
+    expect(mintSpy).toHaveBeenCalledTimes(1);
+    expect(ticketCacheRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ tokenId: 7, ordersId: 'ORDER-OK-1' }),
+    );
+    expect(orderRepository.update).toHaveBeenLastCalledWith(
+      { id: 'ORDER-OK-1' },
+      { status: OrderStatus.PAID, txHash: '0xabc' },
+    );
+    expect(result.status).toBe('success');
+  });
+
+  it('saves resale listing as PENDING before listTicket tx and marks it FAILED when the tx fails', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    const seller = `0x${'b'.repeat(40)}`;
+    jest.spyOn(service, 'getTicket').mockResolvedValue({
+      tokenId: 9,
+      eventId: 1,
+      categoryId: 1,
+      originalPrice: 100000,
+      used: false,
+      owner: seller,
+    } as any);
+    resaleListingRepository.findOne.mockResolvedValue(null);
+    ticketCacheRepository.findOne.mockResolvedValue({ tokenId: 9 });
+    (resaleListingRepository as any).create = jest.fn((x) => ({ ...x }));
+    const savedStatuses: ResaleStatus[] = [];
+    resaleListingRepository.save.mockImplementation(async (l) => {
+      savedStatuses.push(l.status);
+      return l;
+    });
+    const writeContract = jest.fn(async () => {
+      expect(savedStatuses).toEqual([ResaleStatus.PENDING]);
+      throw new Error('execution reverted');
+    });
+    (service as any).walletClient = { writeContract };
+
+    await expect(service.listTicketForResale(9, seller)).rejects.toThrow(
+      'execution reverted',
+    );
+    expect(writeContract).toHaveBeenCalledTimes(1);
+    expect(savedStatuses).toEqual([ResaleStatus.PENDING, ResaleStatus.FAILED]);
+  });
 });
 
 describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
@@ -309,7 +449,8 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
   const organizerUserId = 99;
   const ownerWallet = '0xAbCdEf0123456789AbCdEf0123456789AbCdEf01';
   const validNik = '3578012345670001';
-  const validNikHash = keccak256(stringToBytes(validNik));
+  const nikPepper = 'test-nik-pepper-0123456789abcdef0123';
+  const validNikHash = hashNik(validNik, nikPepper);
 
   function generateP256KeyPair(requireLeadingZeroByte = false) {
     for (let attempt = 0; attempt < 2000; attempt++) {
@@ -409,6 +550,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
       ADMIN_PRIVATE_KEY: `0x${'1'.repeat(64)}`,
       TICKET_CONTRACT_ADDRESS: `0x${'2'.repeat(40)}`,
       MARKETPLACE_CONTRACT_ADDRESS: `0x${'3'.repeat(40)}`,
+      NIK_HASH_PEPPER: nikPepper,
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -1141,6 +1283,7 @@ describe('TicketsService - primary 1-ticket limit & quota concurrency', () => {
         id: 100,
         eventName: 'Soundfest',
         saleStartTime: null,
+        chainStatus: 'ACTIVE',
         maxPerWallet: 1,
         ticketCategories: [{ id: '1', name: 'VIP', price: 200000, quota: 1, eventsId: 100 }],
       }),
@@ -1204,7 +1347,7 @@ describe('TicketsService - primary 1-ticket limit & quota concurrency', () => {
             if (entity === Order) {
               const customerId = Number(params.customerId);
               const eventId = Number(params.eventId);
-              const tenMinAgo = params.tenMinutesAgo as Date;
+              const tenMinAgo = params.reservationCutoff as Date;
               return ordersState.filter((o) => {
                 if (o.customersId !== customerId) return false;
                 if (Number(categoryState.eventsId) !== eventId) return false;
@@ -1762,12 +1905,14 @@ describe('TicketsService - resale sequential ticket-ID lock & concurrency', () =
         'settlement',
         'accept',
         'TRX-1',
+        55000,
       ),
       service.handleResaleWebhook(
         'RESALE-77-123456-abc123',
         'settlement',
         'accept',
         'TRX-1',
+        55000,
       ),
     ]);
 

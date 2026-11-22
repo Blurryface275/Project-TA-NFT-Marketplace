@@ -11,13 +11,12 @@ import {
   createPublicClient,
   createWalletClient,
   http,
-  keccak256,
   toHex,
-  stringToBytes,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { TICKET_CONTRACT_ABI } from './ticket-abi';
 import { MARKETPLACE_CONTRACT_ABI } from './marketplace-abi';
+import { hashNik } from '../common/nik-hash';
 import { sepolia } from 'viem/chains';
 import { MintTicketDto } from './dto/mint-ticket.dto';
 import { EventsService } from '../events/events.service';
@@ -32,8 +31,16 @@ import { parseEventLogs } from 'viem';
 import { ResaleListing, ResaleStatus } from './entities/resale-listing.entity';
 import { TicketCache } from './entities/ticket-cache.entity';
 import { TicketCategory } from '../events/entities/ticket-category.entity';
+import { EventChainStatus } from '../events/entities/event.entity';
 import { MailService } from '../auth/mail.service';
 import { PasskeyCredential } from '../auth/entities/passkey-credential.entity';
+
+// Batas waktu loket pembayaran Snap Midtrans (dikirim sebagai `expiry`).
+const PAYMENT_EXPIRY_MINUTES = 10;
+// Reservasi di DB dibuat lebih panjang 2 menit dari expiry Snap, karena token Snap
+// dibuat beberapa detik SETELAH createdAt/lockedUntil diset. Jadi loket Midtrans
+// selalu tutup lebih dulu sebelum kuota/listing dilepas ke pembeli lain.
+const RESERVATION_TTL_MS = (PAYMENT_EXPIRY_MINUTES + 2) * 60 * 1000;
 
 @Injectable()
 export class TicketsService {
@@ -112,6 +119,19 @@ export class TicketsService {
       }
     }
     throw lastError;
+  }
+
+  // jika ada error, viem tidak langsung kirim error tx revert. melainkan kembalikan status "revert"
+  // Helper ini memaksa revert menjadi error supaya MySQL tidak mencatat sukses palsu.
+  private async waitForSuccess(hash: `0x${string}`) {
+    const receipt = await this.publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== 'success') {
+      throw new InternalServerErrorException(
+        `Transaksi ${hash} revert di blockchain`,
+      );
+    }
+
+    return receipt;
   }
 
   private async refundMidtransTransaction(
@@ -210,7 +230,7 @@ export class TicketsService {
       );
     }
 
-    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+    const reservationCutoff = new Date(Date.now() - RESERVATION_TTL_MS);
     const activeOrderCount = await manager
       .createQueryBuilder(Order, 'o')
       .innerJoin('o.ticketCategory', 'cat')
@@ -218,10 +238,11 @@ export class TicketsService {
       .where('o.customersId = :customerId', { customerId })
       .andWhere('cat.eventsId = :eventId', { eventId })
       .andWhere(
-        '((o.status = :pendingStatus AND o.createdAt > :tenMinutesAgo) OR (o.status = :paidStatus AND tc.tokenId IS NULL))',
+        '((o.status = :pendingStatus AND o.createdAt > :reservationCutoff) OR o.status = :mintingStatus OR (o.status = :paidStatus AND tc.tokenId IS NULL))',
         {
           pendingStatus: OrderStatus.PENDING,
-          tenMinutesAgo,
+          reservationCutoff,
+          mintingStatus: OrderStatus.MINTING,
           paidStatus: OrderStatus.PAID,
         },
       )
@@ -238,10 +259,14 @@ export class TicketsService {
       .createQueryBuilder(ResaleListing, 'rl')
       .innerJoin('rl.ticketCache', 'tc')
       .where('LOWER(rl.buyerWallet) = :walletLower', { walletLower })
-      .andWhere('rl.status = :lockedStatus', {
-        lockedStatus: ResaleStatus.LOCKED,
-      })
-      .andWhere('rl.lockedUntil > :now', { now })
+      .andWhere(
+        '(rl.status = :transferringStatus OR (rl.status = :lockedStatus AND rl.lockedUntil > :now))',
+        {
+          transferringStatus: ResaleStatus.TRANSFERRING,
+          lockedStatus: ResaleStatus.LOCKED,
+          now,
+        },
+      )
       .andWhere('tc.eventsId = :eventId', { eventId })
       .getCount();
 
@@ -252,7 +277,10 @@ export class TicketsService {
     }
   }
 
-  async mintTicket(dto: MintTicketDto) {
+  async mintTicket(
+    dto: MintTicketDto,
+    onTxSent?: (hash: `0x${string}`) => Promise<unknown>,
+  ) {
     const qty = 1; // pembatasan 1 tiket untuk 1 wallet
 
     console.log(
@@ -260,7 +288,7 @@ export class TicketsService {
     );
 
     // Nonce anti-replay
-    const nonce = BigInt(Date.now() * 1000);
+    const nonce = BigInt('0x' + crypto.randomBytes(32).toString('hex'));
 
     // Domain separator EIP-712
     const domain = {
@@ -311,22 +339,34 @@ export class TicketsService {
         signature,
       ],
     });
+    // Catat txHash ke MySQL sebelum menunggu receipt (jejak kalau proses terputus)
+    if (onTxSent) await onTxSent(hash);
 
-    // Tunggu kofirmasi blok & ekstrak tokenId dari event TIcketMinted
-    const receipt = await this.publicClient.waitForTransactionReceipt({ hash });
+    // // Tunggu kofirmasi blok & ekstrak tokenId dari event TIcketMinted
+    // const receipt = await this.publicClient.waitForTransactionReceipt({ hash });
+    // const logs = parseEventLogs({
+    //   abi: TICKET_CONTRACT_ABI,
+    //   eventName: 'TicketMinted',
+    //   logs: receipt.logs,
+    // });
+
+    const receipt = await this.waitForSuccess(hash);
     const logs = parseEventLogs({
       abi: TICKET_CONTRACT_ABI,
       eventName: 'TicketMinted',
       logs: receipt.logs,
     });
+
+    if (!logs[0]?.args?.tokenId) {
+      throw new InternalServerErrorException(
+        `Event TicketMinted tidak ditemukan di tx ${hash}`,
+      );
+    }
+    const mintedTokenId = Number(logs[0].args.tokenId);
+
     const seatNumber = logs[0]?.args?.seatNumber
       ? Number(logs[0].args.seatNumber)
       : null;
-
-    const mintedTokenId = logs[0]?.args?.tokenId
-      ? Number(logs[0].args.tokenId)
-      : null;
-
     return {
       success: true,
       tokenId: mintedTokenId,
@@ -361,24 +401,40 @@ export class TicketsService {
         );
       }
 
-      // Eksekusi fungsi markUsed (update status ticket) di smart contract
-      // walletClient digunakan untuk mengirim transaksi (write)
-      const hash = await this.walletClient.writeContract({
-        address: this.contractAddress,
-        abi: TICKET_CONTRACT_ABI,
-        functionName: 'markUsed',
-        args: [BigInt(tokenId)],
-      });
+      // MySQL dulu: tandai used=1 secara kondisional (hanya berhasil jika masih 0)
+      const updateResult = await this.ticketCacheRepository
+        .createQueryBuilder()
+        .update()
+        .set({ used: 1, syncedAt: new Date() })
+        .where('tokenId = :tokenId AND used = 0', { tokenId })
+        .execute();
+      if (!updateResult.affected) {
+        throw new BadRequestException(
+          `Tiket #${tokenId} belum tercatat di database atau sedang/sudah digunakan`,
+        );
+      }
 
-      console.log(
-        `Transaksi redeem dikirim ke Sepolia dengan txHash: ${hash}. Menunggu konfirmasi blok ...`,
-      );
-
-      // Menunggu sampai transaksi resmi masuk ke blok
-      // di sini publicClient digunakan utk baca dta (read-only)
-      const receipt = await this.publicClient.waitForTransactionReceipt({
-        hash: hash,
-      });
+      // Baru eksekusi markUsed di smart contract; kembalikan used=0 jika gagal
+      let hash: `0x${string}`;
+      let receipt: { blockNumber: bigint };
+      try {
+        hash = await this.walletClient.writeContract({
+          address: this.contractAddress,
+          abi: TICKET_CONTRACT_ABI,
+          functionName: 'markUsed',
+          args: [BigInt(tokenId)],
+        });
+        console.log(
+          `Transaksi redeem dikirim ke Sepolia dengan txHash: ${hash}. Menunggu konfirmasi blok ...`,
+        );
+        receipt = await this.waitForSuccess(hash);
+      } catch (txError) {
+        await this.ticketCacheRepository.update(
+          { tokenId },
+          { used: 0, syncedAt: new Date() },
+        );
+        throw txError;
+      }
 
       return {
         success: true,
@@ -397,7 +453,7 @@ export class TicketsService {
 
   // Verifikasi Dual-Scan Gerbang Masuk (Venue Gate Access Control):
   // 1. Validasi Dynamic QR Code WebAuthn (anti-screenshot, expiry 60 detik)
-  // 2. Validasi KTP Fisik via keccak256(NIK) on-chain (UU PDP Compliance)
+  // 2. Validasi KTP Fisik via HMAC hash NIK on-chain (UU PDP Compliance)
   // 3. Eksekusi markUsed(tokenId) di smart contract
   async verifyDualScanGate(dto: DualScanVerifyDto) {
     try {
@@ -516,7 +572,7 @@ export class TicketsService {
         );
       }
 
-      // 3. Validasi KTP Fisik: Hitung keccak256(NIK) (Wajib untuk Dual-Scan Gate Admission)
+      // 3. Validasi KTP Fisik: Hitung HMAC hash NIK (Wajib untuk Dual-Scan Gate Admission)
       if (!dto.nik || dto.nik.trim().length !== 16) {
         throw new BadRequestException(
           'Verifikasi KTP Wajib: Masukkan 16 digit NIK fisik pengunjung untuk mencocokkan identitas pemilik tiket!',
@@ -524,7 +580,10 @@ export class TicketsService {
       }
 
       const cleanNik = dto.nik.trim();
-      const computedNikHash = keccak256(stringToBytes(cleanNik));
+      const computedNikHash = hashNik(
+        cleanNik,
+        this.configService.get<string>('NIK_HASH_PEPPER'),
+      );
 
       // Cek dulu kecocokan NIK di tabel customer MySQL (sangat cepat <5ms)
       let customer = await this.customerRepository.findOne({
@@ -733,9 +792,7 @@ export class TicketsService {
           args: [BigInt(dto.tokenId)],
         });
 
-        const receipt = await this.publicClient.waitForTransactionReceipt({
-          hash: hash,
-        });
+        const receipt = await this.waitForSuccess(hash);
 
         return {
           success: true,
@@ -859,7 +916,13 @@ export class TicketsService {
 
     // Ambil daftar token yang saat ini sedang aktif di pasar resale
     const activeResales = await this.resaleListingRepository.find({
-      where: [{ status: ResaleStatus.ACTIVE }, { status: ResaleStatus.LOCKED }],
+      where: [
+        { status: ResaleStatus.PENDING },
+        { status: ResaleStatus.ACTIVE },
+        { status: ResaleStatus.LOCKED },
+        { status: ResaleStatus.CANCELLING },
+        { status: ResaleStatus.TRANSFERRING },
+      ],
     });
     const listedTokenIds = new Set(
       activeResales.map((r) => r.ticketCacheTokenId),
@@ -948,6 +1011,11 @@ export class TicketsService {
 
     // Ambil data event & kategorinya dari database MySQL
     const event = await this.eventsService.findOne(dto.eventId);
+    if (event.chainStatus !== EventChainStatus.ACTIVE) {
+      throw new BadRequestException(
+        'Event belum aktif di blockchain, tiket belum dapat dibeli.',
+      );
+    }
 
     // Validasi Flash Sale Time Gate: Cek apakah penjualan sudah dibuka
     if (event.saleStartTime) {
@@ -1008,7 +1076,7 @@ export class TicketsService {
         );
 
         // 4. Hitung kuota aktif (PAID + PENDING < 10 menit) di dalam transaksi terkunci
-        const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+        const reservationCutoff = new Date(Date.now() - RESERVATION_TTL_MS);
         const activeOrders = await manager.find(Order, {
           where: [
             {
@@ -1017,8 +1085,12 @@ export class TicketsService {
             },
             {
               ticketCategoriesId: String(lockedCategory.id),
+              status: OrderStatus.MINTING,
+            },
+            {
+              ticketCategoriesId: String(lockedCategory.id),
               status: OrderStatus.PENDING,
-              createdAt: MoreThan(tenMinutesAgo),
+              createdAt: MoreThan(reservationCutoff),
             },
           ],
         });
@@ -1077,6 +1149,8 @@ export class TicketsService {
             order_id: savedOrder.id,
             gross_amount: totalPrice,
           },
+          // Tutup loket bayar sebelum reservasi kuota di DB dilepas (lihat RESERVATION_TTL_MS)
+          expiry: { unit: 'minutes', duration: PAYMENT_EXPIRY_MINUTES },
           item_details: [
             {
               id: String(category.id),
@@ -1211,6 +1285,7 @@ export class TicketsService {
         midtransData.transaction_status,
         midtransData.fraud_status,
         midtransData.transaction_id || null,
+        Number(midtransData.gross_amount),
       );
 
       // Refresh status listing terbaru
@@ -1343,6 +1418,12 @@ export class TicketsService {
    * dan mencatatnya ke tabel ticket_cache.
    */
   async processPaidOrder(order: Order, transactionId?: string | null) {
+    if (order.status === OrderStatus.MINTING) {
+      return {
+        status: 'already_processed',
+        message: 'Tiket sedang dicetak on-chain',
+      };
+    }
     if (order.status === OrderStatus.PAID) {
       const existingTicket = await this.ticketCacheRepository.findOne({
         where: { ordersId: order.id },
@@ -1355,10 +1436,11 @@ export class TicketsService {
       }
     }
 
+    // MySQL dulu: claim atomik PENDING -> MINTING (pembayaran tercatat sebelum tx mint dikirim)
     const claimResult = await this.orderRepository.update(
       { id: order.id, status: OrderStatus.PENDING },
       {
-        status: OrderStatus.PAID,
+        status: OrderStatus.MINTING,
         midtransTransactionId:
           transactionId || order.midtransTransactionId || null,
       },
@@ -1369,7 +1451,7 @@ export class TicketsService {
         message: 'Transaksi sudah diproses atau sedang diproses',
       };
     }
-    order.status = OrderStatus.PAID;
+    order.status = OrderStatus.MINTING;
     order.midtransTransactionId =
       transactionId || order.midtransTransactionId || null;
 
@@ -1391,20 +1473,20 @@ export class TicketsService {
       );
       const mintResult = await this.executeWithRetry(
         () =>
-          this.mintTicket({
-            walletAddress: order.customer.walletAddress!,
-            eventId: order.ticketCategory.eventsId,
-            categoryId: Number(order.ticketCategory.id),
-            quantity: order.amount,
-          }),
+          this.mintTicket(
+            {
+              walletAddress: order.customer.walletAddress!,
+              eventId: order.ticketCategory.eventsId,
+              categoryId: Number(order.ticketCategory.id),
+              quantity: order.amount,
+            },
+            (hash) =>
+              this.orderRepository.update({ id: order.id }, { txHash: hash }),
+          ),
         2,
         2000,
       );
-
-      if (mintResult?.txHash) {
-        order.txHash = mintResult.txHash;
-        await this.orderRepository.save(order);
-      }
+      order.txHash = mintResult.txHash;
 
       // Simpan juga ke tabel ticket_cache sesuai ERD supaya query tiket & resale ga perlu looping RPC terus
       if (mintResult.tokenId) {
@@ -1423,6 +1505,13 @@ export class TicketsService {
         );
       }
 
+      // Mint sukses on-chain -> status final PAID
+      order.status = OrderStatus.PAID;
+      await this.orderRepository.update(
+        { id: order.id },
+        { status: OrderStatus.PAID, txHash: mintResult.txHash },
+      );
+
       return {
         status: 'success',
         message:
@@ -1432,49 +1521,58 @@ export class TicketsService {
       };
     } catch (err: any) {
       console.error('Minting on-chain gagal setelah pembayaran karena ', err);
-      const refundAmount = Number(order.totalPrice);
-      const refundResult = await this.refundMidtransTransaction(
-        order.id,
-        refundAmount,
+      const result = await this.refundPaidOrder(
+        order,
         err?.message || 'Minting on-chain gagal',
       );
-
-      order.status = refundResult.refunded
-        ? OrderStatus.REFUNDED
-        : OrderStatus.FAILED;
-      await this.orderRepository.save(order);
-
-      const buyerEmail = order.customer?.user?.email;
-      const buyerName = order.customer?.user?.name || 'Pelanggan';
-      if (buyerEmail && this.mailService) {
-        try {
-          await this.mailService.sendTransactionFailedEmail(
-            buyerEmail,
-            buyerName,
-            order.id,
-            refundAmount,
-            refundResult.refunded,
-          );
-        } catch (mailErr) {
-          console.error(
-            '[TicketsService] Gagal mengirim email notifikasi transaksi gagal:',
-            mailErr,
-          );
-        }
-      }
-
-      const failureMessage = refundResult.refunded
-        ? 'Transaksi Gagal — Dana Anda telah dikembalikan otomatis.'
-        : 'Transaksi Gagal — Pengembalian dana sedang diproses manual.';
-
-      return {
-        status: refundResult.refunded ? 'refunded' : 'failed',
-        orderId: order.id,
-        refunded: refundResult.refunded,
-        message: failureMessage,
-        error: err?.message,
-      };
+      return { ...result, error: err?.message };
     }
+  }
+
+  // Refund order reguler yang uangnya sudah masuk tapi tiketnya tidak bisa diberikan,
+  // lalu tandai REFUNDED (atau FAILED kalau refund gagal → proses manual) dan kabari pembeli.
+  private async refundPaidOrder(order: Order, reason: string) {
+    const refundAmount = Number(order.totalPrice);
+    const refundResult = await this.refundMidtransTransaction(
+      order.id,
+      refundAmount,
+      reason,
+    );
+
+    order.status = refundResult.refunded
+      ? OrderStatus.REFUNDED
+      : OrderStatus.FAILED;
+    await this.orderRepository.save(order);
+
+    const buyerEmail = order.customer?.user?.email;
+    const buyerName = order.customer?.user?.name || 'Pelanggan';
+    if (buyerEmail && this.mailService) {
+      try {
+        await this.mailService.sendTransactionFailedEmail(
+          buyerEmail,
+          buyerName,
+          order.id,
+          refundAmount,
+          refundResult.refunded,
+        );
+      } catch (mailErr) {
+        console.error(
+          '[TicketsService] Gagal mengirim email notifikasi transaksi gagal:',
+          mailErr,
+        );
+      }
+    }
+
+    const failureMessage = refundResult.refunded
+      ? 'Transaksi Gagal — Dana Anda telah dikembalikan otomatis.'
+      : 'Transaksi Gagal — Pengembalian dana sedang diproses manual.';
+
+    return {
+      status: refundResult.refunded ? 'refunded' : 'failed',
+      orderId: order.id,
+      refunded: refundResult.refunded,
+      message: failureMessage,
+    };
   }
 
   async handleMidtransWebhook(payload: any) {
@@ -1525,6 +1623,7 @@ export class TicketsService {
         transaction_status,
         fraud_status,
         payload.transaction_id || null,
+        Number(gross_amount), // sudah tervalidasi signature di atas
       );
     }
 
@@ -1534,7 +1633,7 @@ export class TicketsService {
         id: order_id,
       },
       relations: {
-        customer: true,
+        customer: { user: true },
         ticketCategory: true,
       },
     });
@@ -1551,7 +1650,10 @@ export class TicketsService {
     }
 
     // Proteksi idempotensi : biar ga ada double minting jika webhook terkirim 2x
-    if (order.status === OrderStatus.PAID) {
+    if (
+      order.status === OrderStatus.PAID ||
+      order.status === OrderStatus.MINTING
+    ) {
       return {
         status: 'already_processed',
         message: 'Transaksi sudah diproses sebelumnya',
@@ -1564,6 +1666,20 @@ export class TicketsService {
     const isPaymentSuccess =
       transaction_status === 'settlement' ||
       (transaction_status === 'capture' && fraud_status === 'accept');
+
+    // Uang masuk untuk order yang sudah batal/gagal (reservasi kuota sudah dilepas):
+    // processPaidOrder hanya meng-claim order PENDING, jadi tanpa ini uang tertahan tanpa tiket.
+    // Order FAILED karena refund sebelumnya gagal ikut dicoba ulang; refund_key deterministik cegah dobel.
+    if (
+      isPaymentSuccess &&
+      (order.status === OrderStatus.CANCELLED ||
+        order.status === OrderStatus.FAILED)
+    ) {
+      return this.refundPaidOrder(
+        order,
+        `Pembayaran masuk untuk order berstatus ${order.status}`,
+      );
+    }
 
     if (isPaymentSuccess) {
       return this.processPaidOrder(order, payload.transaction_id || null);
@@ -1648,8 +1764,11 @@ export class TicketsService {
       // Cegah duplikasi listing untuk tokenId yang sama
       const existingListing = await this.resaleListingRepository.findOne({
         where: [
+          { ticketCacheTokenId: tokenId, status: ResaleStatus.PENDING },
           { ticketCacheTokenId: tokenId, status: ResaleStatus.ACTIVE },
           { ticketCacheTokenId: tokenId, status: ResaleStatus.LOCKED },
+          { ticketCacheTokenId: tokenId, status: ResaleStatus.CANCELLING },
+          { ticketCacheTokenId: tokenId, status: ResaleStatus.TRANSFERRING },
         ],
       });
       if (existingListing) {
@@ -1686,33 +1805,41 @@ export class TicketsService {
         });
       }
 
-      // Kirim transaksi listTicket(tokenId, seller) ke MarketplaceContract di Sepolia via relayer admin
-      console.log(
-        `[TicketsService] Mendaftarkan resale tokenId #${tokenId} milik ${sellerLower} ke Sepolia...`,
-      );
-      const hash = await this.walletClient.writeContract({
-        address: this.marketplaceAddress,
-        abi: MARKETPLACE_CONTRACT_ABI,
-        functionName: 'listTicket',
-        args: [BigInt(tokenId), sellerLower as `0x${string}`],
-      });
-
-      // Tunggu sampai transaksi masuk ke blok Sepolia
-      await this.publicClient.waitForTransactionReceipt({ hash });
-
-      // Simpan ke tabel resale_listings MySQL dengan lockedPrice = originalPrice (Zero-Markup Price Lock)
+      // MySQL dulu: simpan listing PENDING dengan lockedPrice = originalPrice (Zero-Markup Price Lock)
       const listing = this.resaleListingRepository.create({
         id: crypto.randomUUID(), // generate UUID unik karena 1 tiket bisa dijual berkali-kali
         sellerWallet: sellerLower,
         lockedPrice: onChainTicket.originalPrice,
-        status: ResaleStatus.ACTIVE,
+        status: ResaleStatus.PENDING,
         listedAt: new Date(),
         ticketCacheTokenId: tokenId,
         buyerWallet: null,
         adminFee: null,
         buyerMidtransTransactionId: null,
       });
+      await this.resaleListingRepository.save(listing);
 
+      // Baru kirim transaksi listTicket(tokenId, seller) ke MarketplaceContract via relayer admin
+      console.log(
+        `[TicketsService] Mendaftarkan resale tokenId #${tokenId} milik ${sellerLower} ke Sepolia...`,
+      );
+      let hash: `0x${string}`;
+      try {
+        hash = await this.walletClient.writeContract({
+          address: this.marketplaceAddress,
+          abi: MARKETPLACE_CONTRACT_ABI,
+          functionName: 'listTicket',
+          args: [BigInt(tokenId), sellerLower as `0x${string}`],
+        });
+        await this.waitForSuccess(hash);
+      } catch (txError) {
+        // Listing tetap tercatat sebagai FAILED; penjual bisa listing ulang
+        listing.status = ResaleStatus.FAILED;
+        await this.resaleListingRepository.save(listing);
+        throw txError;
+      }
+
+      listing.status = ResaleStatus.ACTIVE;
       await this.resaleListingRepository.save(listing);
 
       return {
@@ -1762,18 +1889,30 @@ export class TicketsService {
         );
       }
 
-      // Panggil fungsi cancelListing(tokenId) di MarketplaceContract Sepolia
+      // MySQL dulu: tandai CANCELLING supaya listing tidak bisa dibeli selama tx berjalan
+      const previousStatus = listing.status;
+      listing.status = ResaleStatus.CANCELLING;
+      await this.resaleListingRepository.save(listing);
+
+      // Baru panggil cancelListing(tokenId) di MarketplaceContract Sepolia
       console.log(
         `[TicketsService] Membatalkan listing resale tokenId #${tokenId} di Sepolia...`,
       );
-      const hash = await this.walletClient.writeContract({
-        address: this.marketplaceAddress,
-        abi: MARKETPLACE_CONTRACT_ABI,
-        functionName: 'cancelListing',
-        args: [BigInt(tokenId)],
-      });
-
-      await this.publicClient.waitForTransactionReceipt({ hash });
+      let hash: `0x${string}`;
+      try {
+        hash = await this.walletClient.writeContract({
+          address: this.marketplaceAddress,
+          abi: MARKETPLACE_CONTRACT_ABI,
+          functionName: 'cancelListing',
+          args: [BigInt(tokenId)],
+        });
+        await this.waitForSuccess(hash);
+      } catch (txError) {
+        // Listing masih aktif on-chain: kembalikan status agar penjual bisa batalkan ulang
+        listing.status = previousStatus;
+        await this.resaleListingRepository.save(listing);
+        throw txError;
+      }
 
       // Update status di MySQL jadi CANCELLED dan bersihkan sisa field lock jika ada
       listing.status = ResaleStatus.CANCELLED;
@@ -1872,8 +2011,8 @@ export class TicketsService {
 
         if (
           !listing ||
-          listing.status === ResaleStatus.SOLD ||
-          listing.status === ResaleStatus.CANCELLED
+          (listing.status !== ResaleStatus.ACTIVE &&
+            listing.status !== ResaleStatus.LOCKED)
         ) {
           throw new BadRequestException(
             'Tiket resale sudah laku atau tidak tersedia',
@@ -1923,7 +2062,7 @@ export class TicketsService {
         const orderId = `RESALE-${listing.ticketCacheTokenId}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
 
         listing.status = ResaleStatus.LOCKED;
-        listing.lockedUntil = new Date(Date.now() + 10 * 60 * 1000);
+        listing.lockedUntil = new Date(Date.now() + RESERVATION_TTL_MS);
         listing.buyerWallet = buyerLower;
         listing.adminFee = calcAdminFee;
         listing.buyerMidtransTransactionId = orderId;
@@ -1968,6 +2107,8 @@ export class TicketsService {
               order_id: midtransOrderId,
               gross_amount: grossAmount,
             },
+            // Tutup loket bayar sebelum lock listing habis dan bisa diambil pembeli lain
+            expiry: { unit: 'minutes', duration: PAYMENT_EXPIRY_MINUTES },
             item_details: [
               {
                 id: `RESALE-TOKEN-${ticketTokenId}`,
@@ -2024,19 +2165,68 @@ export class TicketsService {
     });
   }
 
+  // Refund pembayaran resale yang masuk setelah reservasinya tidak berlaku lagi.
+  // Aman dipanggil ulang oleh webhook duplikat: refund_key deterministik (REFUND-<orderId>).
+  private async refundOrphanResalePayment(
+    midtransOrderId: string,
+    grossAmount: number,
+    reason: string,
+  ) {
+    console.warn(
+      `[TicketsService] Pembayaran resale #${midtransOrderId} masuk tanpa reservasi valid, refund otomatis: ${reason}`,
+    );
+    const refundResult = await this.refundMidtransTransaction(
+      midtransOrderId,
+      grossAmount,
+      reason,
+    );
+
+    const status = refundResult.refunded ? 'refunded' : 'failed';
+    const message = refundResult.refunded
+      ? 'Transaksi Gagal — Tiket sudah tidak tersedia, dana Anda telah dikembalikan otomatis.'
+      : 'Transaksi Gagal — Tiket sudah tidak tersedia, pengembalian dana sedang diproses manual.';
+
+    this.failedResaleOrders.set(midtransOrderId, {
+      status,
+      message,
+      amount: grossAmount,
+    });
+
+    return {
+      status,
+      orderId: midtransOrderId,
+      refunded: refundResult.refunded,
+      message,
+      error: refundResult.refunded ? undefined : refundResult.detail,
+    };
+  }
+
   // 5. Method buat memproses webhook / rekonsiliasi Midtrans khusus transaksi Pasar Sekunder (RESALE-)
   async handleResaleWebhook(
     midtransOrderId: string,
     transactionStatus: string,
     fraudStatus: string,
     transactionId: string | null,
+    grossAmount: number,
   ) {
+    const isPaymentSuccess =
+      transactionStatus === 'settlement' ||
+      (transactionStatus === 'capture' && fraudStatus === 'accept');
+
     // Pre-read listing untuk resolusi tokenId agar dapat mengunci mutex per-tokenId
     const preListing = await this.resaleListingRepository.findOne({
       where: { buyerMidtransTransactionId: midtransOrderId },
     });
 
     if (!preListing) {
+      // Uang sudah masuk tapi reservasinya sudah tidak ada (mis. lock habis & diambil pembeli lain)
+      if (isPaymentSuccess) {
+        return this.refundOrphanResalePayment(
+          midtransOrderId,
+          grossAmount,
+          'Reservasi listing resale sudah tidak berlaku',
+        );
+      }
       console.warn(
         `[TicketsService] Resale webhook diabaikan: Order #${midtransOrderId} tidak ditemukan di database lokal`,
       );
@@ -2054,6 +2244,13 @@ export class TicketsService {
       });
 
       if (!listing) {
+        if (isPaymentSuccess) {
+          return this.refundOrphanResalePayment(
+            midtransOrderId,
+            grossAmount,
+            'Reservasi listing resale sudah tidak berlaku',
+          );
+        }
         return {
           status: 'ignored_resale_order_not_found',
           orderId: midtransOrderId,
@@ -2061,8 +2258,11 @@ export class TicketsService {
         };
       }
 
-      // Proteksi idempotensi: kalau sudah SOLD jangan dieksekusi 2x
-      if (listing.status === ResaleStatus.SOLD) {
+      // Proteksi idempotensi: kalau sudah SOLD / sedang ditransfer jangan dieksekusi 2x
+      if (
+        listing.status === ResaleStatus.SOLD ||
+        listing.status === ResaleStatus.TRANSFERRING
+      ) {
         return {
           status: 'already_processed',
           message: 'Transaksi resale sudah diproses sebelumnya',
@@ -2071,6 +2271,13 @@ export class TicketsService {
 
       // Guard status: hanya proses listing yang benar-benar sedang LOCKED dengan buyerWallet valid
       if (listing.status !== ResaleStatus.LOCKED || !listing.buyerWallet) {
+        if (isPaymentSuccess) {
+          return this.refundOrphanResalePayment(
+            midtransOrderId,
+            grossAmount,
+            `Listing resale berstatus ${listing.status}, tidak bisa dibeli`,
+          );
+        }
         return {
           status: 'ignored_resale_invalid_state',
           orderId: midtransOrderId,
@@ -2078,12 +2285,12 @@ export class TicketsService {
         };
       }
 
-      const isPaymentSuccess =
-        transactionStatus === 'settlement' ||
-        (transactionStatus === 'capture' && fraudStatus === 'accept');
-
       if (isPaymentSuccess) {
         const buyerWalletLower = listing.buyerWallet.toLowerCase();
+        // MySQL dulu: tandai TRANSFERRING sebelum executeResale dikirim
+        listing.status = ResaleStatus.TRANSFERRING;
+        listing.lockedUntil = null;
+        await this.resaleListingRepository.save(listing);
         try {
           // Eksekusi pemindahan NFT on-chain dari penjual ke pembeli baru via MarketplaceContract.executeResale
           console.log(
@@ -2100,9 +2307,7 @@ export class TicketsService {
                   buyerWalletLower as `0x${string}`,
                 ],
               });
-              await this.publicClient.waitForTransactionReceipt({
-                hash: txHash,
-              });
+              await this.waitForSuccess(txHash);
               return txHash;
             },
             2,

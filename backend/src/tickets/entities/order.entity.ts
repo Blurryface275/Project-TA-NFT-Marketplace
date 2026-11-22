@@ -17,7 +17,8 @@ import { Customer } from '../../customers/entities/customer.entity';
 // kalo di nestJS, enum harus dibuatin manual dulu
 export enum OrderStatus {
   PENDING = 'pending', // Tagihan snap dari Midtrans sudah dibuat, menunggu menerima pemabayran dari pembeli
-  PAID = 'paid', // Pembayaran berhasil diterima
+  MINTING = 'minting', // Pembayaran diterima & tercatat di MySQL, transaksi mintTicket sedang dikirim ke Sepolia
+  PAID = 'paid', // Pembayaran berhasil diterima dan tiket NFT sudah tercetak on-chain
   FAILED = 'failed', // Pembayaran gagal atau timeout
   CANCELLED = 'cancelled', // Pesanan dibatalkan oleh sistem (karena timeout) atau user
   REFUNDED = 'refunded', // Dana telah dikembalikan karena kegagalan pasca-bayar (misal minting gagal)

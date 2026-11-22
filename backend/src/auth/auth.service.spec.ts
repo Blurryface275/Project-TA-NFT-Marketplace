@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -8,8 +9,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { DataSource } from 'typeorm';
-import { keccak256, stringToBytes } from 'viem';
-import { Customer } from '../customers/entities/customer.entity';
+import { ConfigService } from '@nestjs/config';
+import { hashNik } from '../common/nik-hash';
+import { Customer, IdentityStatus } from '../customers/entities/customer.entity';
 import { User } from '../users/entities/user.entity';
 import { AuthService } from './auth.service';
 import { PasskeyCredential } from './entities/passkey-credential.entity';
@@ -25,17 +27,21 @@ describe('AuthService', () => {
     create: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
+    delete: jest.Mock;
   };
   let dataSource: {
     query: jest.Mock;
     transaction: jest.Mock;
+    manager: typeof manager;
   };
   let mailService: {
     sendOtpEmail: jest.Mock;
   };
+  let configValues: Record<string, string>;
 
   const validNik = '3578012345670001';
-  const expectedNikHash = keccak256(stringToBytes(validNik));
+  const nikPepper = 'test-nik-pepper-0123456789abcdef0123';
+  const expectedNikHash = hashNik(validNik, nikPepper);
 
   beforeEach(async () => {
     userRepository = {
@@ -54,16 +60,19 @@ describe('AuthService', () => {
         return { id: 30, ...entity };
       }),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
+      delete: jest.fn().mockResolvedValue({ affected: 1 }),
     };
     dataSource = {
       query: jest.fn(),
       transaction: jest.fn(async (cb: (mgr: typeof manager) => Promise<unknown>) =>
         cb(manager),
       ),
+      manager,
     };
     mailService = {
       sendOtpEmail: jest.fn().mockResolvedValue(true),
     };
+    configValues = { NIK_HASH_PEPPER: nikPepper };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -79,6 +88,12 @@ describe('AuthService', () => {
         {
           provide: MailService,
           useValue: mailService,
+        },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) => configValues[key]),
+          },
         },
       ],
     }).compile();
@@ -419,6 +434,46 @@ describe('AuthService', () => {
         walletAddress: '0x2222222222222222222222222222222222222222',
       });
     });
+
+    it('commits wallet + passkey as PENDING first, then cancels activation when registerIdentity fails on-chain', async () => {
+      // RPC ke port tertutup: writeContract pasti gagal
+      configValues = {
+        ...configValues,
+        SEPOLIA_RPC_URL: 'http://127.0.0.1:1',
+        ADMIN_PRIVATE_KEY: `0x${'1'.repeat(64)}`,
+        TICKET_CONTRACT_ADDRESS: `0x${'2'.repeat(40)}`,
+      };
+      userRepository.findOne.mockResolvedValue({
+        id: 1,
+        customer: { id: 22, nikHash: expectedNikHash },
+      });
+
+      await expect(
+        service.setupWallet({
+          userId: 1,
+          walletAddress: '0x2222222222222222222222222222222222222222',
+          pubX: '111',
+          pubY: '222',
+          credentialId: 'cred-xyz',
+        }),
+      ).rejects.toThrow(InternalServerErrorException);
+
+      expect(manager.update).toHaveBeenNthCalledWith(
+        1,
+        Customer,
+        { id: 22 },
+        {
+          walletAddress: '0x2222222222222222222222222222222222222222',
+          identityStatus: IdentityStatus.PENDING,
+        },
+      );
+      expect(manager.delete).toHaveBeenCalledWith(PasskeyCredential, { id: 30 });
+      expect(manager.update).toHaveBeenLastCalledWith(
+        Customer,
+        { id: 22 },
+        { walletAddress: null, identityStatus: IdentityStatus.FAILED },
+      );
+    }, 20000);
 
     it('throws NotFoundException when user or customer is missing', async () => {
       userRepository.findOne.mockResolvedValue(null);

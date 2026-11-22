@@ -6,17 +6,25 @@ import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import {
+  ContractFunctionExecutionError,
+  ContractFunctionRevertedError,
+  encodeErrorResult,
+} from 'viem';
+import { TICKET_CONTRACT_ABI } from '../tickets/ticket-abi';
 import { TicketCache } from '../tickets/entities/ticket-cache.entity';
 import { CreateEventDto } from './dto/create-event.dto';
-import { Event } from './entities/event.entity';
+import { Event, EventChainStatus } from './entities/event.entity';
 import { TicketCategory } from './entities/ticket-category.entity';
 import { EventsService } from './events.service';
 
-describe('EventsService - Sepolia-first create synchronization', () => {
+describe('EventsService - MySQL-first create synchronization', () => {
   let service: EventsService;
   let eventRepository: {
     create: jest.Mock;
     createQueryBuilder: jest.Mock;
+    update: jest.Mock;
+    findOne: jest.Mock;
   };
   let ticketCategoryRepository: {
     create: jest.Mock;
@@ -56,6 +64,8 @@ describe('EventsService - Sepolia-first create synchronization', () => {
         select: jest.fn().mockReturnThis(),
         getRawOne: jest.fn().mockResolvedValue({ max: '4' }),
       })),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      findOne: jest.fn(),
     };
 
     ticketCategoryRepository = {
@@ -142,7 +152,7 @@ describe('EventsService - Sepolia-first create synchronization', () => {
     jest.restoreAllMocks();
   });
 
-  it('persists Event and TicketCategory inside dataSource.transaction strictly AFTER Sepolia createEvent & addCategory succeed, and defaults maxPerWallet to 1', async () => {
+  it('saves Event as PENDING in MySQL BEFORE Sepolia createEvent & addCategory, then marks it ACTIVE, and defaults maxPerWallet to 1', async () => {
     const callOrder: string[] = [];
 
     writeContractMock.mockImplementation(
@@ -163,13 +173,25 @@ describe('EventsService - Sepolia-first create synchronization', () => {
         return cb({ save: managerSave });
       },
     );
+    eventRepository.update.mockImplementation(
+      async (_id: number, patch: { chainStatus: EventChainStatus }) => {
+        callOrder.push(`db:status:${patch.chainStatus}`);
+        return { affected: 1 };
+      },
+    );
 
     const res = await service.create(buildDto());
 
     expect(res.success).toBe(true);
-    expect((res as { warning?: string }).warning).toBeUndefined();
     expect(res.event.maxPerWallet).toBe(1);
+    expect(res.event.chainStatus).toBe(EventChainStatus.ACTIVE);
     expect(res.categories).toHaveLength(2);
+    expect(eventRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        chainStatus: EventChainStatus.PENDING,
+        onChainEventId: '5',
+      }),
+    );
     expect(writeContractMock).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
@@ -192,28 +214,34 @@ describe('EventsService - Sepolia-first create synchronization', () => {
       }),
     );
     expect(callOrder).toEqual([
+      'db:transaction',
       'write:createEvent',
       'receipt:0xcreateEvent',
       'write:addCategory',
       'receipt:0xaddCategory',
       'write:addCategory',
       'receipt:0xaddCategory',
-      'db:transaction',
+      'db:status:ACTIVE',
     ]);
     expect(managerSave).toHaveBeenCalledTimes(3);
   });
 
-  it('throws InternalServerErrorException and writes nothing to MySQL when Sepolia createEvent writeContract rejects', async () => {
+  it('marks Event FAILED (row kept, ID stays reserved) when Sepolia createEvent writeContract rejects', async () => {
     writeContractMock.mockRejectedValueOnce(new Error('Sepolia RPC timeout'));
 
     await expect(service.create(buildDto())).rejects.toThrow(
       InternalServerErrorException,
     );
-    expect(dataSource.transaction).not.toHaveBeenCalled();
-    expect(managerSave).not.toHaveBeenCalled();
+    expect(managerSave).toHaveBeenCalledTimes(3);
+    expect(eventRepository.update).toHaveBeenCalledWith(55, {
+      chainStatus: EventChainStatus.FAILED,
+    });
+    expect(eventRepository.update).not.toHaveBeenCalledWith(55, {
+      chainStatus: EventChainStatus.ACTIVE,
+    });
   });
 
-  it('throws InternalServerErrorException and skips addCategory & MySQL when Sepolia createEvent receipt is reverted', async () => {
+  it('marks Event FAILED and skips addCategory when Sepolia createEvent receipt is reverted', async () => {
     writeContractMock.mockResolvedValueOnce('0xcreateHash');
     waitForTransactionReceiptMock.mockResolvedValueOnce({
       status: 'reverted',
@@ -224,11 +252,12 @@ describe('EventsService - Sepolia-first create synchronization', () => {
       InternalServerErrorException,
     );
     expect(writeContractMock).toHaveBeenCalledTimes(1);
-    expect(dataSource.transaction).not.toHaveBeenCalled();
-    expect(managerSave).not.toHaveBeenCalled();
+    expect(eventRepository.update).toHaveBeenCalledWith(55, {
+      chainStatus: EventChainStatus.FAILED,
+    });
   });
 
-  it('throws InternalServerErrorException and writes nothing to MySQL when addCategory reverts after createEvent succeeds', async () => {
+  it('marks Event FAILED when addCategory reverts after createEvent succeeds', async () => {
     writeContractMock
       .mockResolvedValueOnce('0xcreateHash')
       .mockResolvedValueOnce('0xcat1Hash');
@@ -239,24 +268,75 @@ describe('EventsService - Sepolia-first create synchronization', () => {
     await expect(service.create(buildDto())).rejects.toThrow(
       InternalServerErrorException,
     );
-    expect(dataSource.transaction).not.toHaveBeenCalled();
-    expect(managerSave).not.toHaveBeenCalled();
+    expect(eventRepository.update).toHaveBeenCalledWith(55, {
+      chainStatus: EventChainStatus.FAILED,
+    });
   });
 
-  it('throws InternalServerErrorException and writes nothing to MySQL when addCategory writeContract rejects after createEvent succeeds', async () => {
+  it('retryChainSync skips steps already on-chain (EventAlreadyExists / CategoryAlreadyExist) and sends only the missing addCategory', async () => {
+    const revert = (errorName: string, args: bigint[]) =>
+      new ContractFunctionExecutionError(
+        new ContractFunctionRevertedError({
+          abi: TICKET_CONTRACT_ABI,
+          functionName: 'addCategory',
+          data: encodeErrorResult({
+            abi: TICKET_CONTRACT_ABI,
+            errorName: errorName as 'EventAlreadyExists',
+            args: args as [bigint],
+          }),
+        }),
+        { abi: TICKET_CONTRACT_ABI, functionName: 'addCategory', args: [] },
+      );
+
+    eventRepository.findOne.mockResolvedValue({
+      id: 55,
+      onChainEventId: '5',
+      startDate: new Date(Date.now() + 86_400_000),
+      maxPerWallet: 1,
+      metadataUri: 'https://gateway/ipfs/meta',
+      chainStatus: EventChainStatus.FAILED,
+      ticketCategories: [
+        { id: '10', name: 'VIP', price: 500000, quota: 40 },
+        { id: '11', name: 'Festival', price: 200000, quota: 60 },
+      ],
+    });
     writeContractMock
-      .mockResolvedValueOnce('0xcreateHash')
-      .mockRejectedValueOnce(new Error('Gas estimation failed'));
+      .mockRejectedValueOnce(revert('EventAlreadyExists', [5n]))
+      .mockRejectedValueOnce(revert('CategoryAlreadyExist', [5n, 10n]))
+      .mockResolvedValueOnce('0xcat11');
     waitForTransactionReceiptMock.mockResolvedValueOnce({
       status: 'success',
-      blockNumber: 100n,
+      blockNumber: 200n,
     });
 
-    await expect(service.create(buildDto())).rejects.toThrow(
+    const res = await service.retryChainSync(55);
+
+    expect(res.success).toBe(true);
+    expect(writeContractMock).toHaveBeenCalledTimes(3);
+    expect(waitForTransactionReceiptMock).toHaveBeenCalledTimes(1);
+    expect(eventRepository.update).toHaveBeenCalledWith(55, {
+      chainStatus: EventChainStatus.ACTIVE,
+    });
+  });
+
+  it('retryChainSync marks Event FAILED again when an unrelated revert happens', async () => {
+    eventRepository.findOne.mockResolvedValue({
+      id: 55,
+      onChainEventId: '5',
+      startDate: new Date(Date.now() + 86_400_000),
+      maxPerWallet: 1,
+      metadataUri: 'https://gateway/ipfs/meta',
+      chainStatus: EventChainStatus.FAILED,
+      ticketCategories: [],
+    });
+    writeContractMock.mockRejectedValueOnce(new Error('insufficient funds'));
+
+    await expect(service.retryChainSync(55)).rejects.toThrow(
       InternalServerErrorException,
     );
-    expect(dataSource.transaction).not.toHaveBeenCalled();
-    expect(managerSave).not.toHaveBeenCalled();
+    expect(eventRepository.update).toHaveBeenCalledWith(55, {
+      chainStatus: EventChainStatus.FAILED,
+    });
   });
 
   it('throws BadRequestException on category price <= 0 without calling Sepolia or MySQL', async () => {
@@ -317,7 +397,7 @@ describe('EventsService - Sepolia-first create synchronization', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
-  it('uploads poster image to Pinata before Sepolia & MySQL and persists gateway URL in Event.imageIpfsCid', async () => {
+  it('uploads poster image to Pinata before MySQL & Sepolia and persists gateway URL in Event.imageIpfsCid', async () => {
     const callOrder: string[] = [];
     const mockFile = {
       originalname: 'poster.png',
@@ -385,13 +465,13 @@ describe('EventsService - Sepolia-first create synchronization', () => {
       expect(callOrder).toEqual([
         'pinata:fetch',
         'pinata:fetch',
+        'db:transaction',
         'write:createEvent',
         'receipt:0xcreateEvent',
         'write:addCategory',
         'receipt:0xaddCategory',
         'write:addCategory',
         'receipt:0xaddCategory',
-        'db:transaction',
       ]);
     } finally {
       fetchSpy.mockRestore();

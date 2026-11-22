@@ -11,7 +11,10 @@ import { ConfigService } from '@nestjs/config';
 // Conflict Exception (HTTP 409) digunakan untuk error ketika user sudah terdaftar
 // Unauthorized Exception (HTTP 401) digunakan untuk error ketika login gagal
 import { User } from '../users/entities/user.entity';
-import { Customer } from '../customers/entities/customer.entity';
+import {
+  Customer,
+  IdentityStatus,
+} from '../customers/entities/customer.entity';
 import { PasskeyCredential } from './entities/passkey-credential.entity';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -29,12 +32,11 @@ import {
   createPublicClient,
   createWalletClient,
   http,
-  keccak256,
-  stringToBytes,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
 import { TICKET_CONTRACT_ABI } from '../tickets/ticket-abi';
+import { hashNik } from '../common/nik-hash';
 
 @Injectable()
 export class AuthService {
@@ -64,7 +66,10 @@ export class AuthService {
     if (!/^\d{16}$/.test(cleanNik)) {
       throw new BadRequestException('NIK wajib terdiri dari 16 digit angka sesuai KTP fisik.');
     }
-    const computedNikHash = keccak256(stringToBytes(cleanNik));
+    const computedNikHash = hashNik(
+      cleanNik,
+      this.configService?.get<string>('NIK_HASH_PEPPER'),
+    );
 
     // Cegah 1 NIK didaftarkan untuk banyak akun (Anti-Sybil 1 NIK == 1 Akun)
     const existingCustomerNik = await this.dataSource.query(
@@ -189,15 +194,19 @@ export class AuthService {
       throw new NotFoundException('Customer tidak ditemukan untuk akun ini.');
     }
 
-    return await this.dataSource.transaction(async (manager) => {
-      // 1. Update alamat dompet pada tabel customers
+    // 1. MySQL dulu: simpan wallet + passkey dan commit dengan identity_status PENDING
+    const savedPasskey = await this.dataSource.transaction(async (manager) => {
       await manager.update(
         Customer,
         { id: user.customer.id },
-        { walletAddress: setupWalletDto.walletAddress },
+        {
+          walletAddress: setupWalletDto.walletAddress,
+          ...(user.customer.nikHash
+            ? { identityStatus: IdentityStatus.PENDING }
+            : {}),
+        },
       );
 
-      // 2. Simpan kredensial passkey ke tabel passkey_credentials
       const passkeyCredential = manager.create(PasskeyCredential, {
         publicKeyX: setupWalletDto.pubX,
         publicKeyY: setupWalletDto.pubY,
@@ -205,70 +214,101 @@ export class AuthService {
         counter: 0,
         customersId: user.customer.id,
       });
-      await manager.save(passkeyCredential);
-
-      // 3. Daftarkan hash identitas NIK ke Smart Contract Sepolia (registerIdentity)
-      let identityTxHash: `0x${string}` | null = null;
-      const rpcUrl = this.configService?.get<string>('SEPOLIA_RPC_URL');
-      const privateKey = this.configService?.get<string>('ADMIN_PRIVATE_KEY') as
-        | `0x${string}`
-        | undefined;
-      const contractAddress = this.configService?.get<string>(
-        'TICKET_CONTRACT_ADDRESS',
-      ) as `0x${string}` | undefined;
-
-      if (user.customer.nikHash && rpcUrl && privateKey && contractAddress) {
-        try {
-          const account = privateKeyToAccount(privateKey);
-          const publicClient = createPublicClient({
-            chain: sepolia,
-            transport: http(rpcUrl),
-          });
-          const walletClient = createWalletClient({
-            account,
-            chain: sepolia,
-            transport: http(rpcUrl),
-          });
-
-          identityTxHash = await walletClient.writeContract({
-            address: contractAddress,
-            abi: TICKET_CONTRACT_ABI,
-            functionName: 'registerIdentity',
-            args: [
-              setupWalletDto.walletAddress as `0x${string}`,
-              user.customer.nikHash as `0x${string}`,
-            ],
-          });
-
-          const receipt = await publicClient.waitForTransactionReceipt({
-            hash: identityTxHash,
-          });
-          if (receipt.status !== 'success') {
-            throw new Error(
-              `Transaksi registerIdentity reverted (tx: ${identityTxHash})`,
-            );
-          }
-          console.log(
-            `✅ [AuthService] registerIdentity aktif on-chain untuk ${setupWalletDto.walletAddress} (tx: ${identityTxHash})`,
-          );
-        } catch (chainErr: unknown) {
-          const errMsg =
-            (chainErr as { shortMessage?: string; message?: string })
-              ?.shortMessage ||
-            (chainErr instanceof Error ? chainErr.message : String(chainErr));
-          throw new InternalServerErrorException(
-            `Gagal mendaftarkan identitas ke Sepolia: ${errMsg}`,
-          );
-        }
-      }
-
-      return {
-        success: true,
-        message: 'Dompet tiket berhasil diaktifkan.',
-        walletAddress: setupWalletDto.walletAddress,
-        ...(identityTxHash ? { identityTxHash } : {}),
-      };
+      return manager.save(passkeyCredential);
     });
+
+    // 2. Baru kirim registerIdentity ke Sepolia, lalu set ACTIVE (atau batalkan aktivasi jika gagal)
+    const identityTxHash = user.customer.nikHash
+      ? await this.registerIdentityOnChain(
+          user.customer.id,
+          savedPasskey.id,
+          setupWalletDto.walletAddress,
+          user.customer.nikHash,
+        )
+      : null;
+
+    return {
+      success: true,
+      message: 'Dompet tiket berhasil diaktifkan.',
+      walletAddress: setupWalletDto.walletAddress,
+      ...(identityTxHash ? { identityTxHash } : {}),
+    };
+  }
+
+  // Kirim registerIdentity lalu tulis hasil akhirnya ke MySQL.
+  // Gagal -> aktivasi dibatalkan (passkey dihapus, wallet dikosongkan) supaya pengguna bisa aktivasi ulang.
+  private async registerIdentityOnChain(
+    customerId: number,
+    passkeyId: number,
+    walletAddress: string,
+    nikHash: string,
+  ): Promise<`0x${string}` | null> {
+    const rpcUrl = this.configService?.get<string>('SEPOLIA_RPC_URL');
+    const privateKey = this.configService?.get<string>('ADMIN_PRIVATE_KEY') as
+      | `0x${string}`
+      | undefined;
+    const contractAddress = this.configService?.get<string>(
+      'TICKET_CONTRACT_ADDRESS',
+    ) as `0x${string}` | undefined;
+
+    // Konfigurasi chain belum ada (mis. unit test / dev lokal): status tetap PENDING
+    if (!rpcUrl || !privateKey || !contractAddress) return null;
+
+    let identityTxHash: `0x${string}` | null = null;
+    try {
+      const account = privateKeyToAccount(privateKey);
+      const publicClient = createPublicClient({
+        chain: sepolia,
+        transport: http(rpcUrl),
+      });
+      const walletClient = createWalletClient({
+        account,
+        chain: sepolia,
+        transport: http(rpcUrl),
+      });
+
+      identityTxHash = await walletClient.writeContract({
+        address: contractAddress,
+        abi: TICKET_CONTRACT_ABI,
+        functionName: 'registerIdentity',
+        args: [walletAddress as `0x${string}`, nikHash as `0x${string}`],
+      });
+
+      const receipt = await publicClient.waitForTransactionReceipt({
+        hash: identityTxHash,
+      });
+      if (receipt.status !== 'success') {
+        throw new Error(
+          `Transaksi registerIdentity reverted (tx: ${identityTxHash})`,
+        );
+      }
+    } catch (chainErr: unknown) {
+      await this.dataSource.transaction(async (manager) => {
+        await manager.delete(PasskeyCredential, { id: passkeyId });
+        await manager.update(
+          Customer,
+          { id: customerId },
+          { walletAddress: null, identityStatus: IdentityStatus.FAILED },
+        );
+      });
+      const errMsg =
+        (chainErr as { shortMessage?: string; message?: string })
+          ?.shortMessage ||
+        (chainErr instanceof Error ? chainErr.message : String(chainErr));
+      throw new InternalServerErrorException(
+        `Gagal mendaftarkan identitas ke Sepolia: ${errMsg}. Aktivasi dompet dibatalkan, silakan aktivasi ulang.`,
+      );
+    }
+
+    await this.dataSource.manager.update(
+      Customer,
+      { id: customerId },
+      { identityStatus: IdentityStatus.ACTIVE },
+    );
+    console.log(
+      `✅ [AuthService] registerIdentity aktif on-chain untuk ${walletAddress} (tx: ${identityTxHash})`,
+    );
+    return identityTxHash;
   }
 
   // Method untuk verifikasi kode OTP dari input user

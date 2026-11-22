@@ -8,10 +8,16 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
-import { createPublicClient, createWalletClient, http } from 'viem';
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  createPublicClient,
+  createWalletClient,
+  http,
+} from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
-import { Event } from './entities/event.entity';
+import { Event, EventChainStatus } from './entities/event.entity';
 import { TicketCategory } from './entities/ticket-category.entity';
 import { TicketCache } from '../tickets/entities/ticket-cache.entity';
 import { CreateEventDto, TicketCategoryDto } from './dto/create-event.dto';
@@ -172,7 +178,9 @@ export class EventsService {
 
   // Method untuk mengambil seluruh event yang ada di tabel events
   async findAll() {
+    // Katalog publik hanya menampilkan event yang sudah aktif on-chain
     return this.eventRepository.find({
+      where: { chainStatus: EventChainStatus.ACTIVE },
       relations: { ticketCategories: true },
       order: { id: 'ASC' },
     });
@@ -349,7 +357,8 @@ export class EventsService {
       throw new BadRequestException('Batas tiket per dompet maksimal 1');
     }
 
-    // 4. Alokasi on_chain_event_id & category id di memori (read-only) sebelum menulis ke DB
+    // 4. Alokasi on_chain_event_id & category id. Baris PENDING/FAILED ikut dihitung MAX,
+    //    jadi ID yang pernah dipakai on-chain tidak akan dialokasikan ulang.
     const maxOnChainQuery = await this.eventRepository
       .createQueryBuilder('e')
       .select('MAX(CAST(e.onChainEventId AS UNSIGNED))', 'max')
@@ -363,95 +372,8 @@ export class EventsService {
       .getRawOne();
     let nextCatId = (Number(maxCatQuery?.max) || 0) + 1;
 
-    const preparedCategories = parsedCategories.map((cat) => ({
-      id: String(nextCatId++),
-      name: cat.name.trim(),
-      price: Number(cat.price),
-      quota: Number(cat.quota),
-    }));
-
-    // 5. Daftarkan Event & Kategori ke Smart Contract Sepolia TERLEBIH DAHULU
-    let createEventTxHash: `0x${string}` | null = null;
-    let createBlockNumber: string | null = null;
-    const categoryTxResults: {
-      categoryId: string;
-      name: string;
-      txHash: string;
-      blockNumber: string;
-    }[] = [];
-
-    try {
-      console.log(`⛓️ [EventsService] Mengirim createEvent ke Sepolia (${this.contractAddress})...`);
-      createEventTxHash = await this.walletClient.writeContract({
-        address: this.contractAddress,
-        abi: TICKET_CONTRACT_ABI,
-        functionName: 'createEvent',
-        args: [
-          BigInt(nextOnChainEventId),
-          this.account.address,
-          eventTimestamp,
-          maxPerWallet,
-          eventMetadataUri,
-        ],
-      });
-      console.log(`🚀 [EventsService] Transaksi createEvent terkirim: ${createEventTxHash}`);
-
-      const createReceipt = await this.publicClient.waitForTransactionReceipt({
-        hash: createEventTxHash,
-      });
-      if (createReceipt.status !== 'success') {
-        throw new Error(`Transaksi createEvent reverted di Sepolia (tx: ${createEventTxHash})`);
-      }
-      createBlockNumber = createReceipt.blockNumber.toString();
-      console.log(
-        `✅ [EventsService] Event #${nextOnChainEventId} terverifikasi on-chain di Sepolia (Blok #${createBlockNumber})`,
-      );
-
-      // Pendaftaran masing-masing kategori tiket ke smart contract
-      for (const cat of preparedCategories) {
-        console.log(`⏳ [EventsService] Menambahkan kategori on-chain #${cat.id} (${cat.name})...`);
-        const catTxHash = await this.walletClient.writeContract({
-          address: this.contractAddress,
-          abi: TICKET_CONTRACT_ABI,
-          functionName: 'addCategory',
-          args: [
-            BigInt(nextOnChainEventId),
-            BigInt(cat.id),
-            BigInt(Math.round(cat.price)),
-            cat.quota,
-          ],
-        });
-
-        const catReceipt = await this.publicClient.waitForTransactionReceipt({
-          hash: catTxHash,
-        });
-        if (catReceipt.status !== 'success') {
-          throw new Error(
-            `Transaksi addCategory #${cat.id} (${cat.name}) reverted di Sepolia (tx: ${catTxHash})`,
-          );
-        }
-        categoryTxResults.push({
-          categoryId: cat.id,
-          name: cat.name,
-          txHash: catTxHash,
-          blockNumber: catReceipt.blockNumber.toString(),
-        });
-        console.log(
-          `✅ [EventsService] Kategori #${cat.id} aktif on-chain (Blok #${catReceipt.blockNumber})`,
-        );
-      }
-    } catch (chainErr: unknown) {
-      await Promise.all(pinIdsToCleanup.map((id) => this.unpinFromPinata(id)));
-      const errMsg =
-        (chainErr as { shortMessage?: string; message?: string })?.shortMessage ||
-        (chainErr instanceof Error ? chainErr.message : String(chainErr));
-      console.error('❌ [EventsService] Transaksi blockchain Sepolia gagal:', errMsg);
-      throw new InternalServerErrorException(
-        `Gagal mendaftarkan event ke blockchain Sepolia: ${errMsg}`,
-      );
-    }
-
-    // 6. Simpan data Event & TicketCategory secara atomik ke MySQL hanya setelah Sepolia terkonfirmasi
+    // 5. Simpan Event (status PENDING) & TicketCategory ke MySQL TERLEBIH DAHULU (aturan: MySQL dulu, baru chain)
+    //    Pin Pinata hanya dibersihkan bila DB gagal; bila chain gagal, metadata tetap dipakai retry.
     const { savedEvent, savedCategories } = await this.dataSource.transaction(
       async (manager) => {
         const newEvent = this.eventRepository.create({
@@ -466,18 +388,20 @@ export class EventsService {
           organizersId: orgId,
           saleStartTime: dto.saleStartTime ? new Date(dto.saleStartTime) : null,
           saleEndTime: dto.saleEndTime ? new Date(dto.saleEndTime) : null,
+          chainStatus: EventChainStatus.PENDING,
+          metadataUri: eventMetadataUri,
         });
 
         const persistedEvent = await manager.save(newEvent);
-        console.log(`💾 [EventsService] Event tersimpan di MySQL ID #${persistedEvent.id}`);
+        console.log(`💾 [EventsService] Event PENDING tersimpan di MySQL ID #${persistedEvent.id}`);
 
         const persistedCategories: TicketCategory[] = [];
-        for (const cat of preparedCategories) {
+        for (const cat of parsedCategories) {
           const categoryRecord = this.ticketCategoryRepository.create({
-            id: cat.id,
-            name: cat.name,
-            price: cat.price,
-            quota: cat.quota,
+            id: String(nextCatId++),
+            name: cat.name.trim(),
+            price: Number(cat.price),
+            quota: Number(cat.quota),
             eventsId: persistedEvent.id,
           });
           const savedCat = await manager.save(categoryRecord);
@@ -492,20 +416,164 @@ export class EventsService {
           savedCategories: persistedCategories,
         };
       },
-    );
+    ).catch(async (dbErr: unknown) => {
+      await Promise.all(pinIdsToCleanup.map((id) => this.unpinFromPinata(id)));
+      throw dbErr;
+    });
+
+    // 6. Daftarkan Event & Kategori ke Smart Contract Sepolia, lalu finalisasi status di MySQL
+    const blockchain = await this.syncEventToChain(savedEvent, savedCategories);
+    savedEvent.chainStatus = EventChainStatus.ACTIVE;
 
     return {
       success: true,
       message: 'Event dan seluruh kategori berhasil terdaftar di database MySQL dan blockchain Sepolia!',
       event: savedEvent,
       categories: savedCategories,
-      blockchain: {
-        onChainEventId: nextOnChainEventId,
-        contractAddress: this.contractAddress,
-        createEventTx: createEventTxHash,
-        createBlockNumber: createBlockNumber,
-        categoriesTx: categoryTxResults,
-      },
+      blockchain,
     };
+  }
+
+  // Ulangi pendaftaran on-chain untuk event berstatus FAILED/PENDING.
+  // Aman diulang: langkah yang sudah sukses on-chain dilewati (EventAlreadyExists / CategoryAlreadyExist).
+  async retryChainSync(id: number) {
+    const event = await this.eventRepository.findOne({
+      where: { id },
+      relations: { ticketCategories: true },
+    });
+    if (!event) {
+      throw new NotFoundException(`Event dengan ID ${id} tidak ditemukan`);
+    }
+    if (event.chainStatus === EventChainStatus.ACTIVE) {
+      return {
+        success: true,
+        message: 'Event sudah aktif on-chain, tidak ada yang perlu diulang.',
+        event,
+      };
+    }
+
+    const blockchain = await this.syncEventToChain(
+      event,
+      event.ticketCategories || [],
+    );
+    event.chainStatus = EventChainStatus.ACTIVE;
+    return {
+      success: true,
+      message: 'Event berhasil disinkronkan ulang ke blockchain Sepolia!',
+      event,
+      blockchain,
+    };
+  }
+
+  // Kirim createEvent + addCategory, lalu set chain_status ACTIVE (sukses) atau FAILED (gagal).
+  private async syncEventToChain(event: Event, categories: TicketCategory[]) {
+    const onChainEventId = BigInt(event.onChainEventId);
+    let createEventTx: `0x${string}` | null = null;
+    let createBlockNumber: string | null = null;
+    const categoriesTx: {
+      categoryId: string;
+      name: string;
+      txHash: string | null;
+      blockNumber: string | null;
+    }[] = [];
+
+    try {
+      console.log(`⛓️ [EventsService] Mengirim createEvent #${onChainEventId} ke Sepolia (${this.contractAddress})...`);
+      try {
+        createEventTx = await this.walletClient.writeContract({
+          address: this.contractAddress,
+          abi: TICKET_CONTRACT_ABI,
+          functionName: 'createEvent',
+          args: [
+            onChainEventId,
+            this.account.address,
+            BigInt(Math.floor(new Date(event.startDate).getTime() / 1000)),
+            event.maxPerWallet,
+            event.metadataUri || event.imageIpfsCid,
+          ],
+        });
+      } catch (err) {
+        // Event sudah ada dari percobaan sebelumnya -> lanjut ke kategori
+        if (!this.isContractRevert(err, 'EventAlreadyExists')) throw err;
+        console.log(`↩️ [EventsService] Event #${onChainEventId} sudah ada on-chain, lanjut ke kategori`);
+      }
+
+      if (createEventTx) {
+        const createReceipt = await this.publicClient.waitForTransactionReceipt({
+          hash: createEventTx,
+        });
+        if (createReceipt.status !== 'success') {
+          throw new Error(`Transaksi createEvent reverted di Sepolia (tx: ${createEventTx})`);
+        }
+        createBlockNumber = createReceipt.blockNumber.toString();
+      }
+
+      for (const cat of categories) {
+        let catTxHash: `0x${string}` | null = null;
+        try {
+          catTxHash = await this.walletClient.writeContract({
+            address: this.contractAddress,
+            abi: TICKET_CONTRACT_ABI,
+            functionName: 'addCategory',
+            args: [
+              onChainEventId,
+              BigInt(cat.id),
+              BigInt(Math.round(Number(cat.price))),
+              Number(cat.quota),
+            ],
+          });
+        } catch (err) {
+          if (!this.isContractRevert(err, 'CategoryAlreadyExist')) throw err;
+        }
+
+        let blockNumber: string | null = null;
+        if (catTxHash) {
+          const catReceipt = await this.publicClient.waitForTransactionReceipt({
+            hash: catTxHash,
+          });
+          if (catReceipt.status !== 'success') {
+            throw new Error(
+              `Transaksi addCategory #${cat.id} (${cat.name}) reverted di Sepolia (tx: ${catTxHash})`,
+            );
+          }
+          blockNumber = catReceipt.blockNumber.toString();
+        }
+        categoriesTx.push({ categoryId: cat.id, name: cat.name, txHash: catTxHash, blockNumber });
+      }
+    } catch (chainErr: unknown) {
+      await this.eventRepository.update(event.id, {
+        chainStatus: EventChainStatus.FAILED,
+      });
+      const errMsg =
+        (chainErr as { shortMessage?: string; message?: string })?.shortMessage ||
+        (chainErr instanceof Error ? chainErr.message : String(chainErr));
+      console.error(`❌ [EventsService] Sinkronisasi Sepolia event #${event.id} gagal:`, errMsg);
+      throw new InternalServerErrorException(
+        `Event #${event.id} tersimpan dengan status FAILED karena pendaftaran ke blockchain Sepolia gagal: ${errMsg}. Ulangi lewat POST /api/events/${event.id}/retry-chain.`,
+      );
+    }
+
+    await this.eventRepository.update(event.id, {
+      chainStatus: EventChainStatus.ACTIVE,
+    });
+    console.log(`✅ [EventsService] Event #${event.id} ACTIVE on-chain (event on-chain #${onChainEventId})`);
+
+    return {
+      onChainEventId: Number(onChainEventId),
+      contractAddress: this.contractAddress,
+      createEventTx,
+      createBlockNumber,
+      categoriesTx,
+    };
+  }
+
+  // true jika error viem berasal dari revert custom error `errorName` di TicketContract
+  private isContractRevert(err: unknown, errorName: string): boolean {
+    if (!(err instanceof BaseError)) return false;
+    const revert = err.walk((e) => e instanceof ContractFunctionRevertedError);
+    return (
+      revert instanceof ContractFunctionRevertedError &&
+      revert.data?.errorName === errorName
+    );
   }
 }

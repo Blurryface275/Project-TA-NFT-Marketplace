@@ -1,5 +1,6 @@
 # Rahasia — kunci API dan konfigurasi lingkungan. Jangan pernah di-commit.
 .env
+.env.local
 
 # Dependensi
 node_modules/

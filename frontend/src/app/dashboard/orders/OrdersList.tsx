@@ -21,7 +21,7 @@ export interface OrderItem {
   amount: number;
   totalPrice: number | string;
   adminFee: number | string;
-  status: "pending" | "paid" | "failed" | "cancelled" | "refunded";
+  status: "pending" | "minting" | "paid" | "failed" | "cancelled" | "refunded";
   createdAt: string;
   midtransTransactionId: string | null;
   txHash?: string | null;
@@ -100,6 +100,13 @@ export default function OrdersList({
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
             <span>Settled (Paid)</span>
+          </span>
+        );
+      case "minting":
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FEF3C7]">
+            <Clock className="w-3.5 h-3.5 text-amber-600" />
+            <span>Paid, Minting Ticket</span>
           </span>
         );
       case "pending":
