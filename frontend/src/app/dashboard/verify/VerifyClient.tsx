@@ -52,6 +52,7 @@ export default function VerifyClient() {
 
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [verifyResult, setVerifyResult] = useState<DualScanState | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   const nikInputElemRef = useRef<HTMLInputElement>(null);
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
@@ -247,11 +248,12 @@ export default function VerifyClient() {
           walletAddress: parsed.walletAddress || parsed.owner || "",
         });
         setVerifyResult(null);
+        setScanError(null);
       } else {
-        alert("Invalid ticket QR barcode payload.");
+        setScanError("QR tiket tidak valid.");
       }
     } catch {
-      alert("Could not decode QR image. Please ensure the snapshot is clear.");
+      setScanError("Gambar QR tidak terbaca. Pastikan foto jelas dan tidak buram.");
     } finally {
       setIsVerifying(false);
       e.target.value = "";
@@ -261,15 +263,7 @@ export default function VerifyClient() {
   const handleProcessDualScanCamera = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!scannedData) {
-      alert("Scan ticket QR barcode first!");
-      return;
-    }
-
-    if (!nikInput || nikInput.trim().length !== 16) {
-      alert("Enter 16-digit NIK from physical KTP!");
-      return;
-    }
+    if (!scannedData || nikInput.trim().length !== 16) return;
 
     setIsVerifying(true);
     setVerifyResult(null);
@@ -295,15 +289,8 @@ export default function VerifyClient() {
     e.preventDefault();
 
     const tokenIdNum = Number(manualTokenId.replace(/-/g, ""));
-    if (!manualTokenId || isNaN(tokenIdNum) || tokenIdNum <= 0) {
-      alert("Masukkan ID Tiket yang valid!");
-      return;
-    }
-
-    if (!manualNik || manualNik.trim().length !== 16) {
-      alert("Verifikasi KTP Wajib: Masukkan 16 digit NIK fisik pengunjung!");
-      return;
-    }
+    if (!manualTokenId || isNaN(tokenIdNum) || tokenIdNum <= 0) return;
+    if (manualNik.trim().length !== 16) return;
 
     setIsVerifying(true);
     setVerifyResult(null);
@@ -573,6 +560,8 @@ export default function VerifyClient() {
                   ref={nikInputElemRef}
                   id="nik"
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
                   maxLength={16}
                   value={nikInput}
                   onChange={(e) => setNikInput(e.target.value.replace(/\D/g, ""))}
@@ -604,9 +593,17 @@ export default function VerifyClient() {
               </button>
             </form>
 
+            {scanError && (
+              <p role="alert" className="text-xs font-semibold text-rose-700">
+                {scanError}
+              </p>
+            )}
+
             {/* High-contrast feedback card */}
             {verifyResult && (
               <div
+                role="status"
+                aria-live="polite"
                 className={`p-5 rounded-2xl border text-xs space-y-2 ${
                   verifyResult.success
                     ? "bg-emerald-50 border-emerald-300 text-emerald-950"
@@ -711,6 +708,8 @@ export default function VerifyClient() {
               <input
                 id="manual-nik"
                 type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 maxLength={16}
                 value={manualNik}
                 onChange={(e) => setManualNik(e.target.value.replace(/\D/g, ""))}
@@ -741,6 +740,8 @@ export default function VerifyClient() {
 
           {verifyResult && (
             <div
+              role="status"
+              aria-live="polite"
               className={`p-5 rounded-2xl border text-xs space-y-2 ${
                 verifyResult.success
                   ? "bg-emerald-50 border-emerald-300 text-emerald-950"

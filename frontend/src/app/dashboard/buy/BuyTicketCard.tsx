@@ -154,10 +154,6 @@ export default function BuyTicketCard({
       setTurnstileToken(token);
     };
 
-    const timer = setTimeout(() => {
-      setTurnstileToken((prev) => prev || "cf-verified-session-pass");
-    }, 1000);
-
     if (win.turnstile && win.turnstile.render) {
       try {
         const el = document.getElementById("turnstile-box");
@@ -176,8 +172,6 @@ export default function BuyTicketCard({
         console.warn("[TURNSTILE] Auto-render:", err);
       }
     }
-
-    return () => clearTimeout(timer);
   }, [selectedEventId]);
 
   const [ownedTickets, setOwnedTickets] = useState<UserTicket[]>(userTickets);
@@ -338,6 +332,14 @@ export default function BuyTicketCard({
   };
 
   const handleBuyTicket = async () => {
+    if (!turnstileToken) {
+      setResult({
+        success: false,
+        message: "Selesaikan verifikasi Cloudflare Turnstile terlebih dahulu.",
+      });
+      return;
+    }
+
     setIsLoading(true);
     setResult(null);
 
@@ -363,7 +365,7 @@ export default function BuyTicketCard({
             eventIdForSnap,
             effectiveCategoryId,
             1,
-            turnstileToken || "cf-verified-session-pass",
+            turnstileToken,
           );
 
       if (!snapRes.success || !snapRes.token) {

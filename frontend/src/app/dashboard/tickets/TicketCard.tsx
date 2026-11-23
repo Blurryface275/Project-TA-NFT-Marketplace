@@ -368,12 +368,10 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
     }
   };
 
-  const handleCancelResale = async () => {
-    const confirmCancel = confirm(
-      `Cancel resale listing for Ticket #${ticket.tokenId}?`,
-    );
-    if (!confirmCancel) return;
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
+  const handleCancelResale = async () => {
+    setShowCancelConfirm(false);
     setIsListingResale(true);
     setResaleResult(null);
 
@@ -585,7 +583,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
             {isListedOnResale ? (
               <button
                 type="button"
-                onClick={handleCancelResale}
+                onClick={() => setShowCancelConfirm(true)}
                 disabled={isListingResale}
                 className="w-full bg-[#FBECE7] hover:bg-[#FBECE7]/80 text-[#FF5A36] border border-[#FF5A36]/30 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
@@ -639,6 +637,45 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
           </div>
         </div>
       </article>
+
+      {showCancelConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={`cancel-title-${ticket.tokenId}`}
+            className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-black/[0.08] p-6 space-y-4 text-left"
+          >
+            <h3
+              id={`cancel-title-${ticket.tokenId}`}
+              className="text-base font-bold text-[#171717]"
+            >
+              Batalkan penjualan tiket?
+            </h3>
+            <p className="text-sm text-[#736E65]">
+              Tiket #{formatTicketId(ticket.tokenId)} akan ditarik dari pasar
+              resale dan tetap ada di dompet Anda.
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setShowCancelConfirm(false)}
+                className="px-4 py-2 rounded-xl border border-black/[0.08] text-xs font-bold text-[#171717] hover:bg-stone-100 transition cursor-pointer"
+              >
+                Kembali
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelResale}
+                className="px-4 py-2 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition cursor-pointer"
+              >
+                Ya, batalkan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Resale Modal */}
       {showResaleModal && (
