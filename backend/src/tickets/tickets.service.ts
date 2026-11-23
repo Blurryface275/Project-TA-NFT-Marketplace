@@ -134,35 +134,35 @@ export class TicketsService {
     return receipt;
   }
 
+  // Satu pintu ke API Midtrans (Basic Auth + header JSON). body ada -> POST, tanpa body -> GET.
+  private midtransRequest(url: string, body?: unknown): Promise<Response> {
+    const serverKey = this.configService.get<string>('MIDTRANS_SERVER_KEY');
+    if (!serverKey) {
+      throw new Error('MIDTRANS_SERVER_KEY tidak ditemukan di environment');
+    }
+    return fetch(url, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: `Basic ${Buffer.from(`${serverKey}:`).toString('base64')}`,
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  }
+
   private async refundMidtransTransaction(
     orderId: string,
     amount: number,
     reason: string,
   ): Promise<{ refunded: boolean; detail: string }> {
-    const serverKey = this.configService.get<string>('MIDTRANS_SERVER_KEY');
-    if (!serverKey) {
-      return {
-        refunded: false,
-        detail: 'MIDTRANS_SERVER_KEY tidak dikonfigurasi',
-      };
-    }
-
     try {
-      const authString = Buffer.from(`${serverKey}:`).toString('base64');
-      const response = await fetch(
+      const response = await this.midtransRequest(
         `https://api.sandbox.midtrans.com/v2/${encodeURIComponent(orderId)}/refund`,
         {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            Authorization: `Basic ${authString}`,
-          },
-          body: JSON.stringify({
-            refund_key: `REFUND-${orderId}`,
-            amount: Math.round(amount),
-            reason,
-          }),
+          refund_key: `REFUND-${orderId}`,
+          amount: Math.round(amount),
+          reason,
         },
       );
 
@@ -1129,22 +1129,9 @@ export class TicketsService {
         });
 
     try {
-      const serverKey = this.configService.get<string>('MIDTRANS_SERVER_KEY');
-      if (!serverKey) {
-        throw new Error('MIDTRANS_SERVER_KEY tidak ditemukan di environment');
-      }
-      const basicAuth = Buffer.from(`${serverKey}:`).toString('base64');
-      const midtransUrl =
-        'https://app.sandbox.midtrans.com/snap/v1/transactions';
-
-      const response = await fetch(midtransUrl, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          Authorization: `Basic ${basicAuth}`,
-        },
-        body: JSON.stringify({
+      const response = await this.midtransRequest(
+        'https://app.sandbox.midtrans.com/snap/v1/transactions',
+        {
           transaction_details: {
             order_id: savedOrder.id,
             gross_amount: totalPrice,
@@ -1169,8 +1156,8 @@ export class TicketsService {
             first_name: customerWithUser?.user?.name || 'Pelanggan',
             email: customerWithUser?.user?.email || 'customer@example.com',
           },
-        }),
-      });
+        },
+      );
 
       const data = await response.json();
       if (!response.ok) {
@@ -1204,23 +1191,9 @@ export class TicketsService {
       return;
     }
 
-    const serverKey = this.configService.get<string>('MIDTRANS_SERVER_KEY');
-    if (!serverKey) {
-      return;
-    }
-
     try {
-      const basicAuth = Buffer.from(`${serverKey}:`).toString('base64');
-      const response = await fetch(
+      const response = await this.midtransRequest(
         `https://api.sandbox.midtrans.com/v2/${order.id}/status`,
-        {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            Authorization: `Basic ${basicAuth}`,
-          },
-        },
       );
 
       if (!response.ok) {
@@ -1260,21 +1233,9 @@ export class TicketsService {
   async reconcileMidtransResale(listing: ResaleListing): Promise<void> {
     if (!listing.buyerMidtransTransactionId) return;
 
-    const serverKey = this.configService.get<string>('MIDTRANS_SERVER_KEY');
-    if (!serverKey) return;
-
     try {
-      const basicAuth = Buffer.from(`${serverKey}:`).toString('base64');
-      const response = await fetch(
+      const response = await this.midtransRequest(
         `https://api.sandbox.midtrans.com/v2/${listing.buyerMidtransTransactionId}/status`,
-        {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            Authorization: `Basic ${basicAuth}`,
-          },
-        },
       );
 
       if (!response.ok) return;
@@ -1471,20 +1432,16 @@ export class TicketsService {
       console.log(
         `[TicketsService] Memulai minting on-chain untuk order #${order.id}...`,
       );
-      const mintResult = await this.executeWithRetry(
-        () =>
-          this.mintTicket(
-            {
-              walletAddress: order.customer.walletAddress!,
-              eventId: order.ticketCategory.eventsId,
-              categoryId: Number(order.ticketCategory.id),
-              quantity: order.amount,
-            },
-            (hash) =>
-              this.orderRepository.update({ id: order.id }, { txHash: hash }),
-          ),
-        2,
-        2000,
+      // Tanpa retry: gagal sekali langsung ke catch -> refund
+      const mintResult = await this.mintTicket(
+        {
+          walletAddress: order.customer.walletAddress!,
+          eventId: order.ticketCategory.eventsId,
+          categoryId: Number(order.ticketCategory.id),
+          quantity: order.amount,
+        },
+        (hash) =>
+          this.orderRepository.update({ id: order.id }, { txHash: hash }),
       );
       order.txHash = mintResult.txHash;
 
@@ -2087,22 +2044,9 @@ export class TicketsService {
           });
 
       try {
-        const serverKey = this.configService.get<string>('MIDTRANS_SERVER_KEY');
-        if (!serverKey) {
-          throw new Error('MIDTRANS_SERVER_KEY tidak ditemukan di environment');
-        }
-        const basicAuth = Buffer.from(`${serverKey}:`).toString('base64');
-        const midtransUrl =
-          'https://app.sandbox.midtrans.com/snap/v1/transactions';
-
-        const response = await fetch(midtransUrl, {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            Authorization: `Basic ${basicAuth}`,
-          },
-          body: JSON.stringify({
+        const response = await this.midtransRequest(
+          'https://app.sandbox.midtrans.com/snap/v1/transactions',
+          {
             transaction_details: {
               order_id: midtransOrderId,
               gross_amount: grossAmount,
@@ -2127,8 +2071,8 @@ export class TicketsService {
               first_name: customerWithUser?.user?.name || 'Pelanggan',
               email: customerWithUser?.user?.email || 'customer@example.com',
             },
-          }),
-        });
+          },
+        );
 
         const data = await response.json();
         if (!response.ok) {
