@@ -242,48 +242,7 @@ export class EventsService {
       throw new BadRequestException(`Organizer dengan ID ${orgId} tidak ditemukan`);
     }
 
-    // 1. Upload gambar background & metadata JSON ERC-721 ke IPFS Pinata
-    const pinIdsToCleanup: string[] = [];
-    let imageIpfsCid = dto.imageIpfsCid || null;
-    if (file) {
-      const imgPin = await this.uploadFileToPinata(
-        new Blob([new Uint8Array(file.buffer)], { type: file.mimetype }),
-        `ticket-bg-${Date.now()}-${file.originalname}`,
-      );
-      imageIpfsCid = imgPin.uri;
-      if (imgPin.id) pinIdsToCleanup.push(imgPin.id);
-      console.log('📸 [EventsService] Banner terunggah ke IPFS Pinata:', imageIpfsCid);
-    } else if (!imageIpfsCid) {
-      imageIpfsCid =
-        'https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?auto=format&fit=crop&w=1200&q=80';
-    }
-
-    let eventMetadataUri = imageIpfsCid;
-    if (file || this.configService.get<string>('PINATA_JWT')) {
-      const metadataBlob = new Blob(
-        [
-          JSON.stringify({
-            name: dto.eventName,
-            description: `${dto.eventName} - ${dto.venueLocation}`,
-            image: imageIpfsCid,
-            attributes: [
-              { trait_type: 'Category', value: dto.category },
-              { trait_type: 'Venue', value: dto.venueLocation },
-              { trait_type: 'Date', value: dto.startDate },
-            ],
-          }),
-        ],
-        { type: 'application/json' },
-      );
-      const metaPin = await this.uploadFileToPinata(
-        metadataBlob,
-        `event-meta-${Date.now()}.json`,
-      );
-      eventMetadataUri = metaPin.uri;
-      if (metaPin.id) pinIdsToCleanup.push(metaPin.id);
-    }
-
-    // 2. Parsing & validasi kategori tiket sebelum transaksi on-chain / DB
+    // 1. Parsing & validasi kategori tiket sebelum upload Pinata / transaksi on-chain / DB
     let parsedCategories: TicketCategoryDto[] = [];
     if (typeof dto.ticketCategories === 'string') {
       try {
@@ -330,7 +289,7 @@ export class EventsService {
       }
     }
 
-    // 3. Validasi waktu event (wajib di masa depan sesuai guard smart contract TicketContract.sol)
+    // 2. Validasi waktu event (wajib di masa depan sesuai guard smart contract TicketContract.sol)
     const startTimeMs = new Date(dto.startDate).getTime();
     if (Number.isNaN(startTimeMs)) {
       throw new BadRequestException('Format startDate tidak valid');
@@ -355,6 +314,47 @@ export class EventsService {
     }
     if (maxPerWallet > 1) {
       throw new BadRequestException('Batas tiket per dompet maksimal 1');
+    }
+
+    // 3. Upload gambar background & metadata JSON ERC-721 ke IPFS Pinata
+    const pinIdsToCleanup: string[] = [];
+    let imageIpfsCid = dto.imageIpfsCid || null;
+    if (file) {
+      const imgPin = await this.uploadFileToPinata(
+        new Blob([new Uint8Array(file.buffer)], { type: file.mimetype }),
+        `ticket-bg-${Date.now()}-${file.originalname}`,
+      );
+      imageIpfsCid = imgPin.uri;
+      if (imgPin.id) pinIdsToCleanup.push(imgPin.id);
+      console.log('📸 [EventsService] Banner terunggah ke IPFS Pinata:', imageIpfsCid);
+    } else if (!imageIpfsCid) {
+      imageIpfsCid =
+        'https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?auto=format&fit=crop&w=1200&q=80';
+    }
+
+    let eventMetadataUri = imageIpfsCid;
+    if (file || this.configService.get<string>('PINATA_JWT')) {
+      const metadataBlob = new Blob(
+        [
+          JSON.stringify({
+            name: dto.eventName,
+            description: `${dto.eventName} - ${dto.venueLocation}`,
+            image: imageIpfsCid,
+            attributes: [
+              { trait_type: 'Category', value: dto.category },
+              { trait_type: 'Venue', value: dto.venueLocation },
+              { trait_type: 'Date', value: dto.startDate },
+            ],
+          }),
+        ],
+        { type: 'application/json' },
+      );
+      const metaPin = await this.uploadFileToPinata(
+        metadataBlob,
+        `event-meta-${Date.now()}.json`,
+      );
+      eventMetadataUri = metaPin.uri;
+      if (metaPin.id) pinIdsToCleanup.push(metaPin.id);
     }
 
     // 4. Alokasi on_chain_event_id & category id. Baris PENDING/FAILED ikut dihitung MAX,

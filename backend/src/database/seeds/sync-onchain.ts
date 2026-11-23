@@ -80,6 +80,59 @@ const TICKET_CONTRACT_ABI = [
   },
 ] as const;
 
+// ERC-721 mengharapkan eventURI berisi JSON metadata (bukan URL gambar). Pakai metadata_uri bila sudah ada,
+// kalau belum unggah JSON ke Pinata dan simpan hasilnya di events.metadata_uri.
+async function resolveEventUri(db: mysql.Connection, evt: any): Promise<string> {
+  if (evt.metadata_uri) return evt.metadata_uri;
+
+  const jwt = process.env.PINATA_JWT;
+  if (!jwt) {
+    console.warn('⚠️ PINATA_JWT kosong: eventURI memakai URL gambar (bukan JSON metadata).');
+    return evt.image_ipfs_cid || '';
+  }
+
+  const fileName = `event-meta-${evt.id}.json`;
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob(
+      [
+        JSON.stringify({
+          name: evt.event_name,
+          description: `${evt.event_name} - ${evt.venue_location}`,
+          image: evt.image_ipfs_cid,
+          attributes: [
+            { trait_type: 'Category', value: evt.category },
+            { trait_type: 'Venue', value: evt.venue_location },
+            { trait_type: 'Date', value: new Date(evt.start_date).toISOString() },
+          ],
+        }),
+      ],
+      { type: 'application/json' },
+    ),
+    fileName,
+  );
+  form.append('network', 'public');
+  form.append('name', fileName);
+
+  const res = await fetch('https://uploads.pinata.cloud/v3/files', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${jwt}` },
+    body: form,
+  });
+  if (!res.ok) throw new Error(`Upload metadata Pinata gagal (${res.status}): ${await res.text()}`);
+
+  const cid = ((await res.json()) as { data?: { cid?: string } }).data?.cid;
+  if (!cid) throw new Error('Response Pinata tidak menyertakan CID');
+
+  const gateway = (process.env.PINATA_GATEWAY || 'gateway.pinata.cloud')
+    .replace(/^https?:\/\//, '')
+    .replace(/\/$/, '');
+  const uri = `https://${gateway}/ipfs/${cid}`;
+  await db.query('UPDATE events SET metadata_uri = ? WHERE id = ?', [uri, evt.id]);
+  return uri;
+}
+
 async function syncEventsToBlockchain() {
   const rpcUrl = process.env.SEPOLIA_RPC_URL;
   const privateKey = process.env.ADMIN_PRIVATE_KEY! as `0x${string}`;
@@ -201,11 +254,12 @@ async function syncEventsToBlockchain() {
 
       try {
         console.log(`⏳ Mendaftarkan createEvent #${onChainEventId} ke Sepolia...`);
+        const eventUri = await resolveEventUri(dbConnection, evt);
         const txHash = await walletClient.writeContract({
           address: contractAddress,
           abi: TICKET_CONTRACT_ABI,
           functionName: 'createEvent',
-          args: [onChainEventId, adminAccount.address, eventTimestamp, maxPerWallet, evt.image_ipfs_cid || ''],
+          args: [onChainEventId, adminAccount.address, eventTimestamp, maxPerWallet, eventUri],
         });
         const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
         console.log(`✅ Event #${onChainEventId} terdaftar di Sepolia! (Blok #${receipt.blockNumber})`);

@@ -65,6 +65,6 @@ export class Event{
     chainStatus: EventChainStatus;
 
     // URI metadata ERC-721 (Pinata) yang dikirim ke createEvent, disimpan agar retry bisa mengirim ulang
-    @Column({name: 'metadata_uri', length: 255, nullable: true})
+    @Column({name: 'metadata_uri', type: 'varchar', length: 255, nullable: true})
     metadataUri: string | null;
 }
