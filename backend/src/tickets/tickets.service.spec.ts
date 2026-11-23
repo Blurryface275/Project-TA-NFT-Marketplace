@@ -284,7 +284,7 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
     expect(mintSpy).not.toHaveBeenCalled();
   });
 
-  it('rolls back order.status to REFUNDED and sends failed email when mintTicket fails across retries', async () => {
+  it('rolls back order.status to REFUNDED and sends failed email when mintTicket fails (no retry)', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     jest.spyOn(console, 'log').mockImplementation(() => {});
     jest
@@ -330,7 +330,8 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
 
     const result = await service.processPaidOrder(order, 'TRX-FAIL-1');
 
-    expect(mintSpy).toHaveBeenCalledTimes(3);
+    // processPaidOrder tidak retry: retry bisa mencetak tiket ganda bila tx pertama sebenarnya lolos
+    expect(mintSpy).toHaveBeenCalledTimes(1);
     expect(fetchSpy).toHaveBeenCalledWith(
       'https://api.sandbox.midtrans.com/v2/ORDER-FAIL-1/refund',
       expect.objectContaining({
@@ -619,7 +620,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     internal.walletClient = { writeContract: writeContractMock };
     internal.publicClient = {
       waitForTransactionReceipt: waitForTransactionReceiptMock,
-      readContract: jest.fn(),
+      readContract: jest.fn().mockResolvedValue(validNikHash),
     };
 
     jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -873,6 +874,25 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     });
     expect(passkeyCredentialRepository.find).not.toHaveBeenCalled();
     expect(writeContractMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects gate check-in when on-chain identity differs, even if MySQL nikHash matches', async () => {
+    (
+      (service as unknown as { publicClient: { readContract: jest.Mock } })
+        .publicClient.readContract
+    ).mockResolvedValue(hashNik('3578019999999999', nikPepper));
+
+    await expect(
+      service.verifyDualScanGate({
+        tokenId: 7,
+        organizerUserId,
+        walletAddress: '',
+        signedAt: new Date().toISOString(),
+        signature: '0xmanual',
+        nik: validNik,
+      }),
+    ).rejects.toThrow('di blockchain');
+    expect(writeContractMock).not.toHaveBeenCalled();
   });
 
   it('rejects invalid clientDataJSON type, mismatched challenge nonce, short authData, UP=0, and unknown credentialId; supports fallback when credentialId omitted', async () => {

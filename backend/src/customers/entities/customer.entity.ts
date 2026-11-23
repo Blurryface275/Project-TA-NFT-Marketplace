@@ -20,11 +20,23 @@ export class Customer {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ type: 'varchar', name: 'wallet_address', length: 42, nullable: true, unique: true })
+  @Column({
+    type: 'varchar',
+    name: 'wallet_address',
+    length: 42,
+    nullable: true,
+    unique: true,
+  })
   walletAddress: string | null; // Alamat smart account ERC-4337 (bisa null sebelum aktivasi)
 
-  @Column({ type: 'varchar', name: 'nik_hash', length: 66, nullable: true, unique: true })
-  nikHash: string | null; // Hash keccak256 NIK KTP (UU PDP Compliance, tanpa simpan NIK mentah)
+  @Column({
+    type: 'varchar',
+    name: 'nik_hash',
+    length: 66,
+    nullable: true,
+    unique: true,
+  })
+  nikHash: string | null; // Hash HMAC256 NIK KTP (UU PDP Compliance, tanpa simpan NIK mentah)
 
   // Status pendaftaran hash NIK on-chain (registerIdentity). null = belum aktivasi dompet
   @Column({

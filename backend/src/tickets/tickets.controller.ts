@@ -34,7 +34,7 @@ export class TicketsController {
     );
   }
 
-  // Endpoint Verifikasi Dual-Scan Gerbang Masuk Venue (Dynamic QR + KTP Fisik keccak256)
+  // Endpoint Verifikasi Dual-Scan Gerbang Masuk Venue (Dynamic QR + KTP Fisik HMAC-SHA256 vs on-chain)
   // POST http://localhost:3001/api/tickets/verify-dual-scan
   @Post('verify-dual-scan')
   async verifyDualScan(@Body() dto: DualScanVerifyDto) {

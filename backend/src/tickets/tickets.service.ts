@@ -595,31 +595,23 @@ export class TicketsService {
         });
       }
 
-      if (customer && customer.nikHash) {
-        if (customer.nikHash.toLowerCase() !== computedNikHash.toLowerCase()) {
-          throw new BadRequestException(
-            'Verifikasi KTP Gagal: NIK KTP fisik tidak cocok dengan pemilik sah tiket ini!',
-          );
-        }
-      } else {
-        // Fallback ke Smart Contract jika customer di MySQL belum memiliki nikHash
-        const registeredNikHash = await this.publicClient.readContract({
-          address: this.contractAddress,
-          abi: TICKET_CONTRACT_ABI,
-          functionName: 'getUserIdentity',
-          args: [targetWallet as `0x${string}`],
-        });
+      // Sumber kebenaran identitas: userIdentities[ownerOf(tokenId)] on-chain (bukan MySQL)
+      const registeredNikHash = await this.publicClient.readContract({
+        address: this.contractAddress,
+        abi: TICKET_CONTRACT_ABI,
+        functionName: 'getUserIdentity',
+        args: [ticket.owner as `0x${string}`],
+      });
 
-        if (
-          !registeredNikHash ||
-          registeredNikHash ===
-            '0x0000000000000000000000000000000000000000000000000000000000000000' ||
-          registeredNikHash.toLowerCase() !== computedNikHash.toLowerCase()
-        ) {
-          throw new BadRequestException(
-            'Verifikasi KTP Gagal: NIK KTP fisik tidak cocok dengan pemilik sah tiket ini di blockchain!',
-          );
-        }
+      if (
+        !registeredNikHash ||
+        registeredNikHash ===
+          '0x0000000000000000000000000000000000000000000000000000000000000000' ||
+        registeredNikHash.toLowerCase() !== computedNikHash.toLowerCase()
+      ) {
+        throw new BadRequestException(
+          'Verifikasi KTP Gagal: NIK KTP fisik tidak cocok dengan pemilik sah tiket ini di blockchain!',
+        );
       }
 
       // 3b. Verifikasi Kriptografis WebAuthn P-256 ECDSA (dilakukan SEBELUM update used = 1)
