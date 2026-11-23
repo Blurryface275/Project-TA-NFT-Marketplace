@@ -177,9 +177,8 @@ Arsitektur sistem terdiri dari **tiga komponen utama**:
 #### 1. Alur Registrasi & Autentikasi Pengguna
 1. Pengguna memasukkan alamat email dan kata sandi. Sistem mengirimkan email verifikasi dan pengguna memverifikasi link tersebut.
 2. Pengguna mendaftarkan biometrik/passkey (WebAuthn). ZeroDev SDK secara otomatis menghitung alamat dompet smart account yang deterministik menggunakan opcode `CREATE2` dengan *salt* yang diturunkan dari *public key* passkey.
-3. **Pembangkitan Seed Phrase BIP-39 (Backup Signer):** Bersamaan dengan pendaftaran passkey pertama, sistem membangkitkan (*generate*) seed phrase BIP-39 (12 kata) dan menampilkannya **SEKALI** kepada pengguna untuk disimpan sendiri secara mandiri. Di sisi client/browser, dari seed phrase tersebut diturunkan (*derive*) sepasang kunci kriptografi (kurva secp256k1). Hanya *public key* / address hasil turunan tersebut yang dikirim ke sistem dan didaftarkan on-chain sebagai **validator/signer cadangan (backup validator)** pada smart account pengguna (berdampingan dengan passkey P-256 sebagai validator utama). Seed phrase maupun private key hasil turunannya **TIDAK PERNAH dikirim ke server atau disimpan di database dalam bentuk apa pun** demi menjamin prinsip keamanan *self-custody* mutlak.
-4. Pengguna melakukan verifikasi KYC dengan mengunggah KTP. Sistem menghitung hash satu arah dari NIK (`bytes32`) dan **hanya menyimpan hash NIK tersebut secara on-chain** pada smart contract (`mapping(address => bytes32) userIdentities`). Data foto/KTP fisik tersimpan off-chain di database terlindungi.
-5. Pengguna yang telah terdaftar dapat langsung masuk (*login*) ke Menu Utama.
+3. Pengguna melakukan verifikasi KYC dengan mengunggah KTP. Sistem menghitung hash satu arah dari NIK (`bytes32`) dan **hanya menyimpan hash NIK tersebut secara on-chain** pada smart contract (`mapping(address => bytes32) userIdentities`). Data foto/KTP fisik tersimpan off-chain di database terlindungi.
+4. Pengguna yang telah terdaftar dapat langsung masuk (*login*) ke Menu Utama.
 
 #### 2. Alur Pembelian Tiket Reguler
 1. Pengguna membuka katalog event di menu utama dan memilih kategori tiket reguler yang diinginkan.
@@ -208,17 +207,6 @@ Arsitektur sistem terdiri dari **tiga komponen utama**:
    - **Jika Cocok:** Verifikasi identitas dinyatakan berhasil, sistem melanjutkan ke langkah berikutnya dengan memanggil fungsi `markUsed(tokenId)` pada `TicketContract` untuk mengubah status tiket menjadi `used = true`. Tiket yang sudah bertanda `used` akan otomatis ditolak jika dipindai kembali (*anti-double entry*).
    - **Jika Tidak Cocok:** Verifikasi ditolak dan pengguna tidak diizinkan masuk ke lokasi acara.
 
-#### 5. Alur Pemulihan Akun (Account Recovery — Lupa Password / Kehilangan Perangkat)
-Mekanisme pemulihan jika pengguna kehilangan satu-satunya perangkat yang terdaftar atau lupa kredensial:
-1. **Akses Halaman Recovery:** Di perangkat baru, pengguna memasukkan alamat email akun dan mengetik ulang 12 kata seed phrase BIP-39 pada halaman pemulihan khusus (*bukan halaman login biasa*).
-2. **Penurunan Kunci di Sisi Klien:** Dari seed phrase yang diketik di sisi browser/klien, diturunkan kembali sepasang kunci kriptografi (kurva secp256k1) yang identik dengan saat registrasi awal.
-3. **Penandatanganan Pesan Otorisasi (Sign Message):** Private key hasil turunan tersebut dipakai di browser untuk menandatangani pesan otorisasi (misalnya: *"daftarkan public key passkey baru ini sebagai validator pengganti"*). Yang dikirim ke server **hanya hasil tanda tangan digitalnya (*signature*)**, BUKAN seed phrase maupun private key.
-4. **Verifikasi Kriptografis ECDSA On-Chain / Sistem:** Signature diproses melalui `ECDSA.recover(digest, signature)` yang menghasilkan alamat penanda tangan. Alamat ini dicocokkan dengan alamat validator cadangan yang telah didaftarkan on-chain sejak registrasi awal (Langkah 3 Alur 1). Jika cocok, proses lanjut; jika tidak cocok, ditolak.
-   > **Catatan Kriptografi:** Private key dari seed phrase (kurva secp256k1) dan kunci dari passkey lama (kurva P-256) adalah dua sistem kriptografi berbeda yang tidak pernah bisa dicocokkan secara langsung. Yang diverifikasi adalah kepemilikan atas validator cadangan yang sudah terdaftar on-chain melalui pembuktian tanda tangan digital.
-5. **Verifikasi Faktor Kedua (2FA Email Confirmation):** Setelah signature terverifikasi, sistem mengirim email verifikasi ke alamat email akun sebagai faktor kedua. Pengguna wajib mengklik tautan/tombol konfirmasi sebelum proses recovery dieksekusi di blockchain. Lapisan ini mencegah pengambilalihan akun seandainya seed phrase sempat tersalin atau terscreenshot secara tidak aman oleh pengguna awam.
-6. **Pendaftaran Passkey Baru:** Setelah konfirmasi email disetujui, sistem mendaftarkan *public key* passkey baru sebagai validator utama pada smart account pengguna (menggantikan validator perangkat lama yang hilang). Pengguna berhasil memulihkan akses penuh ke akun dan tiket NFT miliknya di perangkat baru.
-
-
 ---
 
 ## 5. Pemisahan Data On-Chain vs Off-Chain
@@ -231,14 +219,12 @@ Mekanisme pemulihan jika pengguna kehilangan satu-satunya perangkat yang terdaft
 | **Status Pemakaian Tiket (`used`)** | On-Chain (`TicketContract`) | Boolean di struct `TicketInfo`, diubah melalui fungsi `markUsed()` saat verifikasi venue. |
 | **Batas Pembelian per Wallet** | On-Chain (`TicketContract`) | `walletPurchases[eventId][wallet] <= maxPerWallet`. |
 | **Status Listing & Kuota Resale** | On-Chain (`MarketplaceContract`) | Status aktif/tidaknya listing tiket di pasar sekunder resmi. |
-| **Backup Validator Address** | On-Chain (Smart Account / Kernel) | Alamat validator cadangan hasil turunan seed phrase BIP-39 (secp256k1) untuk otorisasi recovery. |
 | **Metadata Deskriptif Tiket** | Off-Chain (IPFS via Pinata) | File JSON (nama event, venue, tanggal/jam, kategori, gambar tiket) dirujuk via `tokenURI`. |
 | **Data Akun & Profil Pengguna** | Off-Chain (MySQL) | Email, hash password, status verifikasi email, nama lengkap, role (buyer/organizer/admin). |
 | **Data Kredensial Passkey** | Off-Chain (MySQL) | `credential_id`, `public_key` (`pub_x`, `pub_y`), counter untuk verifikasi WebAuthn. |
 | **Data Verifikasi KYC Fisik** | Off-Chain (MySQL) | Foto KTP, status verifikasi KYC internal, audit trail off-chain. |
 | **Data Master Event & Jadwal** | Off-Chain (MySQL) | Detail deskripsi lengkap, banner, nama promotor, denah informasi statis. |
 | **Riwayat Transaksi & Order** | Off-Chain (MySQL) | Invoice Midtrans, snap token, status pembayaran gateway, ID transaksi, notifikasi. |
-| **Seed Phrase & Private Key Recovery** | Client-Side Only (Milik Pengguna) | **DILARANG KERAS disimpan di server/database**. Hanya disimpan oleh pengguna dan diproses di browser saat recovery. |
 
 ---
 
