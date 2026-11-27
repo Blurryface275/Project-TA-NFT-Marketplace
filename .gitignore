@@ -49,3 +49,11 @@ skills/
 learning/
 plans/
 scratch/
+# video penjelasan (hasil render)
+design/video-penjelasan/
+
+# video & aset render (terlalu besar untuk git)
+design/penjelasan-nft/
+design/calo-reel/
+design/hmac-reel/
+design/whiteboard/

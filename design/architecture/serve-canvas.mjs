@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
 
 const PORT = 5858;
-const tldrPath = 'd:/STEVE/Project-TA-NFT-Marketplace/design/architecture/login-architecture.tldr';
+const tldrPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'login-architecture.tldr');
 const distDir = 'C:/Users/drons/AppData/Roaming/npm/node_modules/@kitschpatrol/tldraw-cli/dist/tldraw';
 
 const MIME_TYPES = {

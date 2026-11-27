@@ -51,7 +51,7 @@
 - **Smart Contract:** Program terprogram yang berjalan di atas EVM (Ethereum Virtual Machine) yang mengeksekusi aturan bisnis tiket secara otomatis dan transparan.
 - **NFT (Non-Fungible Token) / ERC-721:** Standar token kriptografi unik di Ethereum. Dalam sistem ini, **1 token NFT = 1 lembar tiket event**.
 - **ERC-4337 (Account Abstraction):** Protokol abstraksi akun cerdas (*smart account*) yang memungkinkan pembuatan dompet berbasis kontrak tanpa pengguna harus mengelola *private key* atau *seed phrase* secara manual.
-- **Paymaster:** Komponen ERC-4337 yang mensponsori biaya gas transaksi di blockchain. Dalam sistem ini, seluruh biaya gas ditanggung sistem dari komponen biaya administrasi yang dibayar pembeli via rupiah, mewujudkan interaksi bebas gas (*gasless*) bagi pengguna.
+- **Wallet Admin:** Dompet milik sistem (EOA, `ADMIN_PRIVATE_KEY`) yang mengirim seluruh transaksi on-chain dan menanggung biaya gas. Biaya gas dibiayai dari komponen biaya administrasi yang dibayar pembeli via rupiah, sehingga pengguna tidak perlu memiliki aset kripto (*gasless* bagi pengguna), tanpa Paymaster ERC-4337.
 - **EIP-712:** Standar penandatanganan dan verifikasi data terstruktur bertipe (*typed structured data*) yang aman dari serangan *replay* dan terbaca jelas oleh manusia.
 - **ECDSA (secp256k1):** Algoritma tanda tangan digital kurva eliptik yang digunakan untuk memverifikasi otorisasi transaksi dari backend tepercaya (*systemSigner*).
 - **Passkey (WebAuthn / FIDO2):** Mekanisme autentikasi kriptografis biometrik/kunci perangkat keras pengguna berbasis kurva eliptik P-256 (secp256r1) di dalam Secure Enclave / TPM perangkat.
@@ -64,6 +64,7 @@
 - **Resale Price-Lock:** Mekanisme smart contract pasar sekunder yang memaksa harga jual kembali sama persis dengan `originalPrice` (`harga = originalPrice`), mematikan insentif calo dan spekulan tiket.
 - **`markUsed`:** Fungsi smart contract yang dipanggil petugas di lokasi acara untuk mengubah status penggunaan tiket menjadi `used = true`, mencegah penggunaan tiket berulang (*anti-double entry*).
 - **`userIdentities`:** Pemetaan (*mapping*) alamat dompet ke hash NIK KTP pengguna on-chain untuk mencegah kepemilikan multi-akun anonim.
+- **Flash Sale (War Tiket):** Penjualan tiket yang baru dibuka pada waktu tertentu (`saleStartTime` di struct `EventInfo`, dicek on-chain dan di backend), dengan halaman hitung mundur di `/dashboard/flash-sale`, dilindungi Cloudflare Turnstile dan batas `maxPerWallet` agar bot/calo tidak memborong tiket (Bab 3 subbab 3.4). Tidak ada sistem antrean (*queue*/ruang tunggu); "war" hanya berupa gerbang waktu + hitung mundur.
 
 ---
 
@@ -88,7 +89,7 @@ Sesuai naskah Bab 1 Proposal TA (halaman 5–7), batasan pengerjaan sistem dirin
 
 Arsitektur sistem terdiri dari **tiga komponen utama**:
 1. **Frontend:** Aplikasi web berbasis Next.js dengan antarmuka modern, interaksi passkey WebAuthn, integrasi widget Turnstile, popup Midtrans Snap, dan koneksi dompet Web3 (Viem/Wagmi).
-2. **Backend:** Layanan API berbasis NestJS (Node.js) yang mengelola logika bisnis off-chain, TypeORM ke database MySQL, relay transaksi bersponsor ERC-4337 (ZeroDev SDK / Alchemy RPC), orkestrasi signature EIP-712, verifikasi token Turnstile di sisi server, penanganan webhook Midtrans yang idempoten, dan unggah metadata ke Pinata IPFS.
+2. **Backend:** Layanan API berbasis NestJS (Node.js) yang mengelola logika bisnis off-chain, TypeORM ke database MySQL, pengiriman transaksi on-chain oleh Wallet Admin (Viem / Alchemy RPC), orkestrasi signature EIP-712, verifikasi token Turnstile di sisi server, penanganan webhook Midtrans yang idempoten, dan unggah metadata ke Pinata IPFS.
 3. **Dua Smart Contract di Sepolia Testnet:**
    - `TicketContract.sol`: Standar ERC-721 yang mengelola pencetakan tiket NFT, penguncian `originalPrice`, batas `maxPerWallet`, `userIdentities` hash NIK, gerbang otorisasi EIP-712/ECDSA, pembatasan transfer allowlist, dan fungsi `markUsed()`.
    - `MarketplaceContract.sol`: Pengelola pasar sekunder resmi yang membaca `originalPrice` dari `TicketContract`, memvalidasi listing, menerima trigger pembelian resale pasca-Midtrans, dan memfasilitasi transfer NFT antar dompet secara sah melalui jalur allowlist.
@@ -107,13 +108,13 @@ Arsitektur sistem terdiri dari **tiga komponen utama**:
 |  - Auth & Passkey Credential Manager   - Turnstile Server Verifier (siteverify)   |
 |  - KYC NIK Hasher                      - Midtrans Webhook Handler (Idempoten)     |
 |  - EIP-712 Signature Generator         - Pinata IPFS Metadata Uploader            |
-|  - ZeroDev SDK / ERC-4337 Relay        - TypeORM Data Access Layer                |
+|  - Wallet Admin Tx Relay (viem)        - TypeORM Data Access Layer                |
 +---------------------+--------------------+--------------------+-------------------+
                       |                    |                    |
         SQL Queries   v      RPC / UserOp  v    Metadata Upload v
 +-----------------------+ +--------------------+ +----------------------------------+
 |      MySQL DB         | |  Sepolia Testnet   | |            IPFS (Pinata)         |
-| - users & organizers  | |  ERC-4337 Paymaster| | - ticket image (PNG/JPG)         |
+| - users & organizers  | |  Wallet Admin (gas)| | - ticket image (PNG/JPG)         |
 | - kyc_records         | |                    | | - ticket metadata JSON           |
 | - passkey_credentials | | 1. TicketContract  | |   (name, venue, datetime, desc) |
 | - events & categories | | 2. Marketplace-    | +----------------------------------+
@@ -177,14 +178,14 @@ Arsitektur sistem terdiri dari **tiga komponen utama**:
 #### 1. Alur Registrasi & Autentikasi Pengguna
 1. Pengguna memasukkan alamat email dan kata sandi. Sistem mengirimkan email verifikasi dan pengguna memverifikasi link tersebut.
 2. Pengguna mendaftarkan biometrik/passkey (WebAuthn). ZeroDev SDK secara otomatis menghitung alamat dompet smart account yang deterministik menggunakan opcode `CREATE2` dengan *salt* yang diturunkan dari *public key* passkey.
-3. Pengguna melakukan verifikasi KYC dengan mengunggah KTP. Sistem menghitung hash satu arah dari NIK (`bytes32`) dan **hanya menyimpan hash NIK tersebut secara on-chain** pada smart contract (`mapping(address => bytes32) userIdentities`). Data foto/KTP fisik tersimpan off-chain di database terlindungi.
+3. Pengguna melakukan verifikasi KYC dengan memasukkan 16 digit NIK sesuai KTP. Sistem menghitung hash satu arah dari NIK (HMAC-SHA256 dengan *pepper* rahasia server, `bytes32`) dan **hanya menyimpan hash NIK tersebut** secara on-chain (`mapping(address => bytes32) userIdentities`) dan di MySQL (untuk cek duplikasi). NIK mentah langsung dibuang dan **foto KTP tidak disimpan sama sekali** (prinsip *data minimization*, UU PDP No. 27/2022).
 4. Pengguna yang telah terdaftar dapat langsung masuk (*login*) ke Menu Utama.
 
 #### 2. Alur Pembelian Tiket Reguler
 1. Pengguna membuka katalog event di menu utama dan memilih kategori tiket reguler yang diinginkan.
 2. Pengguna menyelesaikan tantangan interaksi Cloudflare Turnstile pada antarmuka.
 3. Pengguna melakukan pembayaran melalui payment gateway Midtrans sandbox (menggunakan QRIS, Virtual Account, dsb.).
-4. **Gasless via Paymaster:** Biaya transaksi blockchain (*gas fee*) disubsidi penuh oleh sistem sebagai Paymaster sesuai protokol ERC-4337. Biaya gas ini dibiayai dari komponen biaya administrasi yang dibayarkan pembeli saat pembayaran tiket.
+4. **Gasless via Wallet Admin:** Biaya transaksi blockchain (*gas fee*) ditanggung penuh oleh dompet admin sistem. Biaya gas ini dibiayai dari komponen biaya administrasi yang dibayarkan pembeli saat pembayaran tiket.
 5. Evaluasi status transaksi:
    - **Jika Pembayaran Berhasil:** Webhook Midtrans diverifikasi backend -> Transaksi minting NFT dieksekusi ke alamat smart account pembeli -> Smart contract mengunci `originalPrice` permanen, mencatat `tokenId`, dan menambahkan penghitung `walletPurchases` -> Metadata deskriptif tiket disimpan di IPFS Pinata -> Sistem mengirim notifikasi konfirmasi pembelian berhasil ke pengguna.
    - **Jika Pembayaran Gagal/Batal:** Pembelian dibatalkan, kuota reservasi dilepas kembali, dan sistem mengirimkan notifikasi kegagalan ke pengguna.
@@ -194,7 +195,7 @@ Arsitektur sistem terdiri dari **tiga komponen utama**:
 2. **Resale Price-Lock:** Sistem secara otomatis mengunci harga jual kembali sama persis dengan harga pembelian awal (`harga = originalPrice`). Penjual tidak dapat menaikkan harga 1 rupiah pun (*zero-profit resale*).
 3. **Allowlist-Restricted Transfer:** Tiket dilisting pada pasar sekunder resmi. Smart contract melarang perpindahan kepemilikan selain melalui kontrak marketplace resmi (`MarketplaceContract`), sehingga tiket mustahil dijual liar di luar platform / P2P.
 4. Pembeli kedua yang berminat membeli tiket resale melakukan pembayaran via Midtrans sandbox (bukan transfer kripto manual).
-5. **Struktur Biaya Administrasi & Subsidi Gas:** Penjual dan pembeli pada transaksi resale sama-sama terpotong saldonya / dikenakan biaya administrasi (*admin fee*). Biaya administrasi ini dialokasikan ke sistem sebagai pendanaan Paymaster untuk mensubsidi biaya gas (*gas fee*) transaksi perpindahan tiket di blockchain, sehingga pengguna tidak perlu memiliki aset kripto sama sekali.
+5. **Struktur Biaya Administrasi & Subsidi Gas:** Penjual dan pembeli pada transaksi resale sama-sama terpotong saldonya / dikenakan biaya administrasi (*admin fee*). Biaya administrasi ini dialokasikan ke sistem sebagai pendanaan Wallet Admin untuk menanggung biaya gas (*gas fee*) transaksi perpindahan tiket di blockchain, sehingga pengguna tidak perlu memiliki aset kripto sama sekali.
 6. Evaluasi status penjualan:
    - **Jika Terjual:** Smart contract mentransfer NFT tiket dari alamat penjual ke dompet pembeli baru via izin allowlist -> Dana hasil penjualan (setelah terpotong biaya admin) diteruskan ke saldo penjual -> Sistem mengirimkan notifikasi transaksi ke kedua pihak.
    - **Jika Tidak Terjual / Batal:** Tiket NFT tetap aman berada pada dompet penjual, listing ditutup, dan sistem mengirim notifikasi.
@@ -222,7 +223,7 @@ Arsitektur sistem terdiri dari **tiga komponen utama**:
 | **Metadata Deskriptif Tiket** | Off-Chain (IPFS via Pinata) | File JSON (nama event, venue, tanggal/jam, kategori, gambar tiket) dirujuk via `tokenURI`. |
 | **Data Akun & Profil Pengguna** | Off-Chain (MySQL) | Email, hash password, status verifikasi email, nama lengkap, role (buyer/organizer/admin). |
 | **Data Kredensial Passkey** | Off-Chain (MySQL) | `credential_id`, `public_key` (`pub_x`, `pub_y`), counter untuk verifikasi WebAuthn. |
-| **Data Verifikasi KYC Fisik** | Off-Chain (MySQL) | Foto KTP, status verifikasi KYC internal, audit trail off-chain. |
+| **Data Verifikasi KYC** | Off-Chain (MySQL) | Hash NIK (HMAC-SHA256 + pepper) dan status verifikasi identitas. NIK mentah dan foto KTP **tidak disimpan**. |
 | **Data Master Event & Jadwal** | Off-Chain (MySQL) | Detail deskripsi lengkap, banner, nama promotor, denah informasi statis. |
 | **Riwayat Transaksi & Order** | Off-Chain (MySQL) | Invoice Midtrans, snap token, status pembayaran gateway, ID transaksi, notifikasi. |
 
@@ -236,7 +237,7 @@ Arsitektur sistem terdiri dari **tiga komponen utama**:
 | **Smart Contract** | Bahasa & Compiler | Solidity `0.8.36` (EVM target: `prague` di `foundry.toml`) | https://docs.soliditylang.org |
 | **Toolchain Kontrak** | Testing & Deployment | Foundry `1.7.1` (Forge, Cast, Anvil) di `~/.foundry/bin` | https://book.getfoundry.sh |
 | **Library Kontrak** | Token & Keamanan | OpenZeppelin Contracts `v5.7.0` | https://docs.openzeppelin.com |
-| **Abstraksi Akun** | Dompet & Paymaster | ZeroDev SDK `v5.5.10` (`@zerodev/sdk`, `@zerodev/passkey-validator`), Kernel v3 | https://docs.zerodev.app |
+| **Abstraksi Akun** | Dompet Pengguna | ZeroDev SDK `v5.5.10` (`@zerodev/sdk`, `@zerodev/passkey-validator`), Kernel v3 | https://docs.zerodev.app |
 | **Koneksi Node** | RPC Provider | Alchemy Ethereum Sepolia RPC | https://docs.alchemy.com |
 | **Backend** | Kerangka Kerja | Node.js (>=20) + NestJS `v11.x` | https://docs.nestjs.com |
 | **Database & ORM** | Basis Data Off-Chain | MySQL + TypeORM `v1.1.0` (pola `DataSource`) + `mysql2` | https://typeorm.io |
@@ -257,7 +258,7 @@ Arsitektur sistem terdiri dari **tiga komponen utama**:
 - **`MarketplaceContract.sol`:**
   - Belum dibuat. Akan mengimplementasikan fungsi listing resale, pengecekan `originalPrice` dari `TicketContract`, eksekusi transfer via allowlist, dan penerimaan status pembayaran dari backend.
 - **Backend & Database:**
-  - Persiapan scaffolding NestJS 11, entitas TypeORM (users, kyc_records, passkey_credentials, events, categories, orders), integrasi Midtrans, dan pipeline sponsorship ZeroDev.
+  - Persiapan scaffolding NestJS 11, entitas TypeORM (users, kyc_records, passkey_credentials, events, categories, orders), integrasi Midtrans, dan pipeline transaksi on-chain oleh Wallet Admin.
 - **Frontend:**
   - Persiapan Next.js 16 App Router, antarmuka katalog event, integrasi Passkey WebAuthn, modal Midtrans Snap, dan dashboard e-ticket.
 
@@ -309,7 +310,7 @@ Rencana kerja disusun mengikuti 6 tahap metodologi penelitian di Bab 1 & Proposa
 - **Tahap 3: Desain** (Desain 2 smart contract, skema database MySQL, desain alur sistem 3 alur utama, antarmuka) — *Terdokumentasi di Bab 4*.
 - **Tahap 4: Implementasi Bertahap (Urutan Prioritas Resmi):**
   1. *Smart Contract:* Penyelesaian `TicketContract.sol` + Unit Test Foundry, disusul `MarketplaceContract.sol` + Test.
-  2. *Deploy Sepolia Testnet:* Deployment script, konfigurasi alamat antar-kontrak, uji transaksi bersponsor Paymaster.
+  2. *Deploy Sepolia Testnet:* Deployment script, konfigurasi alamat antar-kontrak, uji transaksi dengan gas ditanggung Wallet Admin.
   3. *Backend NestJS:* TypeORM entity, endpoint auth & passkey credentials, KYC hashing, webhook Midtrans idempoten, pipeline minting on-chain bersponsor, Turnstile siteverify, Pinata IPFS uploader.
   4. *Frontend Next.js:* UI antarmuka katalog event, integrasi Passkey WebAuthn, widget Turnstile, popup Midtrans Snap, dashboard e-ticket, dan panel check-in venue.
 - **Tahap 5: Uji Coba & Evaluasi (Bab 6):**
@@ -324,8 +325,8 @@ Rencana kerja disusun mengikuti 6 tahap metodologi penelitian di Bab 1 & Proposa
 ## 11. Larangan Keras Bagi Asisten
 
 1. **DILARANG** mengklaim bahwa Proposal TA kedaluwarsa atau menyimpang dari dokumen di folder `dokumen/`. Berkas `Proposal TA_160423176.pdf` dan `TA_Benedictus Leonardo Edward Stephen Sugianto_160423176.pdf` adalah doktrin acuan mutlak.
-2. **DILARANG** memasukkan kembali konsep yang tidak ada di dokumen acuan (seperti *Soulbound Token*, *Commit-Reveal Scheme*, *Flash Sale war queue*, atau *Chainlink VRF*).
+2. **DILARANG** memasukkan kembali konsep yang tidak ada di dokumen acuan (seperti *Soulbound Token*, *Commit-Reveal Scheme*, atau *Chainlink VRF*). *Flash sale* (war tiket) **sudah termasuk** fitur resmi sesuai Bab 3 subbab 3.4.
 3. **DILARANG** menulis kode utuh jadi untuk Edward (ikuti aturan Bagian 8).
 4. **DILARANG** mengubah harga jual kembali pada pasar sekunder. Harga resale **wajib dikunci sama persis dengan `originalPrice`**.
 5. **DILARANG** memperbolehkan transfer tiket bebas antar dompet di luar kontrak marketplace resmi.
-6. **DILARANG** mengabaikan protokol ERC-4337 (Paymaster gasless) yang membebankan gas fee kepada pengguna akhir.
+6. **DILARANG** membebankan gas fee kepada pengguna akhir (gas ditanggung Wallet Admin).
