@@ -191,10 +191,10 @@ export default function BuyTicketCard({
     id: Number(cat.id),
     name: cat.name,
     badge: cat.name.includes("VIP")
-      ? "Early Access"
+      ? "Akses awal"
       : cat.name.includes("CAT") || cat.name.includes("Regular")
-        ? "Reserved Seat"
-        : "General Admission",
+        ? "Kursi bernomor"
+        : "Tiket umum",
     price: Number(cat.price),
     rowPrefix: cat.name.includes("VIP")
       ? "VIP"
@@ -204,10 +204,10 @@ export default function BuyTicketCard({
           ? "REG"
           : "FEST",
     description: cat.name.includes("VIP")
-      ? "Priority front-row access with lounge hospitality"
+      ? "Akses baris depan prioritas dengan fasilitas lounge"
       : cat.name.includes("CAT") || cat.name.includes("Regular")
-        ? "Numbered seated tier with prime acoustic vantage"
-        : "Free-standing central arena festival experience",
+        ? "Kursi bernomor dengan posisi akustik terbaik"
+        : "Festival berdiri bebas di area tengah",
   }));
 
   const activeCategories =
@@ -216,11 +216,11 @@ export default function BuyTicketCard({
       : [
           {
             id: 1,
-            name: "Standard Pass",
+            name: "Tiket standar",
             badge: "General",
             price: 50000,
             rowPrefix: "REG",
-            description: "Venue admission",
+            description: "Tiket masuk",
           },
         ];
 
@@ -314,7 +314,7 @@ export default function BuyTicketCard({
       });
 
       if (!res.success) {
-        setActivationError(res.message || "Failed to activate passkey wallet.");
+        setActivationError(res.message || "Gagal mengaktifkan dompet passkey.");
         return;
       }
 
@@ -324,7 +324,7 @@ export default function BuyTicketCard({
       const errorMessage =
         err instanceof Error
           ? err.message
-          : "Biometric sensor or Windows Hello was dismissed.";
+          : "Sensor biometrik atau Windows Hello dibatalkan.";
       setActivationError(errorMessage);
     } finally {
       setIsActivatingWallet(false);
@@ -345,7 +345,7 @@ export default function BuyTicketCard({
 
     // Simpan snapshot data pembelian sebelum proses pembayaran berjalan
     const checkoutCategoryName = selectedCategory.name;
-    const checkoutEventName = currentEvent?.eventName || "Event Pass";
+    const checkoutEventName = currentEvent?.eventName || "Tiket event";
     const baseTicketPrice = Number(pricePerTicket) || 0;
     const adminFee = 5000 + Math.round(baseTicketPrice * 0.025);
     const checkoutTotal = baseTicketPrice + adminFee;
@@ -516,7 +516,7 @@ export default function BuyTicketCard({
     } catch (err: unknown) {
       console.error("Ticket purchase error:", err);
       const errorMessage =
-        err instanceof Error ? err.message : "Error during checkout process.";
+        err instanceof Error ? err.message : "Terjadi kesalahan saat pembayaran.";
       setResult({
         success: false,
         message: errorMessage,
@@ -537,13 +537,13 @@ export default function BuyTicketCard({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
         <div className="space-y-1">
           <span className="text-xs font-bold text-[#FF5A36] uppercase tracking-wider">
-            Explore Events
+            Jelajahi event
           </span>
           <h1 className="text-2xl sm:text-4xl font-extrabold text-[#171717] tracking-tight">
-            Curated Events & Experiences
+            Event dan pengalaman pilihan
           </h1>
           <p className="text-sm text-[#736E65]">
-            Get your original and verified event tickets.
+            Dapatkan tiket event asli dan terverifikasi.
           </p>
         </div>
 
@@ -551,10 +551,10 @@ export default function BuyTicketCard({
         <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-3 rounded-2xl border border-black/[0.08] shadow-xs">
           <div className="flex flex-wrap items-center gap-2">
             {[
-              { id: "ALL", label: "All events" },
+              { id: "ALL", label: "Semua event" },
               { id: "Konser", label: "Music" },
               { id: "Festival", label: "Festivals" },
-              { id: "Pameran", label: "Arts & Culture" },
+              { id: "Pameran", label: "Seni dan budaya" },
             ].map((pill) => (
               <button
                 key={pill.id}
@@ -651,7 +651,7 @@ export default function BuyTicketCard({
                         }`}
                       >
                         {isEventFull
-                          ? "Already Owned"
+                          ? "Sudah dimiliki"
                           : "Max 1 Ticket / Person"}
                       </span>
                     </div>
@@ -678,7 +678,7 @@ export default function BuyTicketCard({
                     <div className="pt-3 border-t border-black/[0.06] flex items-center justify-between">
                       <div>
                         <span className="text-[10px] text-[#736E65] font-bold block uppercase tracking-wider">
-                          From
+                          Mulai dari
                         </span>
                         <span className="text-base font-extrabold text-[#171717] font-mono">
                           Rp {minPrice.toLocaleString("id-ID")}
@@ -686,7 +686,7 @@ export default function BuyTicketCard({
                       </div>
 
                       <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF5A36] group-hover:bg-[#E54823] text-white text-xs font-bold transition shadow-xs">
-                        <span>Reserve</span>
+                        <span>Pesan</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </span>
                     </div>
@@ -712,7 +712,7 @@ export default function BuyTicketCard({
                 className="hover:text-[#FF5A36] transition flex items-center gap-1.5 font-semibold cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>All Events</span>
+                <span>Semua event</span>
               </Link>
               <span>/</span>
               <span className="capitalize">
@@ -750,7 +750,7 @@ export default function BuyTicketCard({
                   <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs border-t border-black/[0.06]">
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#736E65]">
-                        Date & Time
+                        Tanggal dan waktu
                       </span>
                       <div className="flex items-center gap-2 text-[#171717] font-semibold">
                         <Calendar className="w-3.5 h-3.5 text-[#FF5A36] shrink-0" />
@@ -760,7 +760,7 @@ export default function BuyTicketCard({
 
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#736E65]">
-                        Venue Location
+                        Lokasi
                       </span>
                       <div className="flex items-center gap-2 text-[#171717] font-semibold">
                         <MapPin className="w-3.5 h-3.5 text-[#FF5A36] shrink-0" />
@@ -776,10 +776,10 @@ export default function BuyTicketCard({
                 <div className="bg-white border border-black/[0.08] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-bold uppercase tracking-wide text-[#171717]">
-                      Select Ticket Tier
+                      Pilih kategori tiket
                     </h2>
                     <span className="text-xs text-[#736E65]">
-                      {isQuotaFull ? "Quota reached" : "Max 1 ticket / account"}
+                      {isQuotaFull ? "Kuota habis" : "Maks. 1 tiket per akun"}
                     </span>
                   </div>
 
@@ -829,18 +829,18 @@ export default function BuyTicketCard({
                                 Rp {cat.price.toLocaleString("id-ID")}
                               </span>
                               <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                                Available
+                                Tersedia
                               </span>
                             </div>
 
                             {isQuotaFull ? (
                               <span className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 text-[#736E65]">
-                                Owned
+                                Dimiliki
                               </span>
                             ) : isSelected ? (
                               <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FF5A36] text-white text-xs font-bold shadow-xs">
                                 <Check className="w-3.5 h-3.5" />
-                                <span>Selected</span>
+                                <span>Dipilih</span>
                               </div>
                             ) : (
                               <button
@@ -848,7 +848,7 @@ export default function BuyTicketCard({
                                 onClick={() => setSelectedCategoryId(cat.id)}
                                 className="px-4 py-1.5 rounded-xl text-xs font-semibold border border-[#FF5A36] text-[#FF5A36] hover:bg-[#FF5A36] hover:text-white transition cursor-pointer"
                               >
-                                Choose
+                                Pilih
                               </button>
                             )}
                           </div>
@@ -861,7 +861,7 @@ export default function BuyTicketCard({
                 {/* Terms Callout */}
                 <div className="bg-white border border-black/[0.08] rounded-2xl p-4 sm:p-5 text-xs text-[#736E65] space-y-2">
                   <span className="font-bold text-[#171717] block">
-                    Event Policy & Ethics:
+                    Kebijakan event:
                   </span>
                   <ul className="list-disc list-inside space-y-1">
                     <li>
@@ -869,12 +869,10 @@ export default function BuyTicketCard({
                       prevent scalping.
                     </li>
                     <li>
-                      Dynamic rolling QR code will be generated in your browser
-                      60s before entry.
+                      Kode QR dinamis dibuat di browser kamu 60 detik sebelum masuk.
                     </li>
                     <li>
-                      Can be resold legally at 100% price lock if your plans
-                      change.
+                      Bisa dijual kembali secara sah dengan harga terkunci 100% jika rencanamu berubah.
                     </li>
                   </ul>
                 </div>
@@ -884,7 +882,7 @@ export default function BuyTicketCard({
               <aside className="lg:col-span-5 sticky top-24 space-y-4">
                 <div className="bg-white border border-black/[0.08] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
                   <h2 className="text-base font-bold text-[#171717]">
-                    Order Summary
+                    Ringkasan pesanan
                   </h2>
 
                   <div className="space-y-2.5 py-3 border-y border-black/[0.06] text-xs">
@@ -904,7 +902,7 @@ export default function BuyTicketCard({
                       </span>
                     </div>
                     <div className="flex justify-between items-baseline pt-2 border-t border-black/[0.06] font-bold">
-                      <span className="text-[#171717] text-sm">Total Due</span>
+                      <span className="text-[#171717] text-sm">Total bayar</span>
                       <span className="text-lg font-extrabold text-[#FF5A36] font-mono">
                         Rp{" "}
                         {(
@@ -924,7 +922,7 @@ export default function BuyTicketCard({
                     <span className="font-mono font-semibold text-[#171717] text-[11px] truncate max-w-[140px]">
                       {activeWallet
                         ? `${activeWallet.slice(0, 6)}...${activeWallet.slice(-4)}`
-                        : "Activation Needed"}
+                        : "Perlu aktivasi"}
                     </span>
                   </div>
 
@@ -932,7 +930,7 @@ export default function BuyTicketCard({
                     <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-bold">Checkout Notice</p>
+                        <p className="font-bold">Info pembayaran</p>
                         <p className="text-[11px] text-rose-700 mt-0.5">
                           {result.message}
                         </p>
@@ -946,7 +944,7 @@ export default function BuyTicketCard({
                       href="/login"
                       className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-white bg-[#FF5A36] hover:bg-[#E54823] transition shadow-xs text-xs sm:text-sm cursor-pointer"
                     >
-                      <span>Sign in to purchase</span>
+                      <span>Masuk untuk membeli</span>
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                   ) : !activeWallet ? (
@@ -954,11 +952,10 @@ export default function BuyTicketCard({
                       <div className="p-3 rounded-xl bg-[#FBECE7] border border-[#FF5A36]/20 text-xs space-y-1">
                         <div className="flex items-center gap-1.5 font-semibold text-[#FF5A36]">
                           <Key className="w-3.5 h-3.5 text-[#FF5A36]" />
-                          <span>Passkey Authentication Required</span>
+                          <span>Perlu autentikasi passkey</span>
                         </div>
                         <p className="text-[#736E65] text-[11px]">
-                          Enable your biometric fingerprint or device PIN to
-                          secure your ticket.
+                          Aktifkan sidik jari atau PIN perangkatmu untuk mengamankan tiket.
                         </p>
                       </div>
 
@@ -978,12 +975,12 @@ export default function BuyTicketCard({
                         {isActivatingWallet ? (
                           <>
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Connecting Biometrics...</span>
+                            <span>Menghubungkan biometrik...</span>
                           </>
                         ) : (
                           <>
                             <Key className="w-4 h-4" />
-                            <span>Activate Biometric Wallet</span>
+                            <span>Aktifkan dompet biometrik</span>
                           </>
                         )}
                       </button>
@@ -1089,7 +1086,7 @@ export default function BuyTicketCard({
                           {isLoading ? (
                             <>
                               <Loader2 className="w-4 h-4 animate-spin" />
-                              <span>Processing Payment...</span>
+                              <span>Memproses pembayaran...</span>
                             </>
                           ) : (
                             <span>Beli Tiket via Midtrans</span>
@@ -1100,7 +1097,7 @@ export default function BuyTicketCard({
                   )}
 
                   <div className="pt-2 flex items-center justify-between text-xs text-[#736E65] border-t border-black/[0.06]">
-                    <span>Share this event</span>
+                    <span>Bagikan event ini</span>
                     <button
                       type="button"
                       onClick={handleShareEvent}
@@ -1111,7 +1108,7 @@ export default function BuyTicketCard({
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
-                      <span>{copiedLink ? "Copied!" : "Copy Link"}</span>
+                      <span>{copiedLink ? "Tersalin!" : "Salin tautan"}</span>
                     </button>
                   </div>
                 </div>
@@ -1130,7 +1127,7 @@ export default function BuyTicketCard({
 
               <div className="space-y-1">
                 <h3 className="text-base font-bold text-[#171717]">
-                  Booking Confirmed!
+                  Pemesanan berhasil!
                 </h3>
                 <p className="text-xs text-[#736E65]">
                   Tiket resmi Anda berhasil diterbitkan dan siap digunakan.
@@ -1145,14 +1142,14 @@ export default function BuyTicketCard({
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-[#736E65]">Tier</span>
+                  <span className="text-[#736E65]">Kategori</span>
                   <span className="font-semibold text-[#171717]">
                     {confirmedOrderSummary?.tierName || selectedCategory.name}
                   </span>
                 </div>
                 <div className="flex justify-between items-baseline pt-1.5 border-t border-black/[0.06]">
                   <span className="text-[#736E65] font-medium">
-                    Total Settled
+                    Total dibayar
                   </span>
                   <span className="font-extrabold text-[#FF5A36] font-mono text-sm">
                     Rp{" "}
@@ -1172,14 +1169,14 @@ export default function BuyTicketCard({
                   }}
                   className="w-full flex items-center justify-center py-2.5 px-4 rounded-xl bg-[#FF5A36] hover:bg-[#E54823] text-white text-xs font-semibold transition shadow-xs cursor-pointer"
                 >
-                  View My Tickets
+                  Lihat tiket saya
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowSuccessModal(false)}
                   className="w-full py-2 px-4 rounded-xl bg-white hover:bg-stone-50 text-[#736E65] border border-black/[0.08] text-xs font-medium transition cursor-pointer"
                 >
-                  Close
+                  Tutup
                 </button>
               </div>
             </div>

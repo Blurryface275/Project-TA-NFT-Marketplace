@@ -83,7 +83,7 @@ export default function ResaleCatalogClient({
       if (!result.success || !result.token) {
         setStatusMsg({
           type: "error",
-          text: result.message || "Failed to initialize Midtrans payment gateway.",
+          text: result.message || "Gagal memulai pembayaran Midtrans.",
         });
         setLoadingId(null);
         return;
@@ -92,7 +92,7 @@ export default function ResaleCatalogClient({
       if (typeof window === "undefined" || !window.snap) {
         setStatusMsg({
           type: "error",
-          text: "Payment gateway is loading. Please try again in a moment.",
+          text: "Pembayaran sedang dimuat. Coba lagi sebentar.",
         });
         setLoadingId(null);
         return;
@@ -110,14 +110,14 @@ export default function ResaleCatalogClient({
         onPending: function () {
           setStatusMsg({
             type: "success",
-            text: "Awaiting settlement via QRIS or Virtual Account.",
+            text: "Menunggu pembayaran via QRIS atau virtual account.",
           });
           setLoadingId(null);
         },
         onError: function () {
           setStatusMsg({
             type: "error",
-            text: "Payment failed to settle.",
+            text: "Pembayaran gagal diselesaikan.",
           });
           setLoadingId(null);
         },
@@ -128,7 +128,7 @@ export default function ResaleCatalogClient({
     } catch (err) {
       setStatusMsg({
         type: "error",
-        text: err instanceof Error ? err.message : "System transaction error.",
+        text: err instanceof Error ? err.message : "Terjadi kesalahan transaksi.",
       });
       setLoadingId(null);
     }
@@ -205,9 +205,9 @@ export default function ResaleCatalogClient({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {listings.map((item) => {
               const eventTitle =
-                item.ticketCache?.event?.eventName || "Curated Event";
+                item.ticketCache?.event?.eventName || "Event pilihan";
               const venue =
-                item.ticketCache?.event?.venueLocation || "Venue Location";
+                item.ticketCache?.event?.venueLocation || "Lokasi";
               const eventDate = item.ticketCache?.event?.startDate
                 ? new Date(item.ticketCache.event.startDate).toLocaleDateString(
                     "id-ID",
@@ -217,7 +217,7 @@ export default function ResaleCatalogClient({
                       year: "numeric",
                     },
                   )
-                : "Upcoming";
+                : "Akan datang";
 
               const isOwnTicket =
                 currentWallet &&

@@ -83,7 +83,7 @@ export default function NavbarMobileMenu({
                   className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[#171717] hover:bg-black/[0.04] whitespace-nowrap transition"
                 >
                   <ShoppingBag className="h-4 w-4 text-[#736E65]" />
-                  <span>Explore events</span>
+                  <span>Jelajahi event</span>
                 </Link>
                 <Link
                   href="/dashboard/flash-sale"
@@ -99,7 +99,7 @@ export default function NavbarMobileMenu({
                   className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[#171717] hover:bg-black/[0.04] whitespace-nowrap transition"
                 >
                   <Ticket className="h-4 w-4 text-[#736E65]" />
-                  <span>My tickets</span>
+                  <span>Tiket saya</span>
                 </Link>
                 <Link
                   href="/dashboard/orders"
@@ -107,7 +107,7 @@ export default function NavbarMobileMenu({
                   className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[#171717] hover:bg-black/[0.04] whitespace-nowrap transition"
                 >
                   <History className="h-4 w-4 text-[#736E65]" />
-                  <span>Orders</span>
+                  <span>Pesanan</span>
                 </Link>
                 <Link
                   href="/dashboard/resale"
@@ -115,7 +115,7 @@ export default function NavbarMobileMenu({
                   className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[#171717] hover:bg-black/[0.04] whitespace-nowrap transition"
                 >
                   <Repeat className="h-4 w-4 text-[#736E65]" />
-                  <span>Resale</span>
+                  <span>Jual kembali</span>
                 </Link>
               </>
             )}
@@ -127,14 +127,14 @@ export default function NavbarMobileMenu({
                   onClick={closeMenu}
                   className="flex-1 text-center px-3 py-2 rounded-lg border border-black/[0.08] text-xs font-semibold text-[#171717] hover:bg-black/[0.04] whitespace-nowrap transition"
                 >
-                  Sign in
+                  Masuk
                 </Link>
                 <Link
                   href="/signup"
                   onClick={closeMenu}
                   className="flex-1 text-center px-3 py-2 rounded-lg bg-[#FF5A36] hover:bg-[#E54823] text-xs font-semibold text-white whitespace-nowrap transition"
                 >
-                  Get started
+                  Daftar sekarang
                 </Link>
               </div>
             )}

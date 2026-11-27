@@ -73,7 +73,7 @@ export default function NavbarWalletButton({
       });
 
       if (!res.success) {
-        setErrorMessage(res.message || "Failed to activate ticket wallet.");
+        setErrorMessage(res.message || "Gagal mengaktifkan dompet tiket.");
         return;
       }
 
@@ -82,7 +82,7 @@ export default function NavbarWalletButton({
     } catch (err: unknown) {
       console.error("Passkey activation error:", err);
       const msg =
-        err instanceof Error ? err.message : "Passkey registration was cancelled.";
+        err instanceof Error ? err.message : "Pendaftaran passkey dibatalkan.";
       setErrorMessage(msg);
     } finally {
       setIsLoading(false);
@@ -107,7 +107,7 @@ export default function NavbarWalletButton({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        title="Open profile menu"
+        title="Buka menu profil"
         className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-full hover:bg-stone-200/50 border border-black/[0.08] transition cursor-pointer focus:outline-none"
       >
         <div className="w-7 h-7 rounded-full bg-[#FFF5F2] text-[#FF5A36] border border-[#FF5A36]/20 flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
@@ -142,15 +142,15 @@ export default function NavbarWalletButton({
               <div className="text-[11px] font-medium text-[#736E65] mb-1 flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-bold text-[#171717]">
                   <Wallet className="w-3.5 h-3.5 text-[#FF5A36]" />
-                  <span>Ticket Passkey ID</span>
+                  <span>ID passkey tiket</span>
                 </span>
                 {walletAddress ? (
                   <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-1.5 py-0.5 rounded">
-                    Active
+                    Aktif
                   </span>
                 ) : (
                   <span className="text-[10px] text-[#FF5A36] font-semibold bg-[#FFF5F2] px-1.5 py-0.5 rounded">
-                    Unactivated
+                    Belum aktif
                   </span>
                 )}
               </div>
@@ -164,7 +164,7 @@ export default function NavbarWalletButton({
                     <button
                       type="button"
                       onClick={handleCopy}
-                      title="Copy wallet address"
+                      title="Salin alamat dompet"
                       className="p-1 rounded hover:bg-stone-200 text-[#736E65] hover:text-[#171717] transition cursor-pointer"
                     >
                       {copied ? (
@@ -177,7 +177,7 @@ export default function NavbarWalletButton({
                       href={`https://sepolia.etherscan.io/address/${walletAddress}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title="Inspect on Sepolia explorer"
+                      title="Lihat di Sepolia explorer"
                       className="p-1 rounded hover:bg-stone-200 text-[#736E65] hover:text-[#171717] transition"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -195,12 +195,12 @@ export default function NavbarWalletButton({
                     {isLoading ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Activating...</span>
+                        <span>Mengaktifkan...</span>
                       </>
                     ) : (
                       <>
                         <Wallet className="w-3.5 h-3.5" />
-                        <span>Activate Biometrics</span>
+                        <span>Aktifkan biometrik</span>
                       </>
                     )}
                   </button>
@@ -227,7 +227,7 @@ export default function NavbarWalletButton({
                   className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-stone-100 text-xs text-[#171717] font-medium transition"
                 >
                   <ShoppingBag className="w-4 h-4 text-[#736E65]" />
-                  <span>Explore Events</span>
+                  <span>Jelajahi event</span>
                 </Link>
 
                 <Link
@@ -236,7 +236,7 @@ export default function NavbarWalletButton({
                   className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-stone-100 text-xs text-[#171717] font-medium transition"
                 >
                   <Ticket className="w-4 h-4 text-[#736E65]" />
-                  <span>My Tickets</span>
+                  <span>Tiket saya</span>
                 </Link>
 
                 <Link
@@ -245,7 +245,7 @@ export default function NavbarWalletButton({
                   className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-stone-100 text-xs text-[#171717] font-medium transition"
                 >
                   <History className="w-4 h-4 text-[#736E65]" />
-                  <span>Orders</span>
+                  <span>Pesanan</span>
                 </Link>
 
                 <Link
@@ -254,7 +254,7 @@ export default function NavbarWalletButton({
                   className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-stone-100 text-xs text-[#171717] font-medium transition"
                 >
                   <Repeat className="w-4 h-4 text-[#736E65]" />
-                  <span>Resale Exchange</span>
+                  <span>Pasar jual kembali</span>
                 </Link>
               </>
             ) : (
@@ -265,7 +265,7 @@ export default function NavbarWalletButton({
                   className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-[#FFF5F2] text-xs text-[#FF5A36] font-medium transition"
                 >
                   <CalendarPlus className="w-4 h-4 text-[#FF5A36]" />
-                  <span>Create Event</span>
+                  <span>Buat event</span>
                 </Link>
 
                 <Link
@@ -274,7 +274,7 @@ export default function NavbarWalletButton({
                   className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-stone-100 text-xs text-[#171717] font-medium transition"
                 >
                   <CheckCircle2 className="w-4 h-4 text-[#736E65]" />
-                  <span>Gate Terminal</span>
+                  <span>Terminal gerbang</span>
                 </Link>
               </>
             )}
@@ -288,7 +288,7 @@ export default function NavbarWalletButton({
               className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-xs text-[#736E65] hover:text-rose-600 font-medium transition text-left cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              <span>Sign Out</span>
+              <span>Keluar</span>
             </button>
           </form>
         </div>

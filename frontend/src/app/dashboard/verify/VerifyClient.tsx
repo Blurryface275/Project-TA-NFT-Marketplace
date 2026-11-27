@@ -194,7 +194,7 @@ export default function VerifyClient() {
         setCameraError(
           err instanceof Error
             ? err.message
-            : "Camera permission denied or camera device unavailable. Please use 'Manual Ticket Lookup'.",
+            : "Izin kamera ditolak atau kamera tidak tersedia. Gunakan pencarian manual.",
         );
         setCameraActive(false);
       }
@@ -337,7 +337,7 @@ export default function VerifyClient() {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FBECE7] border border-[#D94520]/20 text-[#D94520] text-xs font-bold uppercase tracking-wider">
               <ShieldCheck className="w-3.5 h-3.5" />
-              Venue Gate Access Terminal
+              Terminal gerbang venue
             </span>
             {eventIdParam && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F0EDE4] text-[#171717] text-xs font-medium">
@@ -347,10 +347,10 @@ export default function VerifyClient() {
             )}
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-[#171717] tracking-tight">
-            Dual-Scan Admission Verification
+            Verifikasi masuk dual-scan
           </h1>
           <p className="text-xs text-[#736E65]">
-            Dynamic rolling QR barcode validation paired with attendee KTP NIK hash check.
+            Validasi QR dinamis dipadukan dengan pencocokan hash NIK KTP penonton.
           </p>
         </div>
 
@@ -369,7 +369,7 @@ export default function VerifyClient() {
             }`}
           >
             <Camera className="w-3.5 h-3.5" />
-            <span>Live Camera</span>
+            <span>Kamera langsung</span>
           </button>
 
           <button
@@ -389,7 +389,7 @@ export default function VerifyClient() {
             }`}
           >
             <Keyboard className="w-3.5 h-3.5" />
-            <span>Manual Lookup</span>
+            <span>Cari manual</span>
           </button>
         </div>
       </div>
@@ -405,13 +405,13 @@ export default function VerifyClient() {
                   1
                 </span>
                 <h2 className="text-sm font-bold text-[#171717]">
-                  Scan Dynamic Barcode
+                  Pindai QR dinamis
                 </h2>
               </div>
               <div className="flex items-center gap-2">
                 <label className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#D94520] hover:bg-[#BF3B19] text-white flex items-center gap-1.5 transition cursor-pointer shadow-xs">
                   <Camera className="w-3.5 h-3.5" />
-                  <span>Upload Photo</span>
+                  <span>Unggah foto</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -431,7 +431,7 @@ export default function VerifyClient() {
                   }`}
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>{cameraActive ? "Turn Off" : "Start Camera"}</span>
+                  <span>{cameraActive ? "Matikan" : "Nyalakan kamera"}</span>
                 </button>
               </div>
             </div>
@@ -446,7 +446,7 @@ export default function VerifyClient() {
                     onClick={() => setActiveTab("manual")}
                     className="underline font-bold text-amber-900"
                   >
-                    Switch to Manual Input ➔
+                    Beralih ke input manual ➔
                   </button>
                 </div>
               </div>
@@ -458,7 +458,7 @@ export default function VerifyClient() {
                 className="w-full overflow-hidden rounded-xl border border-dashed border-stone-300 bg-stone-50"
               />
               <p className="text-[11px] text-center text-[#736E65]">
-                Align attendee dynamic rolling barcode inside scanning reticle.
+                Arahkan QR dinamis penonton ke dalam bingkai pemindai.
               </p>
             </div>
 
@@ -469,7 +469,7 @@ export default function VerifyClient() {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-[#171717]">
-                    Camera scanner idle
+                    Pemindai kamera tidak aktif
                   </p>
                   <p className="text-[11px] text-[#736E65] mt-0.5">
                     Click &apos;Start Camera&apos; to begin continuous scanning.
@@ -483,7 +483,7 @@ export default function VerifyClient() {
                 <div className="flex items-start justify-between">
                   <div>
                     <span className="text-[10px] font-bold text-[#D94520] uppercase tracking-wider">
-                      {scannedData.categoryName || "Scanned Pass"}
+                      {scannedData.categoryName || "Tiket terpindai"}
                     </span>
                     <h3 className="text-sm font-bold text-[#171717]">
                       {scannedData.eventName || `Pass #${scannedData.tokenId}`}
@@ -496,13 +496,13 @@ export default function VerifyClient() {
 
                 <div className="space-y-1 text-xs text-[#736E65] pt-2 border-t border-black/[0.06]">
                   <div className="flex justify-between">
-                    <span>Wallet Address:</span>
+                    <span>Alamat dompet:</span>
                     <span className="font-mono font-medium truncate max-w-[170px] text-[#171717]">
                       {scannedData.walletAddress}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Generated Timestamp:</span>
+                    <span>Waktu pembuatan:</span>
                     <span className="text-[#171717]">
                       {new Date(scannedData.signedAt).toLocaleTimeString("id-ID")} WIB
                     </span>
@@ -514,7 +514,7 @@ export default function VerifyClient() {
                   onClick={() => setCameraActive(true)}
                   className="w-full text-center text-xs font-semibold text-[#D94520] hover:underline py-1"
                 >
-                  Scan Next Ticket
+                  Pindai tiket berikutnya
                 </button>
               </div>
             )}
@@ -587,7 +587,7 @@ export default function VerifyClient() {
                 ) : (
                   <>
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Verifikasi Masuk Venue (Admit Attendee)</span>
+                    <span>Verifikasi masuk venue</span>
                   </>
                 )}
               </button>
@@ -614,12 +614,12 @@ export default function VerifyClient() {
                   {verifyResult.success ? (
                     <>
                       <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                      <span>ACCESS GRANTED — PASS VALID</span>
+                      <span>BOLEH MASUK — TIKET VALID</span>
                     </>
                   ) : (
                     <>
                       <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
-                      <span>ACCESS DENIED — INVALID ENTRY</span>
+                      <span>DITOLAK — TIKET TIDAK VALID</span>
                     </>
                   )}
                 </div>
@@ -631,7 +631,7 @@ export default function VerifyClient() {
                 {verifyResult.success && verifyResult.txHash && (
                   <div className="pt-2 border-t border-emerald-200 flex items-center justify-between text-[11px]">
                     <span className="text-emerald-800">
-                      On-Chain Redemption:
+                      Pemakaian di blockchain:
                     </span>
                     <a
                       href={`https://sepolia.etherscan.io/tx/${verifyResult.txHash}`}
@@ -639,7 +639,7 @@ export default function VerifyClient() {
                       rel="noopener noreferrer"
                       className="font-mono underline flex items-center gap-1 font-bold"
                     >
-                      <span>View Receipt</span>
+                      <span>Lihat bukti</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
@@ -650,7 +650,7 @@ export default function VerifyClient() {
                   onClick={handleReset}
                   className="w-full mt-3 py-2.5 bg-white border border-black/[0.08] rounded-xl text-[#171717] font-bold text-xs text-center hover:bg-stone-50 transition"
                 >
-                  Scan Next Attendee
+                  Pindai penonton berikutnya
                 </button>
               </div>
             )}
@@ -662,10 +662,10 @@ export default function VerifyClient() {
           <div className="space-y-1 border-b border-black/[0.06] pb-4">
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#F0EDE4] text-[#171717] text-xs font-semibold">
               <Keyboard className="w-3.5 h-3.5 text-[#D94520]" />
-              <span>Manual Gate Check</span>
+              <span>Pengecekan gerbang manual</span>
             </div>
             <h2 className="text-lg font-bold text-[#171717]">
-              Lookup Pass by Ticket ID & NIK
+              Cari tiket dengan ID tiket dan NIK
             </h2>
             <p className="text-xs text-[#736E65]">
               Use this fallback if an attendee&apos;s device battery is depleted or the screen is unreadable.
@@ -679,7 +679,7 @@ export default function VerifyClient() {
                 className="text-xs font-semibold text-[#171717] flex items-center gap-1.5"
               >
                 <Ticket className="w-3.5 h-3.5 text-[#D94520]" />
-                <span>Ticket ID</span>
+                <span>ID tiket</span>
               </label>
               <input
                 id="manual-token"
@@ -727,12 +727,12 @@ export default function VerifyClient() {
               {isVerifying ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Verifying Ticket Status...</span>
+                  <span>Memverifikasi status tiket...</span>
                 </>
               ) : (
                 <>
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Verify Ticket & Admit Attendee</span>
+                  <span>Verifikasi tiket dan izinkan masuk</span>
                 </>
               )}
             </button>
@@ -752,12 +752,12 @@ export default function VerifyClient() {
                 {verifyResult.success ? (
                   <>
                     <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                    <span>ACCESS GRANTED — PASS VALID</span>
+                    <span>BOLEH MASUK — TIKET VALID</span>
                   </>
                 ) : (
                   <>
                     <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
-                    <span>ACCESS DENIED — INVALID ENTRY</span>
+                    <span>DITOLAK — TIKET TIDAK VALID</span>
                   </>
                 )}
               </div>
@@ -768,14 +768,14 @@ export default function VerifyClient() {
 
               {verifyResult.success && verifyResult.txHash && (
                 <div className="pt-2 border-t border-emerald-200 flex items-center justify-between text-[11px]">
-                  <span className="text-emerald-800">Blockchain Record:</span>
+                  <span className="text-emerald-800">Catatan blockchain:</span>
                   <a
                     href={`https://sepolia.etherscan.io/tx/${verifyResult.txHash}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-mono underline flex items-center gap-1 font-bold"
                   >
-                    <span>View Receipt</span>
+                    <span>Lihat bukti</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
@@ -786,7 +786,7 @@ export default function VerifyClient() {
                 onClick={handleReset}
                 className="w-full mt-3 py-2.5 bg-white border border-black/[0.08] rounded-xl text-[#171717] font-bold text-xs text-center hover:bg-stone-50 transition"
               >
-                Lookup Next Attendee
+                Cari penonton berikutnya
               </button>
             </div>
           )}

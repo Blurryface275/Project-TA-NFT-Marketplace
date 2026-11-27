@@ -41,7 +41,7 @@ export default function TicketListClient({
             }`}
           >
             <Ticket className="w-3.5 h-3.5" />
-            <span>All Passes</span>
+            <span>Semua tiket</span>
             <span
               className={`px-1.5 py-0.2 rounded-full text-[10px] ${
                 filter === "ALL" ? "bg-white/20 text-white" : "bg-stone-100 text-[#736E65]"
@@ -61,7 +61,7 @@ export default function TicketListClient({
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Active & Ready</span>
+            <span>Aktif dan siap</span>
             <span
               className={`px-1.5 py-0.2 rounded-full text-[10px] ${
                 filter === "ACTIVE" ? "bg-white/20 text-white" : "bg-stone-100 text-[#736E65]"
@@ -81,7 +81,7 @@ export default function TicketListClient({
             }`}
           >
             <Lock className="w-3.5 h-3.5" />
-            <span>Past / Checked In</span>
+            <span>Selesai / sudah check-in</span>
             <span
               className={`px-1.5 py-0.2 rounded-full text-[10px] ${
                 filter === "USED" ? "bg-white/20 text-white" : "bg-stone-100 text-[#736E65]"
@@ -96,7 +96,7 @@ export default function TicketListClient({
           href="/dashboard/buy"
           className="inline-flex items-center gap-1 text-xs font-bold text-[#D94520] hover:underline"
         >
-          <span>Find more events</span>
+          <span>Cari event lain</span>
           <ArrowUpRight className="w-3.5 h-3.5" />
         </Link>
       </div>
@@ -110,15 +110,15 @@ export default function TicketListClient({
           <div className="space-y-1">
             <h3 className="text-base font-bold text-[#171717]">
               {filter === "ACTIVE"
-                ? "No active tickets right now"
+                ? "Belum ada tiket aktif"
                 : filter === "USED"
-                  ? "No past redeemed tickets"
-                  : "No tickets found in your collection"}
+                  ? "Belum ada tiket yang sudah dipakai"
+                  : "Belum ada tiket"}
             </h3>
             <p className="text-xs text-[#736E65] max-w-sm mx-auto">
               {filter === "ALL"
-                ? "Explore upcoming concerts and cultural events to book your passes."
-                : "Your passes will update dynamically once checked in at venue gates."}
+                ? "Jelajahi konser dan acara budaya yang akan datang untuk memesan tiket."
+                : "Tiketmu akan otomatis berpindah ke sini setelah check-in di gerbang."}
             </p>
           </div>
           {filter === "ALL" && (
@@ -127,7 +127,7 @@ export default function TicketListClient({
                 href="/dashboard/buy"
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold shadow-xs transition"
               >
-                <span>Browse Events</span>
+                <span>Lihat event</span>
                 <ArrowUpRight className="w-4 h-4" />
               </Link>
             </div>

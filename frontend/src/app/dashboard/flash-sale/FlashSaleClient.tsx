@@ -165,7 +165,7 @@ export default function FlashSaleClient({
         <div className="relative z-10 max-w-2xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D94520] text-white text-[11px] font-bold uppercase tracking-wider shadow-xs">
             <Clock className="w-3.5 h-3.5" />
-            <span>Time-Gated Ticket Drop</span>
+            <span>Penjualan tiket berbatas waktu</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
@@ -333,7 +333,7 @@ export default function FlashSaleClient({
                     </div>
 
                     <span className="px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-white text-[#171717] border border-black/[0.08]">
-                      {item.isLive ? "Sesi Terbatas" : item.isSpillover ? "Pasar Umum" : "Time Drop"}
+                      {item.isLive ? "Sesi Terbatas" : item.isSpillover ? "Pasar Umum" : "Penjualan terbatas waktu"}
                     </span>
                   </div>
                 </div>

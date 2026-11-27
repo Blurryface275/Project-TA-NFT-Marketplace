@@ -19,8 +19,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "nftix. — Event marketplace & authentic ticketing",
-  description: "Curated events, concerts, and cultural moments with anti-scalping price lock and dynamic QR entry.",
+  title: "nftix. — Pasar event dan tiket asli",
+  description: "Event pilihan, konser, dan momen budaya dengan harga terkunci anti-calo dan QR masuk dinamis.",
 };
 
 export default function RootLayout({

@@ -72,9 +72,9 @@ export default function CreateEventForm() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const [categories, setCategories] = useState<CategoryInput[]>([
-    { name: "VIP Pass", price: 150000, quota: 50 },
-    { name: "Reserved Seat", price: 100000, quota: 100 },
-    { name: "General Admission", price: 75000, quota: 150 },
+    { name: "Tiket VIP", price: 150000, quota: 50 },
+    { name: "Kursi bernomor", price: 100000, quota: 100 },
+    { name: "Tiket umum", price: 75000, quota: 150 },
   ]);
 
   const [submitResult, setSubmitResult] = useState<CreateEventResult | null>(
@@ -94,7 +94,7 @@ export default function CreateEventForm() {
         }) + " WIB"
       );
     } catch {
-      return "Event Schedule";
+      return "Jadwal event";
     }
   }, [startDate]);
 
@@ -108,13 +108,13 @@ export default function CreateEventForm() {
 
     if (!file.type.match(/^image\/(jpeg|png|webp)$/)) {
       setClientError(
-        "Unsupported image format! Please use JPG, PNG, or WEBP.",
+        "Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP.",
       );
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setClientError("File size exceeds 5 MB limit.");
+      setClientError("Ukuran file melebihi batas 5 MB.");
       return;
     }
 
@@ -129,12 +129,12 @@ export default function CreateEventForm() {
     if (!file) return;
 
     if (!file.type.match(/^image\/(jpeg|png|webp)$/)) {
-      setClientError("Unsupported image format! Please use JPG, PNG, or WEBP.");
+      setClientError("Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP.");
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setClientError("File size exceeds 5 MB limit.");
+      setClientError("Ukuran file melebihi batas 5 MB.");
       return;
     }
 
@@ -171,12 +171,12 @@ export default function CreateEventForm() {
     setSubmitResult(null);
 
     if (!eventName.trim()) {
-      setClientError("Event name is required.");
+      setClientError("Nama event wajib diisi.");
       return;
     }
 
     if (!venueLocation.trim()) {
-      setClientError("Venue location is required.");
+      setClientError("Lokasi wajib diisi.");
       return;
     }
 
@@ -189,15 +189,15 @@ export default function CreateEventForm() {
 
     for (const cat of categories) {
       if (!cat.name.trim()) {
-        setClientError("All category tier names must be filled.");
+        setClientError("Semua nama kategori tiket wajib diisi.");
         return;
       }
       if (Number(cat.price) <= 0) {
-        setClientError("Category price must be greater than Rp 0.");
+        setClientError("Harga kategori harus lebih dari Rp 0.");
         return;
       }
       if (Number(cat.quota) <= 0) {
-        setClientError("Category quota must be at least 1 ticket.");
+        setClientError("Kuota kategori minimal 1 tiket.");
         return;
       }
     }
@@ -240,7 +240,7 @@ export default function CreateEventForm() {
         const result = await createEventAction(formData);
 
         if (!result.success) {
-          setClientError(result.message || "Failed to create event.");
+          setClientError(result.message || "Gagal membuat event.");
           return;
         }
 
@@ -249,7 +249,7 @@ export default function CreateEventForm() {
         setClientError(
           err instanceof Error
             ? err.message
-            : "Encountered an issue creating the event.",
+            : "Terjadi masalah saat membuat event.",
         );
       }
     });
@@ -272,14 +272,14 @@ export default function CreateEventForm() {
         className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-black/[0.08] bg-white text-xs font-semibold text-[#736E65] hover:text-[#171717] hover:border-black/20 transition cursor-pointer shadow-xs"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Back to Organizer Console</span>
+        <span>Kembali ke konsol penyelenggara</span>
       </Link>
 
       {clientError && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-xs text-rose-800">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
           <div>
-            <span className="font-bold block">Please verify your inputs:</span>
+            <span className="font-bold block">Periksa kembali isian kamu:</span>
             <span>{clientError}</span>
           </div>
         </div>
@@ -290,7 +290,7 @@ export default function CreateEventForm() {
           <div className="flex items-center gap-2 font-bold text-sm">
             <CheckCircle2 className="h-5 w-5 text-emerald-600" />
             <span>
-              {submitResult.message || "Event created and published successfully!"}
+              {submitResult.message || "Event berhasil dibuat dan diterbitkan!"}
             </span>
           </div>
 
@@ -319,7 +319,7 @@ export default function CreateEventForm() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D94520] text-white hover:bg-[#BF3B19] text-xs font-semibold transition"
             >
               <Ticket className="w-3.5 h-3.5" />
-              <span>View in Public Catalog</span>
+              <span>Lihat di katalog publik</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
 
@@ -329,7 +329,7 @@ export default function CreateEventForm() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-black/[0.08] bg-white hover:bg-stone-50 text-xs font-semibold text-[#171717] transition cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Publish Another Event</span>
+              <span>Terbitkan event lain</span>
             </button>
           </div>
         </div>
@@ -341,12 +341,12 @@ export default function CreateEventForm() {
           <div className="lg:col-span-7 space-y-5">
             <div className="bg-white border border-black/[0.08] rounded-2xl shadow-xs p-6 space-y-4">
               <span className="text-sm font-bold text-[#171717] block">
-                Event Details
+                Detail event
               </span>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#171717]">
-                  Event Title
+                  Judul event
                 </label>
                 <input
                   type="text"
@@ -379,7 +379,7 @@ export default function CreateEventForm() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-[#171717]">
-                    Date & Start Time
+                    Tanggal dan jam mulai
                   </label>
                   <input
                     type="datetime-local"
@@ -393,7 +393,7 @@ export default function CreateEventForm() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#171717]">
-                  Venue Location & City
+                  Lokasi dan kota
                 </label>
                 <input
                   type="text"
@@ -408,7 +408,7 @@ export default function CreateEventForm() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-[#171717]">
-                    Total Venue Capacity
+                    Kapasitas total venue
                   </label>
                   <input
                     type="number"
@@ -422,7 +422,7 @@ export default function CreateEventForm() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-[#171717]">
-                    Max Passes / Account (Anti-Scalp)
+                    Maks. tiket per akun (anti-calo)
                   </label>
                   <input
                     type="number"
@@ -509,10 +509,10 @@ export default function CreateEventForm() {
             <div className="bg-white border border-black/[0.08] rounded-2xl shadow-xs p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-[#171717]">
-                  Cover Poster & Banner
+                  Poster dan banner
                 </span>
                 <span className="text-xs text-[#736E65]">
-                  16:9 ratio recommended (JPG/PNG/WEBP)
+                  Disarankan rasio 16:9 (JPG/PNG/WEBP)
                 </span>
               </div>
 
@@ -538,19 +538,19 @@ export default function CreateEventForm() {
                   </div>
                   <div className="text-left">
                     <p className="text-xs font-semibold text-[#171717]">
-                      {imageFile ? imageFile.name : "Click or drag poster file here"}
+                      {imageFile ? imageFile.name : "Klik atau seret file poster ke sini"}
                     </p>
                     <p className="text-[11px] text-[#736E65]">
                       {imageFile
                         ? `${(imageFile.size / 1024).toFixed(0)} KB • Live banner preview updated`
-                        : "Max 5 MB • Featured as event card cover"}
+                        : "Maks. 5 MB, dipakai sebagai sampul kartu event"}
                     </p>
                   </div>
                 </div>
 
                 {imagePreview && (
                   <span className="text-xs font-semibold text-[#D94520] px-3 py-1 rounded-lg bg-[#FBECE7] border border-[#D94520]/20 shrink-0">
-                    Change Image
+                    Ganti gambar
                   </span>
                 )}
               </div>
@@ -560,7 +560,7 @@ export default function CreateEventForm() {
             <div className="bg-white border border-black/[0.08] rounded-2xl shadow-xs p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-[#171717]">
-                  Ticket Tiers & Quota
+                  Kategori tiket dan kuota
                 </span>
                 <button
                   type="button"
@@ -568,7 +568,7 @@ export default function CreateEventForm() {
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-black/[0.08] bg-white text-xs font-semibold text-[#171717] hover:bg-stone-50 transition cursor-pointer shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5 text-[#D94520]" />
-                  <span>Add Tier</span>
+                  <span>Tambah kategori</span>
                 </button>
               </div>
 
@@ -580,12 +580,12 @@ export default function CreateEventForm() {
                   >
                     <div className="flex-1">
                       <label className="block text-[10px] font-bold text-[#736E65] uppercase tracking-wider mb-1">
-                        Tier Name
+                        Nama kategori
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="VIP Pass, Festival, etc."
+                        placeholder="Tiket VIP, Festival, dll."
                         value={cat.name}
                         onChange={(e) =>
                           updateCategory(index, "name", e.target.value)
@@ -596,7 +596,7 @@ export default function CreateEventForm() {
 
                     <div className="w-full sm:w-36">
                       <label className="block text-[10px] font-bold text-[#736E65] uppercase tracking-wider mb-1">
-                        Price (Rp)
+                        Harga (Rp)
                       </label>
                       <input
                         type="number"
@@ -613,7 +613,7 @@ export default function CreateEventForm() {
 
                     <div className="w-full sm:w-28">
                       <label className="block text-[10px] font-bold text-[#736E65] uppercase tracking-wider mb-1">
-                        Quota
+                        Kuota
                       </label>
                       <input
                         type="number"
@@ -633,7 +633,7 @@ export default function CreateEventForm() {
                           type="button"
                           onClick={() => removeCategoryRow(index)}
                           className="p-2 rounded-lg text-[#736E65] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                          title="Delete tier"
+                          title="Hapus kategori"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -653,11 +653,11 @@ export default function CreateEventForm() {
                 </span>
                 {totalAllocatedQuota > capacity ? (
                   <span className="text-rose-600 font-bold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5" /> Exceeds Capacity
+                    <AlertCircle className="w-3.5 h-3.5" /> Melebihi kapasitas
                   </span>
                 ) : totalAllocatedQuota === capacity ? (
                   <span className="text-emerald-700 font-bold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Capacity Matched
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Sesuai kapasitas
                   </span>
                 ) : (
                   <span className="text-amber-700 font-bold flex items-center gap-1">
@@ -672,10 +672,10 @@ export default function CreateEventForm() {
           <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-24">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-[#171717]">
-                Live Showcase Preview
+                Pratinjau tampilan
               </span>
               <span className="text-xs text-[#736E65]">
-                Attendee Perspective
+                Tampilan bagi penonton
               </span>
             </div>
 
@@ -703,10 +703,10 @@ export default function CreateEventForm() {
                 </div>
 
                 <h3 className="text-xl font-bold text-white mt-3">
-                  {eventName || "Curated Event Title"}
+                  {eventName || "Judul event"}
                 </h3>
                 <p className="text-xs text-stone-300 font-medium mt-1">
-                  Verified Host Organization
+                  Penyelenggara terverifikasi
                 </p>
 
                 <div className="grid grid-cols-1 gap-2 mt-4 pt-3 border-t border-white/15 text-xs">
@@ -717,7 +717,7 @@ export default function CreateEventForm() {
                   <div className="flex items-center gap-2 text-stone-200 font-medium truncate">
                     <MapPin className="w-3.5 h-3.5 text-stone-300 shrink-0" />
                     <span className="truncate">
-                      {venueLocation || "Venue location, City"}
+                      {venueLocation || "Lokasi, kota"}
                     </span>
                   </div>
                 </div>
@@ -727,7 +727,7 @@ export default function CreateEventForm() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs text-[#736E65]">
                     <span className="font-semibold text-[#171717]">
-                      Ticket Tiers
+                      Kategori tiket
                     </span>
                     <span>{categories.length} Tiers Available</span>
                   </div>
@@ -764,12 +764,12 @@ export default function CreateEventForm() {
               {isPending ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Publishing Event...</span>
+                  <span>Menerbitkan event...</span>
                 </>
               ) : (
                 <>
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Publish Event to Marketplace</span>
+                  <span>Terbitkan event ke pasar</span>
                 </>
               )}
             </button>

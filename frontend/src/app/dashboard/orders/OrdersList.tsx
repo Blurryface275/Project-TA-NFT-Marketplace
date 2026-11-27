@@ -99,42 +99,42 @@ export default function OrdersList({
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Settled (Paid)</span>
+            <span>Lunas</span>
           </span>
         );
       case "minting":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FEF3C7]">
             <Clock className="w-3.5 h-3.5 text-amber-600" />
-            <span>Paid, Minting Ticket</span>
+            <span>Lunas, tiket sedang diterbitkan</span>
           </span>
         );
       case "pending":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FEF3C7]">
             <Clock className="w-3.5 h-3.5 text-amber-600" />
-            <span>Awaiting Settlement</span>
+            <span>Menunggu pembayaran</span>
           </span>
         );
       case "refunded":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
             <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
-            <span>Refunded (Transaksi Gagal)</span>
+            <span>Dana dikembalikan (transaksi gagal)</span>
           </span>
         );
       case "cancelled":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-[#736E65] border border-stone-200">
             <XCircle className="w-3.5 h-3.5" />
-            <span>Cancelled</span>
+            <span>Dibatalkan</span>
           </span>
         );
       default:
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
             <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
-            <span>Unsuccessful</span>
+            <span>Tidak berhasil</span>
           </span>
         );
     }
@@ -145,7 +145,7 @@ export default function OrdersList({
       {/* Editorial Filter Capsule Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-black/[0.08] pb-4">
         {[
-          { key: "all", label: "All Receipts" },
+          { key: "all", label: "Semua bukti pembelian" },
           { key: "paid", label: "Paid" },
           { key: "pending", label: "Pending" },
           { key: "failed", label: "Failed / Refunded" },
@@ -169,16 +169,16 @@ export default function OrdersList({
       {filteredOrders.length === 0 ? (
         <div className="p-12 text-center rounded-2xl border border-dashed border-stone-200 bg-white space-y-3">
           <Receipt className="w-10 h-10 mx-auto text-stone-300" />
-          <h3 className="font-bold text-[#171717] text-sm">No Orders Yet</h3>
+          <h3 className="font-bold text-[#171717] text-sm">Belum ada pesanan</h3>
           <p className="text-xs text-[#736E65]">
-            When you purchase passes via Midtrans, receipt logs will appear here.
+            Bukti pembelian lewat Midtrans akan muncul di sini.
           </p>
           <div className="pt-2">
             <Link
               href="/dashboard/buy"
               className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition"
             >
-              <span>Explore Events</span>
+              <span>Jelajahi event</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -215,7 +215,7 @@ export default function OrdersList({
                         src={thumbSrc}
                         alt={
                           order.ticketCategory?.event?.eventName ||
-                          "Event Thumbnail"
+                          "Gambar event"
                         }
                         className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border border-black/[0.08] shrink-0"
                       />
@@ -227,11 +227,11 @@ export default function OrdersList({
                   })()}
                   <div className="min-w-0">
                     <span className="text-[#736E65] block text-[10px] font-bold uppercase tracking-wider">
-                      Event & Tier:
+                      Event dan kategori:
                     </span>
                     <span className="font-extrabold text-[#171717] text-sm mt-0.5 block truncate">
                       {order.ticketCategory?.event?.eventName ||
-                        "Curated Event"}
+                        "Event pilihan"}
                     </span>
                     <span className="text-[#D94520] block font-bold mt-0.5">
                       {order.ticketCategory?.name} ({order.amount}x Pass)
@@ -241,7 +241,7 @@ export default function OrdersList({
 
                 <div>
                   <span className="text-[#736E65] block text-[10px] font-bold uppercase tracking-wider">
-                    Breakdown:
+                    Rincian:
                   </span>
                   <span className="text-[#171717] block mt-0.5 font-medium">
                     Face Value: {formatRupiah(Number(order.totalPrice) - Number(order.adminFee))}
@@ -253,7 +253,7 @@ export default function OrdersList({
 
                 <div className="sm:text-right">
                   <span className="text-[#736E65] block text-[10px] font-bold uppercase tracking-wider">
-                    Total Amount:
+                    Total:
                   </span>
                   <span className="text-lg font-extrabold text-[#171717] font-mono mt-0.5 block">
                     {formatRupiah(order.totalPrice)}
@@ -296,7 +296,7 @@ export default function OrdersList({
                         checkingOrderId === order.id ? "animate-spin" : ""
                       }`}
                     />
-                    <span>Sync Settlement Status</span>
+                    <span>Perbarui status pembayaran</span>
                   </button>
                 </div>
               )}

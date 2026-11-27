@@ -84,3 +84,24 @@
     @apply font-sans;
   }
 }
+
+/* Banner event di beranda */
+@keyframes banner-zoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+@keyframes banner-text {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes banner-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+.banner-zoom { animation: banner-zoom 8s ease-out forwards; }
+.banner-text { animation: banner-text 600ms 150ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.banner-progress { animation-name: banner-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .banner-zoom, .banner-text { animation: none; }
+  .banner-progress { animation: none; width: 100%; }
+}

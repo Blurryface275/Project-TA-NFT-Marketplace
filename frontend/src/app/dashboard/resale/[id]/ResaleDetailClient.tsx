@@ -38,9 +38,9 @@ export default function ResaleDetailClient({
   } | null>(null);
 
   const eventTitle =
-    listing.ticketCache?.event?.eventName || "Curated Event";
+    listing.ticketCache?.event?.eventName || "Event pilihan";
   const venue =
-    listing.ticketCache?.event?.venueLocation || "Venue Location";
+    listing.ticketCache?.event?.venueLocation || "Lokasi";
   const eventDate = listing.ticketCache?.event?.startDate
     ? new Date(listing.ticketCache.event.startDate).toLocaleDateString(
         "id-ID",
@@ -51,7 +51,7 @@ export default function ResaleDetailClient({
           year: "numeric",
         },
       )
-    : "To be announced";
+    : "Akan diumumkan";
 
   const isOwnTicket =
     currentWallet &&
@@ -67,7 +67,7 @@ export default function ResaleDetailClient({
       if (!result.success || !result.token) {
         setStatusMsg({
           type: "error",
-          text: result.message || "Failed to initialize payment gateway.",
+          text: result.message || "Gagal memulai pembayaran.",
         });
         setIsBuying(false);
         return;
@@ -76,7 +76,7 @@ export default function ResaleDetailClient({
       if (typeof window === "undefined" || !window.snap) {
         setStatusMsg({
           type: "error",
-          text: "Midtrans gateway is preparing. Please click again.",
+          text: "Midtrans sedang disiapkan. Klik sekali lagi.",
         });
         setIsBuying(false);
         return;
@@ -142,14 +142,14 @@ export default function ResaleDetailClient({
         onPending: function () {
           setStatusMsg({
             type: "success",
-            text: "Awaiting settlement via QRIS or Virtual Account.",
+            text: "Menunggu pembayaran via QRIS atau virtual account.",
           });
           setIsBuying(false);
         },
         onError: function () {
           setStatusMsg({
             type: "error",
-            text: "Payment was cancelled or failed to process.",
+            text: "Pembayaran dibatalkan atau gagal diproses.",
           });
           setIsBuying(false);
         },
@@ -160,7 +160,7 @@ export default function ResaleDetailClient({
     } catch (err) {
       setStatusMsg({
         type: "error",
-        text: err instanceof Error ? err.message : "System transaction error.",
+        text: err instanceof Error ? err.message : "Terjadi kesalahan transaksi.",
       });
       setIsBuying(false);
     }
@@ -181,7 +181,7 @@ export default function ResaleDetailClient({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736E65] hover:text-[#D94520] transition"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Resale Catalog</span>
+            <span>Kembali ke katalog jual kembali</span>
           </Link>
         </div>
 
@@ -209,7 +209,7 @@ export default function ResaleDetailClient({
                 Pass #{listing.ticketCacheTokenId}
               </span>
               <span className="px-3 py-1 rounded-md text-[11px] font-bold bg-[#FBECE7] text-[#D94520]">
-                100% Price Ceiling
+                Harga maksimal 100%
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
@@ -231,25 +231,25 @@ export default function ResaleDetailClient({
             <div className="md:col-span-7 space-y-6">
               <div className="space-y-3">
                 <h2 className="text-sm font-bold text-[#171717]">
-                  Pass Information
+                  Informasi tiket
                 </h2>
                 <div className="p-4 rounded-xl bg-[#F0EDE4] border border-black/[0.06] space-y-2.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-[#736E65]">Pass ID:</span>
+                    <span className="text-[#736E65]">ID tiket:</span>
                     <span className="font-mono font-bold text-[#171717]">
                       #{listing.ticketCacheTokenId}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#736E65]">Verification Status:</span>
+                    <span className="text-[#736E65]">Status verifikasi:</span>
                     <span className="font-semibold text-emerald-700">
-                      Active & Unredeemed
+                      Aktif dan belum dipakai
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#736E65]">Listed By:</span>
+                    <span className="text-[#736E65]">Dijual oleh:</span>
                     <span className="font-semibold text-[#171717]">
-                      {isOwnTicket ? "Yourself" : "Verified Ticket Holder"}
+                      {isOwnTicket ? "Yourself" : "Pemilik tiket terverifikasi"}
                     </span>
                   </div>
                 </div>
@@ -258,7 +258,7 @@ export default function ResaleDetailClient({
               <div className="p-4 rounded-xl bg-white border border-black/[0.08] space-y-2 text-xs text-[#736E65]">
                 <div className="flex items-center gap-2 font-bold text-[#171717]">
                   <ShieldCheck className="w-4 h-4 text-[#D94520]" />
-                  <span>Fair Exchange Guarantee</span>
+                  <span>Jaminan harga wajar</span>
                 </div>
                 <p className="leading-relaxed">
                   The secondary buyer automatically receives a newly refreshed dynamic QR ticket. The original owner&apos;s ticket is burned atomically upon payment settlement.
@@ -269,22 +269,22 @@ export default function ResaleDetailClient({
             {/* Right: Checkout summary */}
             <div className="md:col-span-5 p-5 rounded-2xl bg-[#F0EDE4] border border-black/[0.06] space-y-4">
               <h2 className="text-sm font-bold text-[#171717]">
-                Payment Breakdown
+                Rincian pembayaran
               </h2>
 
               <div className="space-y-2 text-xs border-y border-black/[0.06] py-3">
                 <div className="flex justify-between text-[#736E65]">
-                  <span>Face Value Price</span>
+                  <span>Harga asli tiket</span>
                   <span className="font-mono font-semibold text-[#171717]">
                     Rp {Number(listing.lockedPrice).toLocaleString("id-ID")}
                   </span>
                 </div>
                 <div className="flex justify-between text-[#736E65]">
-                  <span>Platform Fee</span>
-                  <span className="font-semibold text-emerald-700">Rp 0 (Free)</span>
+                  <span>Biaya platform</span>
+                  <span className="font-semibold text-emerald-700">Rp 0 (Gratis)</span>
                 </div>
                 <div className="flex justify-between items-baseline pt-2 border-t border-black/[0.06]">
-                  <span className="font-bold text-[#171717]">Total Due</span>
+                  <span className="font-bold text-[#171717]">Total bayar</span>
                   <span className="text-xl font-extrabold text-[#D94520] font-mono">
                     Rp {Number(listing.lockedPrice).toLocaleString("id-ID")}
                   </span>
@@ -293,7 +293,7 @@ export default function ResaleDetailClient({
 
               {isOwnTicket ? (
                 <div className="p-3 rounded-xl bg-white border border-black/[0.08] text-center text-xs font-semibold text-[#736E65]">
-                  This is your own active resale listing.
+                  Ini adalah tiket kamu sendiri yang sedang dijual.
                 </div>
               ) : (
                 <button
@@ -305,12 +305,12 @@ export default function ResaleDetailClient({
                   {isBuying ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Opening Midtrans...</span>
+                      <span>Membuka Midtrans...</span>
                     </>
                   ) : (
                     <>
                       <CreditCard className="w-4 h-4" />
-                      <span>Instant Checkout via Midtrans</span>
+                      <span>Bayar langsung via Midtrans</span>
                     </>
                   )}
                 </button>

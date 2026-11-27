@@ -19,6 +19,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import HeroBanner from "./HeroBanner";
 import { resolveIpfsUrl } from "@/lib/utils";
 import type { EventData } from "./dashboard/buy/BuyTicketCard";
 
@@ -46,35 +47,34 @@ function toCard(evt: EventData) {
 
 const FAQS = [
   {
-    q: "How does the dynamic QR ticket work?",
-    a: "Your ticket barcode regenerates securely every 60 seconds directly inside your browser. Because the cryptographic signature is continuously refreshed, static screenshots and forwarded images are instantly rejected by the venue gate scanner.",
+    q: "Bagaimana cara kerja tiket QR dinamis?",
+    a: "Kode QR tiketmu dibuat ulang setiap 60 detik langsung di browser. Karena tanda tangan kriptografisnya terus diperbarui, tangkapan layar dan gambar yang diteruskan langsung ditolak oleh pemindai di pintu masuk.",
   },
   {
-    q: "Can I resell my ticket if I can no longer attend?",
-    a: "Yes! You can list your ticket on our Resale marketplace with a single click. Our smart contract guarantees a 100% price ceiling—meaning nobody can ever markup the ticket for unfair profit.",
+    q: "Bisakah saya menjual kembali tiket jika tidak jadi datang?",
+    a: "Bisa. Pasang tiketmu di pasar jual kembali dengan satu klik. Smart contract kami mengunci harga sama dengan harga beli awal, jadi tidak ada yang bisa menaikkan harga demi untung.",
   },
   {
-    q: "Do I need a cryptocurrency wallet or crypto tokens?",
-    a: "No crypto required. You pay in Indonesian Rupiah (IDR) using QRIS, GoPay, or Bank Virtual Accounts via Midtrans. Your secure WebAuthn smart wallet is created automatically using your device's fingerprint or Face ID.",
+    q: "Apakah saya perlu dompet kripto atau token kripto?",
+    a: "Tidak perlu. Kamu membayar dengan rupiah lewat QRIS, GoPay, atau virtual account bank melalui Midtrans. Dompet pintarmu dibuat otomatis memakai sidik jari atau Face ID perangkatmu.",
   },
   {
-    q: "How is my personal identity (NIK) protected?",
-    a: "We comply strictly with Indonesia's Personal Data Protection Law (UU No. 27/2022). Your 16-digit NIK is never stored in plaintext on public ledgers; it is hashed cryptographically for 1-to-1 venue gate verification only.",
+    q: "Bagaimana NIK saya dilindungi?",
+    a: "Kami mematuhi UU Perlindungan Data Pribadi (UU No. 27/2022). NIK 16 digitmu tidak pernah disimpan apa adanya di blockchain publik; NIK di-hash dan hanya dipakai untuk mencocokkan identitas di pintu masuk.",
   },
 ];
 
 export default function HomeClient({ events }: { events: EventData[] }) {
-  const [selectedCategory, setSelectedCategory] = useState("All events");
+  const [selectedCategory, setSelectedCategory] = useState("Semua event");
   const [searchQuery, setSearchQuery] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const cards = events.map(toCard).sort((a, b) => a.startMs - b.startMs);
-  const featured = cards[0];
-  const CATEGORIES = ["All events", ...new Set(cards.map((c) => c.category))];
+  const CATEGORIES = ["Semua event", ...new Set(cards.map((c) => c.category))];
 
   const filteredEvents = cards.filter((evt) => {
     const matchCategory =
-      selectedCategory === "All events" || evt.category === selectedCategory;
+      selectedCategory === "Semua event" || evt.category === selectedCategory;
     const q = searchQuery.toLowerCase();
     const matchSearch =
       evt.title.toLowerCase().includes(q) || evt.venue.toLowerCase().includes(q);
@@ -98,25 +98,25 @@ export default function HomeClient({ events }: { events: EventData[] }) {
                 href="/dashboard/buy"
                 className="px-3 py-1.5 rounded-lg text-[#736E65] hover:text-[#171717] hover:bg-stone-200/50 transition"
               >
-                Explore events
+                Jelajahi event
               </Link>
               <Link
                 href="/dashboard/tickets"
                 className="px-3 py-1.5 rounded-lg text-[#736E65] hover:text-[#171717] hover:bg-stone-200/50 transition"
               >
-                My tickets
+                Tiket saya
               </Link>
               <Link
                 href="/dashboard/orders"
                 className="px-3 py-1.5 rounded-lg text-[#736E65] hover:text-[#171717] hover:bg-stone-200/50 transition"
               >
-                Orders
+                Pesanan
               </Link>
               <Link
                 href="/dashboard/resale"
                 className="px-3 py-1.5 rounded-lg text-[#736E65] hover:text-[#171717] hover:bg-stone-200/50 transition"
               >
-                Resale
+                Jual kembali
               </Link>
             </nav>
           </div>
@@ -126,13 +126,13 @@ export default function HomeClient({ events }: { events: EventData[] }) {
               href="/login"
               className="text-xs sm:text-sm font-semibold text-[#171717] hover:text-[#D94520] px-3 py-2 transition"
             >
-              Sign in
+              Masuk
             </Link>
             <Link
               href="/signup"
               className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer"
             >
-              <span>Get started</span>
+              <span>Daftar sekarang</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -141,21 +141,21 @@ export default function HomeClient({ events }: { events: EventData[] }) {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14 space-y-16 sm:space-y-24">
         {/* 2. Hero Section: Split with Terracotta Billboard Poster */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <section>
           {/* Left Column: Espresso Headlines & Segmented Capsule Search */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="max-w-3xl space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FBECE7] border border-[#D94520]/20 text-[#D94520] text-xs font-bold uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-[#D94520]" />
-              <span>Authentic Events • Fair Price</span>
+              <span>Tiket asli, harga wajar</span>
             </div>
 
             <div className="space-y-2">
               <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-[#171717] leading-[1.08]">
-                Less scrolling. <br />
-                <span className="text-[#D94520]">More living.</span>
+                Lebih sedikit scroll. <br />
+                <span className="text-[#D94520]">Lebih banyak seru.</span>
               </h1>
               <p className="text-[#736E65] text-base sm:text-lg max-w-xl leading-relaxed pt-2">
-                Curated events, intimate concerts, and cultural moments. No inflated resale, no bots, just honest tickets for real people.
+                Event pilihan, konser menyenangkan, dan acara untuk segala mood. Tanpa calo, tanpa tiket palsu, tanpa bot, tiket asli untuk pelanggan asli.
               </p>
             </div>
 
@@ -163,13 +163,13 @@ export default function HomeClient({ events }: { events: EventData[] }) {
             <div className="p-2 sm:p-2.5 rounded-2xl bg-white border border-black/[0.08] shadow-sm flex flex-col md:flex-row items-stretch md:items-center gap-2 sm:gap-3">
               <div className="flex-1 px-3 py-2">
                 <span className="block text-[11px] font-bold text-[#736E65] uppercase tracking-wider">
-                  What are you into?
+                  Kamu cari apa?
                 </span>
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Concerts, art, workshops..."
+                  placeholder="Konser, pameran, seminar..."
                   className="w-full bg-transparent text-sm font-semibold text-[#171717] placeholder:text-[#736E65]/60 focus:outline-none"
                 />
               </div>
@@ -179,79 +179,32 @@ export default function HomeClient({ events }: { events: EventData[] }) {
                 href="/dashboard/buy"
                 className="inline-flex items-center justify-center gap-1.5 px-6 py-3.5 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-sm font-semibold shadow-xs transition shrink-0 cursor-pointer"
               >
-                <span>Find events</span>
+                <span>Cari event</span>
                 <ArrowUpRight className="w-4 h-4" />
               </Link>
             </div>
           </div>
 
-          {featured && (
-            <div className="lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none">
-              <div
-                className="relative rounded-3xl overflow-hidden bg-[#D94520] bg-cover bg-center text-white p-6 sm:p-8 aspect-[4/5] flex flex-col justify-between shadow-xl"
-                style={
-                  featured.image
-                    ? { backgroundImage: `url(${featured.image})` }
-                    : undefined
-                }
-              >
-                <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/70 pointer-events-none" />
-
-                <div className="relative z-10">
-                  <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white/20 backdrop-blur-md border border-white/20">
-                    Event terdekat
-                  </span>
-                </div>
-
-                <div className="relative z-10 space-y-4">
-                  <h2 className="text-4xl sm:text-5xl font-black uppercase tracking-tight leading-none line-clamp-3">
-                    {featured.title}
-                  </h2>
-
-                  <div className="pt-4 border-t border-white/20 space-y-2">
-                    <div className="flex items-center justify-between gap-3 text-xs text-white/90 font-medium">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5" />
-                        {featured.date}
-                      </span>
-                      <span className="flex items-center gap-1 truncate">
-                        <MapPin className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{featured.venue}</span>
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2">
-                      <span className="text-lg font-extrabold">{featured.price}</span>
-                      <Link
-                        href={`/dashboard/buy?eventId=${featured.id}`}
-                        className="px-4 py-2 rounded-xl bg-white text-[#D94520] hover:bg-stone-100 text-xs font-bold transition shadow-sm"
-                      >
-                        Beli tiket ↗
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </section>
 
-        {/* 3. Category Filter Pills ("Follow your curiosity.") */}
+        <HeroBanner slides={cards.slice(0, 5)} />
+
+        {/* 3. Category Filter Pills ("Temukan yang bikin penasaran.") */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#171717]">
-                Follow your curiosity.
+                Temukan yang bikin penasaran.
               </h2>
               <p className="text-xs sm:text-sm text-[#736E65]">
-                Browse curated happenings by vibe and category
+                Telusuri acara pilihan berdasarkan kategori
               </p>
             </div>
             <Link
               href="/dashboard/buy"
               className="text-xs font-bold text-[#D94520] hover:underline inline-flex items-center gap-1"
             >
-              <span>View full catalog</span>
+              <span>Lihat semua event</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -276,11 +229,11 @@ export default function HomeClient({ events }: { events: EventData[] }) {
           </div>
         </section>
 
-        {/* 4. "Worth going out for." Event Cards Grid */}
+        {/* 4. "Layak untuk didatangi." Event Cards Grid */}
         <section className="space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171717]">
-              Worth going out for.
+              Layak untuk didatangi.
             </h2>
             <span className="text-xs text-[#736E65]">
               {filteredEvents.length} event
@@ -335,7 +288,7 @@ export default function HomeClient({ events }: { events: EventData[] }) {
                   <div className="pt-3 border-t border-black/[0.06] flex items-center justify-between">
                     <div>
                       <span className="text-[10px] uppercase font-bold text-[#736E65] block">
-                        Price
+                        Harga
                       </span>
                       <span className="text-sm font-extrabold text-[#171717]">
                         {evt.price}
@@ -346,7 +299,7 @@ export default function HomeClient({ events }: { events: EventData[] }) {
                       href={`/dashboard/buy?eventId=${evt.id}`}
                       className="px-3.5 py-1.5 rounded-xl bg-[#F0EDE4] hover:bg-[#D94520] hover:text-white text-[#171717] text-xs font-bold transition shadow-2xs"
                     >
-                      Tickets ↗
+                      Lihat tiket ↗
                     </Link>
                   </div>
                 </div>
@@ -355,17 +308,17 @@ export default function HomeClient({ events }: { events: EventData[] }) {
           </div>
         </section>
 
-        {/* 5. Value Steps: "A good time, in three steps." */}
+        {/* 5. Value Steps: "Seru dalam tiga langkah." */}
         <section className="py-12 border-t border-black/[0.08] space-y-10">
           <div className="max-w-2xl space-y-2">
             <span className="text-xs font-bold text-[#D94520] uppercase tracking-wider">
-              How nftix works
+              Cara kerja nftix
             </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#171717] tracking-tight">
-              A good time, in three steps.
+              Seru dalam tiga langkah.
             </h2>
             <p className="text-sm text-[#736E65]">
-              Designed from the ground up to eliminate bots, scalpers, and door anxiety.
+              Dirancang untuk menghilangkan bot, calo, dan cemas saat di pintu masuk.
             </p>
           </div>
 
@@ -375,10 +328,10 @@ export default function HomeClient({ events }: { events: EventData[] }) {
                 01
               </span>
               <h3 className="text-lg font-bold text-[#171717]">
-                Find your thing.
+                Temukan acaramu.
               </h3>
               <p className="text-xs sm:text-sm text-[#736E65] leading-relaxed">
-                Curated cultural events and music showcases, not corporate noise. Filter by vibe, city, or date.
+                Acara budaya dan pertunjukan musik pilihan. Saring berdasarkan kategori atau nama tempat.
               </p>
             </div>
 
@@ -387,10 +340,10 @@ export default function HomeClient({ events }: { events: EventData[] }) {
                 02
               </span>
               <h3 className="text-lg font-bold text-[#171717]">
-                Make it yours.
+                Amankan tiketmu.
               </h3>
               <p className="text-xs sm:text-sm text-[#736E65] leading-relaxed">
-                Checkout in seconds with Indonesian Rupiah (QRIS, VA) and register your device passkey. Zero crypto tokens or gas fees.
+                Bayar dalam hitungan detik dengan rupiah (QRIS, virtual account) dan daftarkan passkey perangkatmu. Tanpa token kripto, tanpa biaya gas.
               </p>
             </div>
 
@@ -399,26 +352,26 @@ export default function HomeClient({ events }: { events: EventData[] }) {
                 03
               </span>
               <h3 className="text-lg font-bold text-[#171717]">
-                Just show up.
+                Tinggal datang.
               </h3>
               <p className="text-xs sm:text-sm text-[#736E65] leading-relaxed">
-                Dynamic QR barcode refreshes every 60 seconds at the door. Screenshots are automatically rejected, keeping scalpers out.
+                Kode QR dinamis diperbarui tiap 60 detik di pintu masuk. Tangkapan layar otomatis ditolak, sehingga calo tidak bisa masuk.
               </p>
             </div>
           </div>
         </section>
 
-        {/* 6. FAQ Accordion ("A few things to know.") */}
+        {/* 6. FAQ Accordion ("Beberapa hal yang perlu kamu tahu.") */}
         <section className="py-12 border-t border-black/[0.08] space-y-8">
           <div className="max-w-2xl space-y-2">
             <span className="text-xs font-bold text-[#D94520] uppercase tracking-wider">
-              Transparency First
+              Serba transparan
             </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#171717] tracking-tight">
-              A few things to know.
+              Beberapa hal yang perlu kamu tahu.
             </h2>
             <p className="text-sm text-[#736E65]">
-              Everything you need to know about purchasing, authenticating, and reselling.
+              Semua tentang membeli, memverifikasi, dan menjual kembali tiket.
             </p>
           </div>
 
@@ -451,30 +404,30 @@ export default function HomeClient({ events }: { events: EventData[] }) {
           </div>
         </section>
 
-        {/* 7. Organizer CTA Banner ("Bring people together.") */}
+        {/* 7. Organizer CTA Banner ("Pertemukan banyak orang.") */}
         <section className="rounded-3xl bg-[#D94520] text-white p-8 sm:p-12 relative overflow-hidden">
           <div className="relative z-10 max-w-2xl space-y-4">
             <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white/20 backdrop-blur-md">
-              For Promoters & Curators
+              Untuk penyelenggara
             </span>
             <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight">
-              Bring people together.
+              Pertemukan banyak orang.
             </h2>
             <p className="text-white/90 text-sm sm:text-base leading-relaxed">
-              Publish your events, protect your community from ticket bots, and track gate check-ins with our dual-scan verification terminal.
+              Terbitkan event, lindungi penontonmu dari bot tiket, dan pantau check-in di pintu masuk lewat terminal verifikasi dual-scan.
             </p>
             <div className="pt-2 flex flex-wrap gap-3">
               <Link
                 href="/signup"
                 className="px-6 py-3 rounded-xl bg-white text-[#D94520] hover:bg-stone-100 font-bold text-xs sm:text-sm transition shadow-sm"
               >
-                Host an Event on nftix
+                Buat event di nftix
               </Link>
               <Link
                 href="/dashboard/verify"
                 className="px-6 py-3 rounded-xl bg-black/20 hover:bg-black/30 text-white font-bold text-xs sm:text-sm transition border border-white/20"
               >
-                Gate Terminal Preview
+                Lihat terminal gerbang
               </Link>
             </div>
           </div>
@@ -488,21 +441,21 @@ export default function HomeClient({ events }: { events: EventData[] }) {
             <span className="font-extrabold text-lg text-[#171717]">
               nftix<span className="text-[#D94520]">.</span>
             </span>
-            <span>© 2026 nftix. All rights reserved.</span>
+            <span>© 2026 nftix. Hak cipta dilindungi.</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-6">
             <Link href="/dashboard/buy" className="hover:text-[#171717] transition">
-              Explore
+              Jelajahi
             </Link>
             <Link href="/dashboard/tickets" className="hover:text-[#171717] transition">
-              My tickets
+              Tiket saya
             </Link>
             <Link href="/dashboard/resale" className="hover:text-[#171717] transition">
-              Fair Resale
+              Jual kembali adil
             </Link>
             <span className="text-stone-300">|</span>
-            <span>UU PDP No. 27/2022 Verified</span>
+            <span>Sesuai UU PDP No. 27/2022</span>
           </div>
         </div>
       </footer>

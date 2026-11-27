@@ -80,7 +80,7 @@ export default function DashboardClient({
         Number(e.id) === Number(t.eventId) ||
         Number(e.onChainEventId) === Number(t.eventId),
     );
-    const title = matchedEvt?.eventName || "Curated Event Pass";
+    const title = matchedEvt?.eventName || "Tiket event pilihan";
     const dateStr = matchedEvt?.startDate
       ? new Date(matchedEvt.startDate).toLocaleDateString("id-ID", {
           day: "numeric",
@@ -89,8 +89,8 @@ export default function DashboardClient({
           hour: "2-digit",
           minute: "2-digit",
         }) + " WIB"
-      : "Confirmed Event Schedule";
-    const venue = matchedEvt?.venueLocation || "Official Venue";
+      : "Jadwal event terkonfirmasi";
+    const venue = matchedEvt?.venueLocation || "Venue resmi";
     const poster =
       resolveIpfsUrl(matchedEvt?.imageIpfsCid) ||
       "https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?auto=format&fit=crop&w=800&q=80";
@@ -190,34 +190,6 @@ export default function DashboardClient({
     }).format(val);
   };
 
-  // Saved spotlight events for the sidebar
-  const savedSpotlights = [
-    {
-      id: "save-1",
-      month: "NOV",
-      day: "22",
-      title: "Sunset Jazz & Natural Wine",
-      venue: "La Brisa, Bali",
-      price: "Rp 320.000",
-    },
-    {
-      id: "save-2",
-      month: "DEC",
-      day: "04",
-      title: "Indie Pop: Feast & Hindia",
-      venue: "Tennis Indoor Senayan",
-      price: "Rp 450.000",
-    },
-    {
-      id: "save-3",
-      month: "DEC",
-      day: "19",
-      title: "MACAN Contemporary Biennial",
-      venue: "Museum MACAN, Jakarta",
-      price: "Rp 150.000",
-    },
-  ];
-
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* 1. Date Greeting Header (PDF Page 2 Style) */}
@@ -233,7 +205,7 @@ export default function DashboardClient({
             Good to see you, {userName}.
           </h1>
           <p className="text-sm text-[#736E65]">
-            A few good plans to look forward to.
+            Beberapa rencana seru untuk dinanti.
           </p>
         </div>
 
@@ -241,7 +213,7 @@ export default function DashboardClient({
           href="/dashboard/buy"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF5A36] hover:bg-[#E54823] text-white text-xs sm:text-sm font-bold shadow-xs transition shrink-0 self-start sm:self-auto cursor-pointer"
         >
-          <span>Explore events</span>
+          <span>Jelajahi event</span>
           <ArrowUpRight className="w-4 h-4" />
         </Link>
       </div>
@@ -252,7 +224,7 @@ export default function DashboardClient({
         <div className="lg:col-span-8 space-y-5">
           <div className="flex items-center justify-between border-b border-black/[0.08] pb-3">
             <h2 className="text-xl font-bold tracking-tight text-[#171717]">
-              Your next good times
+              Acara serumu berikutnya
             </h2>
 
             {/* Filter Tabs */}
@@ -265,7 +237,7 @@ export default function DashboardClient({
                     : "text-[#736E65] hover:text-[#171717]"
                 }`}
               >
-                Upcoming
+                Akan datang
               </button>
               <button
                 onClick={() => setActiveTab("past")}
@@ -275,7 +247,7 @@ export default function DashboardClient({
                     : "text-[#736E65] hover:text-[#171717]"
                 }`}
               >
-                Past events
+                Event yang sudah lewat
               </button>
             </div>
           </div>
@@ -406,7 +378,7 @@ export default function DashboardClient({
               href="/dashboard/buy"
               className="inline-flex items-center gap-2 text-xs font-bold text-[#FF5A36] hover:underline"
             >
-              <span>Explore more events</span>
+              <span>Jelajahi event lainnya</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -414,23 +386,22 @@ export default function DashboardClient({
 
         {/* RIGHT COLUMN: Saved for later + Door QR Helper (col-span-4) */}
         <div className="lg:col-span-4 space-y-6">
-          {/* "Saved for later" Card */}
+          {events.length > 0 && (
           <div className="rounded-2xl bg-white border border-black/[0.08] p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm text-[#171717]">
-                Saved for later
+                Event mendatang
               </h3>
               <span className="text-[11px] font-bold text-[#736E65]">
-                3 saved
+                {Math.min(events.length, 3)} event
               </span>
             </div>
 
             <div className="divide-y divide-black/[0.06]">
-              {(events.length > 0
-                ? events.slice(0, 3).map((evt) => {
+              {events.slice(0, 3).map((evt) => {
                     const d = evt.startDate ? new Date(evt.startDate) : new Date();
                     const month = d
-                      .toLocaleDateString("en-US", { month: "short" })
+                      .toLocaleDateString("id-ID", { month: "short" })
                       .toUpperCase();
                     const day = String(d.getDate()).padStart(2, "0");
                     const prices = (evt.ticketCategories || []).map((c) =>
@@ -442,13 +413,11 @@ export default function DashboardClient({
                       id: evt.id,
                       month,
                       day,
-                      title: evt.eventName || "Curated Event",
+                      title: evt.eventName || "Event pilihan",
                       venue: evt.venueLocation || "Jakarta",
                       price: formatRupiah(minPrice),
                     };
-                  })
-                : savedSpotlights
-              ).map((item) => (
+                  }).map((item) => (
                 <div key={item.id} className="py-3 flex items-center gap-3 group">
                   {/* Date badge */}
                   <div className="w-12 h-12 rounded-xl bg-[#F0EDE4] flex flex-col items-center justify-center shrink-0 text-[#171717]">
@@ -483,22 +452,23 @@ export default function DashboardClient({
               ))}
             </div>
           </div>
+          )}
 
-          {/* "All set for the door" Helper Box (Page 2 PDF style) */}
+          {/* "Siap untuk masuk" Helper Box (Page 2 PDF style) */}
           <div className="rounded-2xl bg-[#F0EDE4] border border-black/[0.08] p-5 space-y-3">
             <div className="flex items-center gap-2 text-[#FF5A36]">
               <QrCode className="w-5 h-5" />
               <span className="text-xs font-bold uppercase tracking-wider">
-                Door Entry Guide
+                Panduan masuk
               </span>
             </div>
 
             <h3 className="text-base font-extrabold text-[#171717]">
-              All set for the door.
+              Siap untuk masuk.
             </h3>
 
             <p className="text-xs text-[#736E65] leading-relaxed">
-              Have your dynamic QR code ready before reaching the entrance. Barcodes roll every 60 seconds to prevent ticket duplication. Static screenshots are not accepted by gate marshals.
+              Siapkan kode QR dinamismu sebelum sampai di pintu masuk. Kode berganti tiap 60 detik untuk mencegah tiket diduplikasi. Tangkapan layar tidak diterima petugas gerbang.
             </p>
 
             <div className="pt-1">
@@ -506,7 +476,7 @@ export default function DashboardClient({
                 href="/dashboard/tickets"
                 className="inline-flex items-center justify-center gap-1.5 w-full px-4 py-2.5 rounded-xl bg-[#FF5A36] hover:bg-[#E54823] text-white text-xs font-bold shadow-xs transition"
               >
-                <span>Open dynamic barcode</span>
+                <span>Buka kode QR dinamis</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             </div>

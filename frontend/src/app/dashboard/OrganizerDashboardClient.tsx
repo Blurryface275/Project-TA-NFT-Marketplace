@@ -119,13 +119,13 @@ export default function OrganizerDashboardClient({
           <div className="space-y-2 max-w-xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FBECE7] text-[#D94520] text-xs font-bold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5 text-[#D94520]" />
-              <span>Promoter & Host Console</span>
+              <span>Konsol penyelenggara</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
               {organizerName}
             </h1>
             <p className="text-stone-300 text-xs sm:text-sm leading-relaxed">
-              Welcome back, <span className="font-semibold text-white">{userName}</span>. Monitor ticket inventory, inspect live quota allocations, and operate the admission gate terminal.
+              Selamat datang kembali, <span className="font-semibold text-white">{userName}</span>. Pantau stok tiket, lihat alokasi kuota secara langsung, dan jalankan terminal gerbang masuk.
             </p>
           </div>
 
@@ -135,14 +135,14 @@ export default function OrganizerDashboardClient({
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white font-semibold text-xs sm:text-sm transition-all shadow-xs cursor-pointer"
             >
               <CalendarPlus className="w-4 h-4" />
-              <span>+ Create Event</span>
+              <span>+ Buat event</span>
             </Link>
             <Link
               href="/dashboard/verify"
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold text-xs sm:text-sm transition-all"
             >
               <QrCode className="w-4 h-4 text-[#D94520]" />
-              <span>Open Gate Terminal</span>
+              <span>Buka terminal gerbang</span>
             </Link>
           </div>
         </div>
@@ -153,7 +153,7 @@ export default function OrganizerDashboardClient({
         <div className="bg-white rounded-2xl p-5 border border-black/[0.08] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#736E65] uppercase tracking-wider">
-              Active Events
+              Event aktif
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#F0EDE4] text-[#171717] flex items-center justify-center">
               <Calendar className="w-4 h-4" />
@@ -164,7 +164,7 @@ export default function OrganizerDashboardClient({
               {formatNumber(metrics.totalEvents)}
             </p>
             <p className="text-[11px] text-[#736E65] mt-0.5">
-              Live or scheduled events
+              Event berjalan atau terjadwal
             </p>
           </div>
         </div>
@@ -172,7 +172,7 @@ export default function OrganizerDashboardClient({
         <div className="bg-white rounded-2xl p-5 border border-black/[0.08] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#736E65] uppercase tracking-wider">
-              Tickets Issued
+              Tiket terbit
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#FBECE7] text-[#D94520] flex items-center justify-center">
               <Ticket className="w-4 h-4" />
@@ -183,7 +183,7 @@ export default function OrganizerDashboardClient({
               {formatNumber(metrics.totalSold)}
             </p>
             <p className="text-[11px] text-[#736E65] mt-0.5">
-              Verified attendee passes
+              Tiket penonton terverifikasi
             </p>
           </div>
         </div>
@@ -191,7 +191,7 @@ export default function OrganizerDashboardClient({
         <div className="bg-white rounded-2xl p-5 border border-black/[0.08] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#736E65] uppercase tracking-wider">
-              Total Quota Capacity
+              Total kuota
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#F0EDE4] text-[#171717] flex items-center justify-center">
               <Layers className="w-4 h-4" />
@@ -202,7 +202,7 @@ export default function OrganizerDashboardClient({
               {formatNumber(metrics.totalQuota)}
             </p>
             <p className="text-[11px] text-[#736E65] mt-0.5">
-              Cumulative tier allocations
+              Gabungan alokasi semua kategori
             </p>
           </div>
         </div>
@@ -210,7 +210,7 @@ export default function OrganizerDashboardClient({
         <div className="bg-white rounded-2xl p-5 border border-black/[0.08] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[#736E65] uppercase tracking-wider">
-              Gate Check-Ins
+              Check-in gerbang
             </span>
             <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
@@ -221,7 +221,7 @@ export default function OrganizerDashboardClient({
               {formatNumber(metrics.totalCheckedIn)}
             </p>
             <p className="text-[11px] text-[#736E65] mt-0.5">
-              Admitted through gate scanner
+              Masuk lewat pemindai gerbang
             </p>
           </div>
         </div>
@@ -233,10 +233,10 @@ export default function OrganizerDashboardClient({
           <div>
             <h2 className="text-lg font-bold text-[#171717] tracking-tight flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-[#D94520]" />
-              <span>Your Events</span>
+              <span>Event kamu</span>
             </h2>
             <p className="text-xs text-[#736E65]">
-              Track capacity, review tiers, and open gate terminals.
+              Pantau kapasitas, tinjau kategori, dan buka terminal gerbang.
             </p>
           </div>
 
@@ -246,7 +246,7 @@ export default function OrganizerDashboardClient({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search events..."
+              placeholder="Cari event..."
               className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-black/[0.08] text-xs text-[#171717] placeholder:text-[#736E65]/60 focus:outline-none focus:border-[#D94520]"
             />
           </div>
@@ -256,10 +256,10 @@ export default function OrganizerDashboardClient({
           <div className="py-16 text-center rounded-2xl border border-dashed border-stone-200 bg-white p-8 space-y-3">
             <Calendar className="w-10 h-10 text-stone-300 mx-auto" />
             <h3 className="text-sm font-bold text-[#171717]">
-              No Events Found
+              Belum ada event
             </h3>
             <p className="text-xs text-[#736E65]">
-              Get started by publishing your first event.
+              Mulai dengan menerbitkan event pertamamu.
             </p>
             <div className="pt-2">
               <Link
@@ -267,7 +267,7 @@ export default function OrganizerDashboardClient({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition shadow-xs"
               >
                 <CalendarPlus className="w-4 h-4" />
-                <span>Create New Event</span>
+                <span>Buat event baru</span>
               </Link>
             </div>
           </div>
@@ -312,7 +312,7 @@ export default function OrganizerDashboardClient({
                     </div>
 
                     <div className="pt-2 border-t border-black/[0.06] flex items-center justify-between text-xs">
-                      <span className="text-[#736E65]">Total Quota:</span>
+                      <span className="text-[#736E65]">Total kuota:</span>
                       <span className="font-extrabold text-[#171717]">
                         {totalQuota} Attendees
                       </span>
@@ -324,7 +324,7 @@ export default function OrganizerDashboardClient({
                       href={`/dashboard/buy?eventId=${evt.id}`}
                       className="px-3 py-1.5 rounded-lg border border-black/[0.08] bg-white hover:bg-stone-50 text-xs font-semibold text-[#171717] transition inline-flex items-center gap-1"
                     >
-                      <span>Public Page</span>
+                      <span>Halaman publik</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
 
@@ -333,7 +333,7 @@ export default function OrganizerDashboardClient({
                       className="px-3.5 py-1.5 rounded-lg bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition shadow-xs inline-flex items-center gap-1"
                     >
                       <QrCode className="w-3.5 h-3.5" />
-                      <span>Gate Scanner</span>
+                      <span>Pemindai gerbang</span>
                     </Link>
                   </div>
                 </div>

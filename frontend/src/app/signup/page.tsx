@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { SignUpForm } from "./SignUpForm";
 
 export const metadata: Metadata = {
-  title: "Daftar Akun | Antigravity",
+  title: "Daftar Akun | nftix",
   description: "Buat akun baru untuk mulai memesan tiket event impianmu.",
 };
 

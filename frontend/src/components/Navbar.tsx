@@ -69,7 +69,7 @@ export default async function Navbar() {
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[#736E65] hover:text-[#171717] hover:bg-stone-200/50 whitespace-nowrap transition"
                 >
                   <ShoppingBag className="h-4 w-4 shrink-0" />
-                  <span>Explore events</span>
+                  <span>Jelajahi event</span>
                 </Link>
                 <Link
                   href="/dashboard/flash-sale"
@@ -83,21 +83,21 @@ export default async function Navbar() {
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[#736E65] hover:text-[#171717] hover:bg-stone-200/50 whitespace-nowrap transition"
                 >
                   <Ticket className="h-4 w-4 shrink-0" />
-                  <span>My tickets</span>
+                  <span>Tiket saya</span>
                 </Link>
                 <Link
                   href="/dashboard/orders"
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[#736E65] hover:text-[#171717] hover:bg-stone-200/50 whitespace-nowrap transition"
                 >
                   <History className="h-4 w-4 shrink-0" />
-                  <span>Orders</span>
+                  <span>Pesanan</span>
                 </Link>
                 <Link
                   href="/dashboard/resale"
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[#736E65] hover:text-[#171717] hover:bg-stone-200/50 whitespace-nowrap transition"
                 >
                   <Repeat className="h-4 w-4 shrink-0" />
-                  <span>Resale</span>
+                  <span>Jual kembali</span>
                 </Link>
               </>
             )}
@@ -119,13 +119,13 @@ export default async function Navbar() {
                 href="/login"
                 className="text-xs sm:text-sm font-semibold text-[#171717] hover:text-[#FF5A36] px-3 py-2 whitespace-nowrap transition"
               >
-                Sign in
+                Masuk
               </Link>
               <Link
                 href="/signup"
                 className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#FF5A36] hover:bg-[#E54823] text-white text-xs sm:text-sm font-semibold shadow-xs whitespace-nowrap transition cursor-pointer"
               >
-                <span>Get started</span>
+                <span>Daftar sekarang</span>
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
               </Link>
             </div>

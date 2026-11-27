@@ -62,31 +62,31 @@ export function getCategoryMeta(categoryId: number, tokenId: number) {
   switch (categoryId) {
     case 1:
       return {
-        name: "VIP Pass",
+        name: "Tiket VIP",
         badgeColor: "text-[#FF5A36]",
         seatNumber: `VIP-A${String(tokenId).padStart(2, "0")}`,
-        area: "Front Stage Area",
+        area: "Area depan panggung",
       };
     case 2:
       return {
-        name: "Reserved Seated",
+        name: "Kursi bernomor",
         badgeColor: "text-[#171717]",
         seatNumber: `CAT1-B${String(tokenId).padStart(2, "0")}`,
-        area: "Main Grandstand",
+        area: "Tribun utama",
       };
     case 3:
       return {
-        name: "Festival General",
+        name: "Festival umum",
         badgeColor: "text-[#736E65]",
         seatNumber: `FEST-C${String(tokenId).padStart(2, "0")}`,
-        area: "Central Standing",
+        area: "Berdiri area tengah",
       };
     default:
       return {
         name: `Tier #${categoryId}`,
         badgeColor: "text-[#736E65]",
         seatNumber: `SEAT-${String(tokenId).padStart(2, "0")}`,
-        area: "General Admission",
+        area: "Tiket umum",
       };
   }
 }
@@ -252,7 +252,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
       setSignedAt(currentTime);
       setShowQR(true);
     } catch (error: unknown) {
-      console.error("Failed to enable dynamic QR:", error);
+      console.error("Gagal mengaktifkan QR dinamis:", error);
       setShowQR(false);
       setSignature("");
       setAuthenticatorData("");
@@ -306,7 +306,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
       setResult({
         success: false,
         message:
-          err instanceof Error ? err.message : "System verification error.",
+          err instanceof Error ? err.message : "Terjadi kesalahan verifikasi.",
       });
     } finally {
       setIsLoading(false);
@@ -340,11 +340,11 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
   const handleConfirmResaleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!agreeTerms) {
-      setResaleFormError("You must accept the price-lock resale terms.");
+      setResaleFormError("Kamu harus menyetujui ketentuan harga terkunci.");
       return;
     }
     if (!accountNumber.trim() || !accountHolder.trim()) {
-      setResaleFormError("Bank account details are required for payout.");
+      setResaleFormError("Data rekening wajib diisi untuk pencairan dana.");
       return;
     }
 
@@ -359,10 +359,10 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
         setIsListedOnResale(true);
         setShowResaleModal(false);
       } else {
-        setResaleFormError(res.message || "Failed to list ticket on resale.");
+        setResaleFormError(res.message || "Gagal memasang tiket untuk dijual kembali.");
       }
     } catch (err: unknown) {
-      setResaleFormError(err instanceof Error ? err.message : "Error listing ticket.");
+      setResaleFormError(err instanceof Error ? err.message : "Terjadi kesalahan saat memasang tiket.");
     } finally {
       setIsListingResale(false);
     }
@@ -414,7 +414,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
               </span>
             ) : isUsed && (
               <span className="bg-stone-800 text-stone-300 text-[10px] font-bold px-2 py-0.5 rounded uppercase">
-                Redeemed at Door
+                Dipakai di pintu masuk
               </span>
             )}
           </div>
@@ -424,7 +424,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
               {currentEvent?.eventName || "Joyland Festival 2026"}
             </h3>
             <p className="text-xs text-stone-400 mt-0.5">
-              Admission Pass • Non-Transferable Outside Resale
+              Tiket masuk • Tidak bisa dipindahkan di luar jual kembali
             </p>
           </div>
         </div>
@@ -441,7 +441,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
               <span className="text-[10px] font-bold text-[#736E65] uppercase tracking-wider block">
-                Date & Time
+                Tanggal dan waktu
               </span>
               <div
                 suppressHydrationWarning
@@ -456,7 +456,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
 
             <div>
               <span className="text-[10px] font-bold text-[#736E65] uppercase tracking-wider block">
-                Venue
+                Lokasi
               </span>
               <div
                 className="text-xs font-semibold text-[#171717] mt-0.5 truncate"
@@ -473,7 +473,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
           <div className="flex items-center justify-between text-xs pt-2 border-t border-black/[0.06]">
             <div>
               <span className="text-[10px] font-bold text-[#736E65] uppercase tracking-wider block">
-                Pass Reference
+                Nomor tiket
               </span>
               <span className="font-mono text-xs font-bold text-[#171717] mt-0.5 inline-block">
                 #TKT-{ticket.tokenId} • {seatNumber}
@@ -482,7 +482,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
 
             <div className="text-right">
               <span className="text-[10px] font-bold text-[#736E65] uppercase tracking-wider block">
-                Original Price
+                Harga asli
               </span>
               <span className="font-mono text-sm font-extrabold text-[#171717]">
                 Rp {Number(ticket.originalPrice).toLocaleString("id-ID")}
@@ -504,10 +504,10 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                   <div className="w-56 h-56 flex flex-col items-center justify-center bg-stone-50 text-[#736E65] rounded-lg p-4 space-y-2">
                     <AlertCircle className="w-8 h-8 text-[#FF5A36]" />
                     <span className="text-xs font-bold text-[#171717]">
-                      QR Expired
+                      QR kedaluwarsa
                     </span>
                     <p className="text-[11px] text-[#736E65]">
-                      60-second rolling window expired
+                      Masa berlaku 60 detik habis
                     </p>
                   </div>
                 )}
@@ -518,7 +518,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-[#736E65] font-medium">
                     <Timer className="w-3.5 h-3.5 text-[#FF5A36]" />
-                    <span>Dynamic Validity:</span>
+                    <span>Masa berlaku dinamis:</span>
                   </span>
                   <span
                     className={`font-mono font-bold ${
@@ -545,7 +545,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                     className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF5A36] text-white hover:bg-[#E54823] text-xs font-bold transition cursor-pointer"
                   >
                     <RefreshCw className="w-3 h-3" />
-                    <span>Refresh Barcode</span>
+                    <span>Perbarui QR</span>
                   </button>
                 )}
               </div>
@@ -607,17 +607,17 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                   {isSigning ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Requesting Passkey...</span>
+                      <span>Meminta passkey...</span>
                     </>
                   ) : showQR ? (
                     <>
                       <QrCode className="w-4 h-4" />
-                      <span>Hide Entry QR</span>
+                      <span>Sembunyikan QR masuk</span>
                     </>
                   ) : (
                     <>
                       <QrCode className="w-4 h-4" />
-                      <span>Show Dynamic Barcode</span>
+                      <span>Tampilkan QR dinamis</span>
                     </>
                   )}
                 </button>
@@ -629,7 +629,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                     disabled={isListingResale}
                     className="flex-1 bg-white hover:bg-stone-50 text-[#171717] border border-black/[0.08] font-semibold text-xs py-2.5 px-3 rounded-xl text-center transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    Resale Ticket
+                    Jual kembali tiket
                   </button>
                 )}
               </>
@@ -687,7 +687,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                   <Repeat className="w-4 h-4" />
                 </div>
                 <h3 className="text-base font-bold text-[#171717]">
-                  Resale Listing
+                  Jual kembali tiket
                 </h3>
               </div>
               <button
@@ -710,7 +710,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                   </span>
                 </div>
                 <h4 className="text-sm font-bold text-[#171717] line-clamp-1">
-                  {currentEvent?.eventName || "Curated Event"}
+                  {currentEvent?.eventName || "Event pilihan"}
                 </h4>
               </div>
 
@@ -739,12 +739,12 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
               {/* Bank payout info */}
               <div className="space-y-3 pt-1">
                 <label className="text-xs font-bold text-[#171717] block">
-                  Payout Bank Account
+                  Rekening penerima dana
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-1">
                     <label className="text-[10px] text-[#736E65] font-medium block mb-1">
-                      Bank / E-Wallet
+                      Bank / e-wallet
                     </label>
                     <select
                       value={bankName}
@@ -760,7 +760,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                   </div>
                   <div className="col-span-2">
                     <label className="text-[10px] text-[#736E65] font-medium block mb-1">
-                      Account Number
+                      Nomor rekening
                     </label>
                     <input
                       type="text"
@@ -775,12 +775,12 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
 
                 <div>
                   <label className="text-[10px] text-[#736E65] font-medium block mb-1">
-                    Account Beneficiary Name
+                    Nama pemilik rekening
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="Full name matching bank account"
+                    placeholder="Nama lengkap sesuai rekening"
                     value={accountHolder}
                     onChange={(e) => setAccountHolder(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-white text-xs text-[#171717] focus:outline-none focus:border-[#FF5A36]"
@@ -797,7 +797,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                     className="mt-0.5 rounded text-[#FF5A36] focus:ring-[#FF5A36]"
                   />
                   <span>
-                    I agree that this ticket will be atomically transferred to the buyer once payment settles via Midtrans.
+                    Saya setuju tiket ini akan otomatis berpindah ke pembeli setelah pembayaran lewat Midtrans selesai.
                   </span>
                 </label>
               </div>
@@ -815,7 +815,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                   disabled={isListingResale}
                   className="flex-1 py-2.5 px-4 rounded-xl border border-black/[0.08] text-[#736E65] text-xs font-bold hover:bg-stone-50 transition cursor-pointer"
                 >
-                  Cancel
+                  Batal
                 </button>
                 <button
                   type="submit"
@@ -825,10 +825,10 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                   {isListingResale ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Listing Ticket...</span>
+                      <span>Memasang tiket...</span>
                     </>
                   ) : (
-                    <span>List at Face Value</span>
+                    <span>Jual dengan harga asli</span>
                   )}
                 </button>
               </div>
