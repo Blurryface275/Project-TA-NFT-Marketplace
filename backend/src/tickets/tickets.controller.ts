@@ -102,6 +102,25 @@ export class TicketsController {
     );
   }
 
+  // Endpoint listing resale yang sudah terjual tapi popup-nya belum dilihat penjual
+  // GET http://localhost:3001/api/tickets/resale/sold-unseen/:sellerWallet
+  @Get('resale/sold-unseen/:sellerWallet')
+  async getUnseenSoldListings(@Param('sellerWallet') sellerWallet: string) {
+    return this.ticketsService.getUnseenSoldListings(sellerWallet);
+  }
+
+  // Endpoint menandai popup "tiket terjual" sudah dilihat penjual
+  // POST http://localhost:3001/api/tickets/resale/sold-seen
+  @Post('resale/sold-seen')
+  async markSoldListingsSeen(
+    @Body() body: { sellerWallet: string; listingIds: string[] },
+  ) {
+    return this.ticketsService.markSoldListingsSeen(
+      body.sellerWallet,
+      body.listingIds,
+    );
+  }
+
   // Endpoint untuk membatalkan penjualan tiket di pasar sekunder
   // POST http://localhost:3001/api/tickets/resale/cancel
   @Post('resale/cancel')

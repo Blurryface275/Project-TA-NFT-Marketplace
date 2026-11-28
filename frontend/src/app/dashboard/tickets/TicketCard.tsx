@@ -325,9 +325,6 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
   }
   const [resaleResult, setResaleResult] = useState<ResaleActionState | null>(null);
   const [showResaleModal, setShowResaleModal] = useState(false);
-  const [bankName, setBankName] = useState("BCA");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [accountHolder, setAccountHolder] = useState("");
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [resaleFormError, setResaleFormError] = useState("");
 
@@ -341,10 +338,6 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
     e.preventDefault();
     if (!agreeTerms) {
       setResaleFormError("Kamu harus menyetujui ketentuan harga terkunci.");
-      return;
-    }
-    if (!accountNumber.trim() || !accountHolder.trim()) {
-      setResaleFormError("Data rekening wajib diisi untuk pencairan dana.");
       return;
     }
 
@@ -733,58 +726,6 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
                   <span className="font-extrabold text-[#FF5A36] text-sm">
                     Rp {Math.max(0, Number(ticket.originalPrice) - (5000 + Math.round(Number(ticket.originalPrice) * 0.025))).toLocaleString("id-ID")}
                   </span>
-                </div>
-              </div>
-
-              {/* Bank payout info */}
-              <div className="space-y-3 pt-1">
-                <label className="text-xs font-bold text-[#171717] block">
-                  Rekening penerima dana
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="col-span-1">
-                    <label className="text-[10px] text-[#736E65] font-medium block mb-1">
-                      Bank / e-wallet
-                    </label>
-                    <select
-                      value={bankName}
-                      onChange={(e) => setBankName(e.target.value)}
-                      className="w-full px-2.5 py-2 rounded-xl border border-black/[0.08] bg-white text-xs font-semibold text-[#171717] focus:outline-none focus:border-[#FF5A36]"
-                    >
-                      <option value="BCA">BCA</option>
-                      <option value="Mandiri">Mandiri</option>
-                      <option value="BRI">BRI</option>
-                      <option value="BNI">BNI</option>
-                      <option value="GoPay">GoPay</option>
-                    </select>
-                  </div>
-                  <div className="col-span-2">
-                    <label className="text-[10px] text-[#736E65] font-medium block mb-1">
-                      Nomor rekening
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. 1234567890"
-                      value={accountNumber}
-                      onChange={(e) => setAccountNumber(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-white text-xs text-[#171717] focus:outline-none focus:border-[#FF5A36]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-[10px] text-[#736E65] font-medium block mb-1">
-                    Nama pemilik rekening
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Nama lengkap sesuai rekening"
-                    value={accountHolder}
-                    onChange={(e) => setAccountHolder(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-white text-xs text-[#171717] focus:outline-none focus:border-[#FF5A36]"
-                  />
                 </div>
               </div>
 

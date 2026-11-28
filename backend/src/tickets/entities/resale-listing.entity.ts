@@ -67,6 +67,18 @@ export class ResaleListing{
     })
     buyerMidtransTransactionId: string | null;
 
+    // Potongan biaya admin dari sisi penjual (simulasi sandbox, tidak ada pencairan dana nyata)
+    @Column({ name: 'seller_fee', type: 'decimal', precision: 12, scale: 2, nullable: true })
+    sellerFee: number | null;
+
+    // Dana bersih yang tercatat untuk penjual = lockedPrice - sellerFee
+    @Column({ name: 'seller_proceeds', type: 'decimal', precision: 12, scale: 2, nullable: true })
+    sellerProceeds: number | null;
+
+    // Kapan penjual sudah melihat popup "tiket terjual"; null = belum dilihat
+    @Column({ name: 'seller_notified_at', type: 'datetime', nullable: true })
+    sellerNotifiedAt: Date | null;
+
     @Column({
         name: 'locked_until',
         type: 'datetime',

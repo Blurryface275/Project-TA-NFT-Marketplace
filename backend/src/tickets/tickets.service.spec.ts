@@ -1636,6 +1636,8 @@ describe('TicketsService - resale sequential ticket-ID lock & concurrency', () =
     adminFee: number | null;
     buyerMidtransTransactionId: string | null;
     lockedUntil: Date | null;
+    sellerFee?: number | null;
+    sellerProceeds?: number | null;
   };
   let ticketState: {
     tokenId: number;
@@ -1941,6 +1943,9 @@ describe('TicketsService - resale sequential ticket-ID lock & concurrency', () =
     expect(r1).toMatchObject({ status: 'success', tokenId: 77, newOwner: buyer1.toLowerCase() });
     expect(r2).toMatchObject({ status: 'already_processed' });
     expect(listingState.status).toBe(ResaleStatus.SOLD);
+    const price = Number(listingState.lockedPrice);
+    expect(listingState.sellerFee).toBe(5000 + Math.round(price * 0.025));
+    expect(listingState.sellerProceeds).toBe(price - Number(listingState.sellerFee));
     expect(ticketCacheRepository.update).toHaveBeenCalledTimes(1);
     expect(ticketCacheRepository.update).toHaveBeenCalledWith(
       { tokenId: 77 },

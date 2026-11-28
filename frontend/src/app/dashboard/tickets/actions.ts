@@ -201,3 +201,32 @@ export async function cancelResaleListingAction(
     };
   }
 }
+
+export type SoldListing = {
+  id: string;
+  ticketCacheTokenId: number;
+  lockedPrice: string;
+  sellerFee: string | null;
+  sellerProceeds: string | null;
+  ticketCache?: { event?: { eventName?: string } };
+};
+
+// Server Action menandai popup "tiket terjual" sudah dilihat (wallet diambil dari session)
+export async function markSoldListingsSeenAction(
+  listingIds: string[],
+): Promise<void> {
+  const session = await getSession();
+  if (!session?.walletAddress) return;
+  try {
+    await backendFetch("/api/tickets/resale/sold-seen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sellerWallet: session.walletAddress,
+        listingIds,
+      }),
+    });
+  } catch (error) {
+    console.error("[SOLD SEEN ACTION] Error:", error);
+  }
+}

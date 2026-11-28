@@ -2,6 +2,8 @@ import { backendFetch } from "@/lib/backend";
 import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import TicketListClient from "./TicketListClient";
+import SellerPayoutModal from "./SellerPayoutModal";
+import type { SoldListing } from "./actions";
 import { TicketData, EventData } from "./TicketCard";
 import Link from "next/link";
 import { PlusCircle } from "lucide-react";
@@ -43,6 +45,20 @@ export default async function MyTicketsPage() {
     }
   }
 
+  // Ambil listing resale yang sudah terjual tapi belum dilihat penjual (untuk popup)
+  let soldListings: SoldListing[] = [];
+  if (walletAddress) {
+    try {
+      const res = await backendFetch(
+        `/api/tickets/resale/sold-unseen/${walletAddress}`,
+        { cache: "no-store" },
+      );
+      if (res.ok) soldListings = await res.json();
+    } catch (error) {
+      console.error("Gagal mengambil resale terjual:", error);
+    }
+  }
+
   // Ambil data seluruh event secara dinamis dari database MySQL via API backend
   let events: EventData[] = [];
   try {
@@ -81,6 +97,7 @@ export default async function MyTicketsPage() {
 
       {/* Komponen Client dengan Tab Filter Loket.com */}
       <TicketListClient tickets={tickets} events={events} />
+      <SellerPayoutModal sold={soldListings} />
     </div>
   );
 }

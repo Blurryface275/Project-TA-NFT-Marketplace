@@ -23,7 +23,7 @@ import { EventsService } from '../events/events.service';
 import { CreateSnapDto } from './dto/create-snap.dto';
 import { DualScanVerifyDto } from './dto/dual-scan-verify.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository, MoreThan } from 'typeorm';
+import { EntityManager, Repository, MoreThan, In, IsNull } from 'typeorm';
 import { Order, OrderStatus } from './entities/order.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import * as crypto from 'crypto';
@@ -41,6 +41,10 @@ const PAYMENT_EXPIRY_MINUTES = 10;
 // dibuat beberapa detik SETELAH createdAt/lockedUntil diset. Jadi loket Midtrans
 // selalu tutup lebih dulu sebelum kuota/listing dilepas ke pembeli lain.
 const RESERVATION_TTL_MS = (PAYMENT_EXPIRY_MINUTES + 2) * 60 * 1000;
+
+// Biaya admin resale (Rp5.000 + 2,5%), dikenakan ke pembeli dan ke penjual
+const calcResaleAdminFee = (price: number) =>
+  5000 + Math.round(price * 0.025);
 
 @Injectable()
 export class TicketsService {
@@ -1881,6 +1885,35 @@ export class TicketsService {
   }
 
   // 3. Ambil seluruh daftar tiket resale yang sedang ACTIVE untuk halaman katalog /dashboard/resale
+  // Listing SOLD milik penjual yang popup-nya belum pernah dilihat
+  async getUnseenSoldListings(sellerWallet: string) {
+    return this.resaleListingRepository.find({
+      where: {
+        sellerWallet: sellerWallet.trim().toLowerCase(),
+        status: ResaleStatus.SOLD,
+        sellerNotifiedAt: IsNull(),
+      },
+      relations: { ticketCache: { event: true } },
+      order: { listedAt: 'ASC' },
+    });
+  }
+
+  // Tandai popup "tiket terjual" sudah dilihat; hanya milik penjual itu sendiri
+  async markSoldListingsSeen(sellerWallet: string, listingIds: string[]) {
+    if (!Array.isArray(listingIds) || listingIds.length === 0) {
+      return { updated: 0 };
+    }
+    const result = await this.resaleListingRepository.update(
+      {
+        id: In(listingIds),
+        sellerWallet: sellerWallet.trim().toLowerCase(),
+        status: ResaleStatus.SOLD,
+      },
+      { sellerNotifiedAt: new Date() },
+    );
+    return { updated: result.affected ?? 0 };
+  }
+
   async getActiveResaleListings() {
     const now = new Date();
     // Tampilkan yang ACTIVE, atau yang LOCKED tapi batas waktu reservasi (lockedUntil) sudah kedaluwarsa
@@ -2003,9 +2036,7 @@ export class TicketsService {
         );
 
         const lockedTicketPrice = Math.round(Number(listing.lockedPrice));
-        const baseFee = 5000;
-        const variableFee = Math.round(lockedTicketPrice * 0.025);
-        const calcAdminFee = baseFee + variableFee;
+        const calcAdminFee = calcResaleAdminFee(lockedTicketPrice);
         const calcGrossAmount = lockedTicketPrice + calcAdminFee;
 
         const orderId = `RESALE-${listing.ticketCacheTokenId}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
@@ -2250,8 +2281,11 @@ export class TicketsService {
             2000,
           );
 
-          // Update status listing jadi SOLD
+          // Update status listing jadi SOLD + catat dana bersih penjual (simulasi, tanpa pencairan)
+          const soldPrice = Math.round(Number(listing.lockedPrice));
           listing.status = ResaleStatus.SOLD;
+          listing.sellerFee = calcResaleAdminFee(soldPrice);
+          listing.sellerProceeds = Math.max(0, soldPrice - listing.sellerFee);
           await this.resaleListingRepository.save(listing);
 
           // Update juga alamat pemilik baru (ternormalisasi lowercase) di tabel ticket_cache MySQL
