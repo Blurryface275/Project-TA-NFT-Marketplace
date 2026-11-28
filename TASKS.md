@@ -63,7 +63,7 @@ Ini hasil konsultasi dan diskusi selama pengerjaan, yang sekarang udah kebawa di
 - [x] Cek di gerbang: cek organizer pemilik event, tanda tangan passkey, hash NIK ke blockchain, `markUsed`.
 - [x] Struk transaksi dicek beneran sukses (`waitForSuccess`).
 - [x] `InternalApiGuard` di semua controller, kecuali webhook Midtrans.
-- [ ] Dana hasil resale buat penjual (lagi dikerjain: `seller_fee`, `seller_proceeds`, popup "tiket terjual").
+- [x] Dana hasil resale buat penjual dicatat (`seller_fee`, `seller_proceeds`) + popup "tiket terjual". Cuma pencatatan, ga ada pencairan nyata (sandbox).
 - [ ] Backend jangan percaya `organizersId` dari request waktu bikin event, ambil dari sesi.
 - [ ] `getOrderStatus` cek order itu milik yang lagi login.
 - [ ] Order reguler yang dibayar telat (setelah reservasi lepas) di-refund otomatis, kayak resale.

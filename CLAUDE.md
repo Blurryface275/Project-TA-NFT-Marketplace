@@ -191,7 +191,7 @@ Tiga komponen:
    - **Terjual:** wallet admin manggil `executeResale` → NFT pindah ke pembeli → dana bersih penjual (harga − biaya admin) dicatat → penjual dikabarin.
    - **Ga terjual / batal:** `cancelListing`, tiket tetap di dompet penjual.
 
-> *Catatan kode:* dana penjual cuma dicatat (`seller_proceeds`) dan ditampilin lewat popup. Ga ada pencairan uang nyata karena sandbox. Fitur ini lagi dikerjain.
+> *Catatan kode:* dana penjual cuma dicatat (`seller_proceeds`) dan ditampilin lewat popup. Ga ada pencairan uang nyata karena sandbox.
 
 #### 4. Alur pendukung — cek tiket di gerbang
 1. Pengunjung nunjukin QR dinamis di "Tiket Saya" (ganti tiap 60 detik, ditandatangani passkey).
@@ -251,7 +251,7 @@ NIK asli dan foto KTP **ga disimpan di mana pun**.
 - **Deploy** — ✅ aktif di Sepolia. Alamat di `docs/kerja/alamat-kontrak.md`.
 - **Backend** — ✅ auth + OTP, hash NIK HMAC, aktivasi dompet + `registerIdentity`, bikin event (MySQL → Pinata → on-chain, ada `retry-chain`), beli tiket (Turnstile, flash sale, `maxPerWallet`, Snap, webhook, mint, refund), resale, cek gerbang. Semua transaksi on-chain udah MySQL-dulu.
 - **Frontend** — ✅ semua halaman alur utama, UI bahasa Indonesia, banner beranda, scanner gerbang (kamera + manual).
-- **Lagi dikerjain / belum:** dana hasil resale buat penjual, tombol retry event gagal di UI, backend percaya `organizersId` dari request, `getOrderStatus` belum cek pemilik, refund order reguler yang telat bayar, QR masih digambar `api.qrserver.com`, test `markUsed` dan `QuotaExceeded`, tabel notifikasi. Detail di `TASKS.md`.
+- **Belum:** tombol retry event gagal di UI, backend percaya `organizersId` dari request, `getOrderStatus` belum cek pemilik, refund order reguler yang telat bayar, QR masih digambar `api.qrserver.com`, test `markUsed` dan `QuotaExceeded`, tabel notifikasi. Detail di `TASKS.md`.
 
 ---
 

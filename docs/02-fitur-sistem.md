@@ -21,7 +21,7 @@ Ada dua peran yang login: **CUSTOMER** (pembeli) dan **ORGANIZER** (penyelenggar
 | Jual lagi (resale) | Pasang tiket di marketplace, harganya otomatis = harga awal | ✅ |
 | Batal jual | Tarik tiket dari marketplace selama belum dibeli | ✅ |
 | Beli tiket resale | Bayar harga awal + biaya admin lewat Midtrans, tiket pindah ke dompet kita | ✅ |
-| Info tiket terjual | Popup ke penjual: tiket laku dan dana bersih yang tercatat | 🚧 lagi dikerjakan |
+| Info tiket terjual | Popup ke penjual: tiket laku dan dana bersih yang tercatat | ✅ |
 | Pengingat flash sale | Notifikasi sebelum penjualan dibuka | ❌ |
 | Notifikasi tersimpan | Riwayat notifikasi di database | ❌ (sekarang notifikasi cuma tampil di halaman) |
 

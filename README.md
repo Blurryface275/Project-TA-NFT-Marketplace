@@ -60,7 +60,7 @@ Frontend (Next.js, :3000)  ──REST──>  Backend (NestJS, :3001)
 | Refund otomatis kalau mint gagal setelah bayar | ✅ | Status order `refunded` |
 | Tiket saya + QR dinamis 60 detik (ditandatangani passkey) | ✅ | `/dashboard/tickets` |
 | Resale: pasang, batal, beli lewat Midtrans | ✅ | `/dashboard/resale` |
-| Dana hasil resale buat penjual | 🚧 | Lagi dikerjakan: dana bersih dicatat di DB + popup ke penjual. Ga ada pencairan uang beneran (sandbox) |
+| Dana hasil resale buat penjual | ✅ | Dana bersih dicatat di DB + popup ke penjual. Ga ada pencairan uang beneran (sandbox) |
 | Cek tiket di gerbang (QR + NIK → `markUsed`) | ✅ | `/dashboard/verify`, khusus organizer |
 | Tombol "coba lagi" di UI untuk event yang gagal on-chain | ❌ | Endpoint backend sudah ada |
 | Tabel notifikasi di MySQL | ❌ | Sekarang notifikasi cuma tampil di halaman |

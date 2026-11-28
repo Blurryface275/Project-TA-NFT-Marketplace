@@ -61,4 +61,4 @@ Makanya poin "ga ribet" itu penting banget. Pembeli di sistem ini:
 - **Kontrak:** `TicketContract` dan `MarketplaceContract` udah selesai, lulus 44 test Foundry, dan aktif di Sepolia.
 - **Backend:** NestJS 12 + MySQL. Daftar, login, aktivasi dompet, bikin event, beli tiket, resale, dan cek tiket di gerbang semuanya udah jalan.
 - **Frontend:** Next.js 16. Tampilan udah bahasa Indonesia, ada banner di beranda.
-- **Yang masih dikerjain:** pencatatan dana hasil resale buat penjual, plus beberapa sisa temuan audit (lihat `TASKS.md`).
+- **Yang masih dikerjain:** beberapa sisa temuan audit (lihat `TASKS.md`).
