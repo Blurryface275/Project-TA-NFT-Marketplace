@@ -1,81 +1,62 @@
-# 04. Arsitektur Dompet dan Passkey
+# 04 — Dompet dan Passkey
 
-Dokumen ini menjelaskan implementasi dompet blockchain berbasis Account Abstraction (ERC-4337) yang diintegrasikan dengan standar WebAuthn (Passkey P-256), sehingga pengguna dapat bertransaksi tanpa perlu menginstal ekstensi dompet pihak ketiga atau membayar biaya gas secara manual.
+## Passkey itu apa
 
----
+Passkey itu kunci digital yang dibuat dan disimpan di chip pengaman perangkat (TPM di Windows, Secure Enclave di iPhone/Mac). Bukanya pakai sidik jari, wajah, atau PIN perangkat.
 
-## Arsitektur Autentikasi Ganda
+Kuncinya sepasang:
 
-Sistem memisahkan akses sesi aplikasi web dengan otorisasi transaksi blockchain ke dalam dua lapisan kunci yang independen.
+- **kunci rahasia**, ga pernah keluar dari chip, ga bisa disalin,
+- **kunci publik** (titik X dan Y di kurva P-256), boleh dibagi ke siapa aja.
 
-```mermaid
-graph TD
-    subgraph WebAuth ["1. Lapisan Akses Web (Identitas Pengguna)"]
-        Credentials["Email dan Kata Sandi"]
-        Bcrypt["Hash Bcrypt (Server Database)"]
-        JWTSession["JWT Bearer Token"]
-        
-        Credentials -->|Submit Login| Bcrypt
-        Bcrypt -->|Validasi Sukses| JWTSession
-        JWTSession -->|Akses Rute Terproteksi| AppFeature["Lihat Katalog, Profil, & Riwayat"]
-    end
+Ibaratnya gembok dan anak kunci. Gemboknya (kunci publik) kita kasih ke server. Anak kuncinya tetap di HP pengguna.
 
-    subgraph BlockchainAuth ["2. Lapisan Otorisasi Transaksi (Smart Account)"]
-        Biometric["Sensor Biometrik (Sidik Jari / Wajah)"]
-        HardwareSecure["Hardware Chip (Secure Enclave / TPM)"]
-        P256Key["Kunci Privat P-256 (Tidak Pernah Keluar Chip)"]
-        PubKeys["Kunci Publik (pubX, pubY)"]
-        ZeroDevKernel["ZeroDev Kernel Smart Account (ERC-4337)"]
+## Dari passkey jadi alamat dompet
 
-        Biometric -->|Sentuhan Fisik| HardwareSecure
-        HardwareSecure -->|Generate / Sign| P256Key
-        P256Key -->|Otorisasi UserOp| ZeroDevKernel
-        PubKeys -->|Daftarkan Validator| ZeroDevKernel
-    end
+1. Waktu aktivasi, browser bikin passkey baru lewat WebAuthn.
+2. ZeroDev SDK (`@zerodev/passkey-validator`, Kernel v3, EntryPoint v0.7) ngambil kunci publik itu dan ngitung alamat smart account-nya.
+3. Hitungannya pakai **CREATE2**, jadi hasilnya selalu sama untuk passkey yang sama, walaupun kontrak dompetnya belum pernah dibuat di blockchain.
+4. Alamat itu disimpan di `customers.wallet_address` dan jadi pemilik tiket NFT.
 
-    JWTSession -.->|Terpisah dari Kunci Kriptografis| BlockchainAuth
-```
+Kalau mau dibayangin: CREATE2 itu kayak nomor rumah yang udah pasti dari sertifikat tanahnya, padahal rumahnya belum dibangun. Surat (tiket NFT) tetap bisa dikirim ke alamat itu.
 
-| Lapisan Akses | Kredensial yang Digunakan | Lingkup Otorisasi | Batasan Keamanan |
-|---|---|---|---|
-| **Akses Web** | Email dan kata sandi | Autentikasi sesi HTTP, query riwayat pesanan, profil pengguna, dan upload KYC. | Tidak memiliki hak tanda tangan transaksi on-chain. |
-| **Otorisasi Blockchain** | Passkey WebAuthn (Kunci P-256) | Menandatangani persetujuan pemindahan tiket, verifikasi identitas, dan rotasi validator smart account. | Kunci privat tidak dapat diekspor atau diakses oleh server. |
+## Kenapa dompetnya ga pernah di-deploy?
 
----
+Karena pengguna ga pernah perlu ngirim transaksi sendiri. Semua transaksi (cetak, resale, tandai terpakai) dikirim wallet admin backend. Dompet pengguna cukup jadi **alamat penerima** NFT.
 
-## Struktur dan Siklus Hidup Smart Account (ERC-4337)
+Akibatnya:
 
-Pembuatan dompet memanfaatkan modul Kernel v3 dari ZeroDev. Alamat kontrak pintar dihitung secara deterministik sebelum kontrak tersebut dideploy ke blockchain.
+- ga ada Bundler, Paymaster, atau UserOperation yang dipakai,
+- pengguna ga butuh ETH sama sekali,
+- biaya gas ditanggung wallet admin, dibiayai dari biaya admin pembelian.
 
-```mermaid
-flowchart LR
-    A["Kunci Publik Passkey\n(pubX, pubY)"] -->|Input Validator| B["Passkey Validator\n(P-256 Verifier)"]
-    B -->|Inisialisasi Kernel| C["Alamat Dompet Smart Account\n(CREATE2 Predetermined)"]
-    C -->|Menerima Tiket NFT| D["State: Pre-Deployment\n(Bisa Terima NFT Tanpa Gas)"]
-    D -->|Transaksi Pertama Pengguna| E["Deployment On-Demand\n(Disponsori Paymaster)"]
-```
+## Passkey dipakai buat apa lagi?
 
-1. **Komputasi Alamat Determinif (CREATE2)**: Alamat smart account dihitung dari kunci publik passkey. Alamat ini langsung sah menerima transfer NFT meskipun kode kontraknya belum dideploy di jaringan Sepolia.
-2. **Pencetakan Tanpa Biaya Pengguna (Gasless Primary Mint)**: Pada saat pembelian tiket pertama, backend atau sponsor Paymaster menanggung biaya gas transaksi on-chain. Pengguna tidak diwajibkan memiliki saldo token uji Sepolia ETH.
-3. **Validasi Tanda Tangan ERC-1271**: Kontrak memverifikasi keabsahan tanda tangan smart account melalui antarmuka `isValidSignature` standar ERC-1271 yang memetakan tanda tangan WebAuthn P-256 ke struktur signature Ethereum.
+Buat **QR tiket**. Di halaman "Tiket Saya", QR dibuat ulang tiap 60 detik. Isinya ditandatangani pakai passkey (tanda tangan P-256), lalu backend ngecek tanda tangan itu pakai kunci publik yang tersimpan di `passkey_credentials`.
 
----
+Jadi QR itu bukti bahwa yang nunjukin tiket beneran megang perangkat pemilik dompet, bukan orang yang cuma punya screenshot.
 
-## Mekanisme Pemulihan Akun (Backup Validator)
+## Dua jenis kunci di sistem ini
 
-Kehilangan perangkat fisik ditangani melalui modul validator cadangan tanpa mengorbankan sifat non-kustodial dompet.
+| | Passkey pengguna | Wallet admin |
+|---|---|---|
+| Jenis kurva | P-256 (secp256r1) | secp256k1 (kunci Ethereum biasa) |
+| Disimpan di | Chip perangkat pengguna | `ADMIN_PRIVATE_KEY` di `backend/.env` |
+| Dipakai buat | Nentuin alamat dompet, tanda tangan QR tiket | Kirim semua transaksi, tanda tangan izin cetak EIP-712 (`systemSigner`) |
+| Dicek di mana | Backend, waktu scan di gerbang | Kontrak, di `mintTicket` pakai `ECDSA.recover` |
 
-```mermaid
-graph TD
-    Registration["Pendaftaran Akun"] --> GeneratePhrase["Bina Frasa Pemulihan 12 Kata (BIP-39)"]
-    GeneratePhrase --> DeriveKeys["Turunkan Pasangan Kunci secp256k1"]
-    DeriveKeys --> RegisterBackup["Daftarkan Public Address sebagai Backup Validator on-chain"]
-    
-    DeviceLost["Perangkat Lama Hilang"] --> InputPhrase["Masukkan 12 Kata di Perangkat Baru"]
-    InputPhrase --> ClientSign["Tanda Tangani Rotasi Kunci secara Lokal di Klien"]
-    ClientSign --> ServerVerify["Server Verifikasi Signature via ECDSA.recover()"]
-    ServerVerify --> EmailConfirm["Verifikasi 2FA via Tautan Email Terdaftar"]
-    EmailConfirm --> ExecuteRotation["Daftarkan Passkey Perangkat Baru di Smart Account"]
-```
+## Data passkey di database
 
-Frasa pemulihan cadangan 12 kata (BIP-39) hanya diproses di sisi klien lokal (in-memory) dan tidak pernah disimpan dalam bentuk teks mentah di basis data backend.
+Tabel `passkey_credentials` nyimpen `credential_id`, `public_key_x`, dan `public_key_y`, nyambung ke tabel `customers`. Ga ada yang rahasia di sini, semuanya bagian publik.
+
+## Kalau HP hilang gimana?
+
+Sistem ini **belum punya pemulihan akun** (ga ada 12 kata cadangan atau perangkat kedua), karena memang ga ada di Proposal maupun Laporan.
+
+Dampaknya:
+
+- Tiketnya tetap aman di blockchain, ga ikut hilang.
+- Tapi pengguna ga bisa bikin QR bertanda tangan dari perangkat baru.
+- Di gerbang, organizer masih bisa pakai mode manual (nomor tiket + NIK). Cek NIK ke blockchain tetap jalan, jadi tetap aman dari joki.
+
+Passkey yang tersinkron (misalnya iCloud Keychain atau Google Password Manager) biasanya ikut pindah ke HP baru, jadi kasus ini lebih jarang dari kedengarannya.

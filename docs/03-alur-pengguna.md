@@ -1,191 +1,131 @@
-# 03. Alur Pengguna dan Sequence Diagram
+# 03 — Alur Pengguna
 
-Dokumen ini mendefinisikan alur interaksi pengguna dengan sistem melalui lima proses operasional: pendaftaran akun dan dompet, pembelian tiket primer, penjualan kembali tiket resmi, pemulihan akun, dan validasi tiket di lokasi acara.
+Ada empat alur: daftar, beli tiket, jual lagi (resale), dan cek tiket di gerbang. Tiga yang pertama itu alur utama di Proposal (Gambar 1), yang keempat alur pendukung.
 
----
+Semua alur yang nyentuh blockchain ngikutin aturan **MySQL dulu, baru blockchain** (lihat `01-cara-kerja-sistem.md`).
 
-## 1. Alur Pendaftaran Akun, Pembuatan Dompet, dan KYC
+## 1. Daftar akun dan aktivasi dompet
 
-Pengguna membuat akun web standar, membangkitkan pasangan kunci passkey melalui antarmuka WebAuthn perangkat, dan meregistrasikan identitas KTP. Kunci privat passkey tetap tersimpan aman di Secure Enclave / TPM perangkat dan tidak pernah dikirim ke jaringan.
+Prosesnya dua tahap. Tahap pertama kayak daftar di situs biasa. Tahap kedua baru urusan dompet.
+
+**Tahap 1 — bikin akun** (`/signup`)
+
+1. Pengguna isi nama, email, password, dan NIK 16 digit.
+2. Backend ngitung hash NIK pakai HMAC-SHA256 dengan *pepper* rahasia server. NIK aslinya langsung dibuang.
+3. Kalau hash itu udah dipakai akun lain, pendaftaran ditolak. Jadi satu KTP cuma bisa satu akun.
+4. Password di-hash pakai bcrypt, akun disimpan, dan kode OTP dikirim ke email.
+5. Pengguna masukin OTP. Email terverifikasi, bisa login.
+
+**Tahap 2 — aktivasi dompet** (muncul waktu mau beli tiket pertama kali)
+
+1. Browser minta bikin passkey (sidik jari, Face ID, atau PIN perangkat).
+2. ZeroDev SDK ngitung alamat smart account dari public key passkey itu. Alamatnya pasti (pakai CREATE2), walaupun dompetnya belum pernah di-deploy.
+3. Backend nyimpen passkey (`credential_id`, public key X dan Y) dan alamat dompet, dengan `identity_status = PENDING`.
+4. Wallet admin manggil `registerIdentity(alamat, hashNIK)` di kontrak.
+5. Kalau sukses, status jadi `ACTIVE`. Kalau gagal, passkey dan alamat dompet dihapus lagi, pengguna tinggal coba aktivasi ulang.
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor User as Pengguna
-    participant Web as Frontend Next.js
-    participant Server as Backend NestJS
-    participant DB as Database MySQL
-    participant Chain as Blockchain Sepolia
-
-    Note over User,Web: Tahap A: Pendaftaran Akun Standar
-    User->>Web: Masukkan email dan kata sandi
-    Web->>Server: POST /auth/register (email, password)
-    Server->>DB: Simpan akun baru (kata sandi ter-hash bcrypt)
-    Server-->>Web: Konfirmasi akun terbuat
-
-    Note over User,Web: Tahap B: Pembuatan Dompet Passkey (ERC-4337)
-    User->>Web: Klik "Buat Dompet"
-    Web->>User: Minta otentikasi biometrik WebAuthn
-    User->>Web: Sentuhan sidik jari / Face ID
-    Note right of Web: Perangkat membuat kunci P-256 (Kunci privat aman di chip)
-    Web->>Server: POST /wallet/register-passkey (pubX, pubY, credentialId)
-    Server->>Server: Hitung alamat Smart Account via ZeroDev CREATE2
-    Server->>DB: Simpan relasi customer, passkey credential, dan alamat dompet
-    Server-->>Web: Dompet siap menerima tiket (Gasless Setup)
-
-    Note over User,Chain: Tahap C: Verifikasi Identitas (KYC)
-    User->>Web: Unggah foto KTP dan nomor NIK
-    Web->>Server: POST /kyc/submit (data KTP, foto)
-    Server->>DB: Simpan data KTP di penyimpanan terproteksi off-chain
-    Server->>Server: Hitung hash satu arah: keccak256(NIK)
-    Server->>Chain: Eksekusi registerIdentity(walletAddress, nikHash)
-    Chain-->>Server: Event IdentityRegistered tersimpan on-chain
-    Server-->>Web: Status KYC aktif dan terverifikasi
+    actor U as Pengguna
+    participant FE as Frontend
+    participant BE as Backend
+    participant TC as TicketContract
+    U->>FE: isi nama, email, password, NIK
+    FE->>BE: POST /api/auth/register
+    BE->>BE: hash NIK (HMAC), cek duplikat, simpan akun
+    BE-->>U: kirim OTP ke email
+    U->>FE: masukin OTP
+    FE->>BE: POST /api/auth/verify-otp
+    Note over U,FE: nanti, waktu mau beli pertama kali
+    U->>FE: bikin passkey
+    FE->>FE: ZeroDev hitung alamat dompet
+    FE->>BE: POST /api/auth/setup-wallet
+    BE->>BE: simpan passkey + alamat (PENDING)
+    BE->>TC: registerIdentity(alamat, hashNIK)
+    BE->>BE: status ACTIVE (atau hapus lagi kalau gagal)
 ```
 
----
+Login cukup pakai email + password. Passkey dipakai lagi nanti waktu bikin QR tiket.
 
-## 2. Alur Pembelian Tiket Primer (War Tiket dan Minting NFT)
+## 2. Beli tiket reguler
 
-Proses pembelian tiket memverifikasi status manusia pengguna via Cloudflare Turnstile, memproses pembayaran rupiah melalui Midtrans Snap, menerbitkan metadata ke IPFS, menandatangani stempel EIP-712, dan mengeksekusi pencetakan NFT tiket on-chain secara tersponsori.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as Pengguna
-    participant Web as Frontend Next.js
-    participant Turnstile as Cloudflare Turnstile
-    participant Server as Backend NestJS
-    participant Midtrans as Gateway Midtrans
-    participant IPFS as Pinata IPFS
-    participant Chain as TicketContract (Sepolia)
-
-    User->>Web: Pilih event dan kategori tiket
-    Web->>Turnstile: Minta evaluasi bot token
-    Turnstile-->>Web: Token verifikasi manusia lolos
-    Web->>Server: POST /orders/create (eventId, categoryId, turnstileToken)
-    Server->>Turnstile: POST /siteverify (token sekali pakai)
-    Turnstile-->>Server: Token valid (Score > ambang batas aman)
-    Server->>Server: Verifikasi batas kuota, maxPerWallet, dan status KYC
-    Server->>Midtrans: Request Snap Token transaksi
-    Midtrans-->>Server: Snap Token & Payment URL
-    Server-->>Web: Tampilkan Snap Modal Midtrans
-    User->>Midtrans: Selesaikan pembayaran fiat (simulasi)
-    Midtrans->>Server: Webhook HTTP: Pembayaran Lunas (Settlement)
-    Server->>Server: Verifikasi signature Midtrans secara idempoten
-    Server->>IPFS: Unggah berkas metadata tiket JSON -> Dapatkan CID
-    Server->>Server: Buat stempel otorisasi EIP-712 dengan systemSigner
-    Server->>Chain: Eksekusi mintTicket(userWallet, eventId, categoryId, signature)
-    Note over Chain: Validasi stempel, kuota, maxPerWallet, kunci originalPrice
-    Chain-->>Server: Event TicketMinted(tokenId, price, buyer)
-    Server->>Server: Update status order = SUCCESS dan perbarui ticket_cache
-    Server-->>Web: Notifikasi tiket berhasil diterbitkan
-    Web-->>User: Tampilkan E-Ticket di tab "Tiket Saya"
-```
-
----
-
-## 3. Alur Penjualan Kembali Tiket Resmi (Resale Anti-Calo)
-
-Tiket yang dijual kembali hanya dapat ditawarkan melalui `MarketplaceContract` resmi. Parameter harga dikunci otomatis setara dengan nilai pembelian awal (`originalPrice`), sehingga spekulasi margin keuntungan calo dieliminasi sepenuhnya oleh kode smart contract.
+1. Pengguna pilih event dan kategori di `/dashboard/buy` (atau `/dashboard/flash-sale` kalau eventnya flash sale).
+2. Selesaiin tantangan Cloudflare Turnstile.
+3. Backend ngecek banyak hal sebelum bikin tagihan:
+   - token Turnstile valid (dicek ke server Cloudflare),
+   - event udah `ACTIVE` on-chain,
+   - flash sale udah dibuka (`saleStartTime`),
+   - dompet udah aktif dan belum melewati `maxPerWallet`,
+   - kuota kategori masih ada.
+4. Backend bikin order `pending` di MySQL, terus minta tagihan Snap ke Midtrans. Totalnya harga tiket + biaya admin (Rp5.000 + 2,5%). Tagihan berlaku 10 menit.
+5. Pengguna bayar di popup Midtrans (QRIS, Virtual Account, dll).
+6. Midtrans ngirim webhook ke backend. Backend cek tanda tangan SHA-512-nya.
+7. Order diubah jadi `minting`, lalu backend bikin tanda tangan EIP-712 dan wallet admin manggil `mintTicket`.
+8. Kontrak ngecek tanda tangan, nonce, kuota, dan `maxPerWallet`, lalu nyetak NFT ke dompet pembeli dengan `originalPrice` terkunci.
+9. Kalau sukses: order `paid`, tiket masuk `ticket_cache` lengkap dengan nomor kursi.
+10. Kalau cetak gagal: dana di-refund lewat Midtrans dan order jadi `refunded`.
+11. Kalau ga dibayar sampai lewat waktu: order `cancelled` / `failed` dan kuotanya balik lagi.
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor Seller as Penjual (Pemilik Tiket)
-    actor Buyer as Pembeli Kedua
-    participant Web as Frontend Next.js
-    participant Server as Backend NestJS
-    participant Midtrans as Gateway Midtrans
-    participant Market as MarketplaceContract
-    participant Ticket as TicketContract
-
-    Note over Seller,Market: Penawaran Tiket (Listing)
-    Seller->>Web: Klik "Jual Tiket" (Tanpa kolom input harga)
-    Web->>Server: POST /resale/list (tokenId)
-    Server->>Market: Eksekusi listTicket(tokenId)
-    Market->>Ticket: Query originalPrice untuk tokenId tersebut
-    Note over Market: Kunci harga jual kembali = originalPrice
-    Market-->>Server: Listing aktif on-chain
-    Server-->>Web: Tiket masuk katalog pasar sekunder
-
-    Note over Buyer,Ticket: Pembelian Tiket Resale
-    Buyer->>Web: Pilih tiket resale di katalog
-    Web->>Server: POST /resale/buy (listingId)
-    Server->>Midtrans: Buat tagihan sesuai harga originalPrice resmi
-    Midtrans-->>Web: Tampilkan popup pembayaran
-    Buyer->>Midtrans: Bayar tagihan via Midtrans
-    Midtrans->>Server: Webhook HTTP: Pembayaran Lunas
-    Server->>Market: Eksekusi executeResale(listingId, buyerWallet)
-    Market->>Ticket: Transfer hak milik NFT dari Penjual ke Pembeli
-    Note over Ticket: Verifikasi pemanggil adalah Marketplace resmi (Allowlist)
-    Ticket-->>Market: Transfer NFT sukses
-    Market-->>Server: Event ResaleCompleted
-    Server->>Server: Alokasikan saldo ke dompet penjual & kirim notifikasi
-    Server-->>Web: Tiket berpindah ke tab "Tiket Saya" Pembeli Baru
-```
-
----
-
-## 4. Alur Validasi Tiket di Lokasi Acara (Venue Check-In)
-
-Pemeriksaan tiket fisik di gerbang masuk dilakukan secara real-time dengan membandingkan data hash NIK pengunjung terhadap catatan on-chain dan memvalidasi bahwa tiket belum pernah digunakan sebelumnya.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Visitor as Pengunjung
-    actor Officer as Petugas Pintu Masuk
-    participant Scanner as Aplikasi Gate Scanner
-    participant Server as Backend NestJS
-    participant Chain as TicketContract (Sepolia)
-
-    Visitor->>Officer: Tunjukkan QR Code E-Ticket dari aplikasi
-    Visitor->>Officer: Tunjukkan fisik KTP untuk verifikasi NIK
-    Officer->>Scanner: Pindai QR Code tiket dan baca NIK
-    Scanner->>Server: POST /venue/check-in (tokenId, nikInput)
-    Server->>Server: Hitung hash: keccak256(nikInput)
-    Server->>Chain: Query getTicket(tokenId) & userIdentities(tokenOwner)
-    Note over Chain: Cek tokenId valid dan status used == false
-    alt Jika NIK Tidak Cocok atau Tiket Sudah Pernah Terpakai
-        Chain-->>Server: Data tidak sesuai / TicketAlreadyUsed
-        Server-->>Scanner: Peringatan: Akses Ditolak (Tiket Tidak Sah)
-        Scanner-->>Officer: Indikator Merah: Jangan izinkan masuk
-    else Jika Identitas Cocok dan Tiket Valid
-        Server->>Chain: Eksekusi markUsed(tokenId)
-        Chain-->>Server: Event TicketUsed(tokenId, scannerAddress, timestamp)
-        Server->>Server: Update status cache lokal used = true
-        Server-->>Scanner: Konfirmasi: Akses Diterima (Tiket Sah)
-        Scanner-->>Officer: Indikator Hijau: Pengunjung diizinkan masuk
+    actor U as Pembeli
+    participant FE as Frontend
+    participant BE as Backend
+    participant MT as Midtrans
+    participant TC as TicketContract
+    U->>FE: pilih kategori + lolos Turnstile
+    FE->>BE: POST /api/tickets/create-snap
+    BE->>BE: cek Turnstile, flash sale, maxPerWallet, kuota
+    BE->>BE: order pending
+    BE->>MT: minta tagihan Snap (10 menit)
+    U->>MT: bayar
+    MT->>BE: webhook lunas
+    BE->>BE: order minting + tanda tangan EIP-712
+    BE->>TC: mintTicket(to, event, kategori, nonce, ttd)
+    alt sukses
+        BE->>BE: order paid + simpan ticket_cache
+    else gagal
+        BE->>MT: refund
+        BE->>BE: order refunded
     end
 ```
 
----
+## 3. Jual lagi (resale)
 
-## 5. Alur Pemulihan Akun (Account Recovery)
+**Pasang tiket**
 
-Jika perangkat pengguna hilang atau rusak, akses smart account dipulihkan menggunakan 12 kata frasa pemulihan cadangan (BIP-39). Frasa tersebut diproses secara lokal di peramban untuk menandatangani otorisasi rotasi kunci passkey tanpa pernah membocorkan kunci privat ke server.
+1. Penjual buka "Tiket Saya", pilih tiket yang belum dipakai, klik jual.
+2. Harga ga bisa diisi. Otomatis sama dengan `originalPrice`.
+3. Backend bikin listing `PENDING`, wallet admin manggil `listTicket` di marketplace, lalu listing jadi `ACTIVE`.
+4. Marketplace nolak kalau tiket udah dipakai, eventnya udah lewat, atau yang ngaku penjual bukan pemilik tiket.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as Pengguna (Perangkat Baru)
-    participant Web as Frontend Next.js
-    participant Server as Backend NestJS
-    participant Mail as Layanan Email (2FA)
-    participant Chain as User Smart Account
+**Batal jual:** listing jadi `CANCELLING`, wallet admin manggil `cancelListing`, lalu `CANCELLED`. Tiket tetap di dompet penjual.
 
-    User->>Web: Buka halaman "Pemulihan Akun"
-    User->>Web: Masukkan email terdaftar dan ketik 12 kata pemulihan
-    Note over Web: Turunkan private key cadangan (secp256k1) di memori lokal klien
-    User->>Web: Buat passkey baru pada perangkat baru via biometrik
-    Web->>Web: Tanda tangani pesan rotasi validator dengan private key cadangan
-    Web->>Server: POST /auth/recover (email, passkeyPubX, passkeyPubY, signature)
-    Note over Server: Verifikasi signature via ECDSA.recover() cocok dengan backup validator
-    Server->>Mail: Kirim email tautan konfirmasi pemulihan 2FA
-    User->>Mail: Buka email dan klik tautan verifikasi
-    Mail->>Server: Callback otorisasi email terkonfirmasi
-    Server->>Chain: Daftarkan passkey baru sebagai validator utama smart account
-    Chain-->>Server: Konfirmasi validator berhasil diperbarui
-    Server-->>Web: Sesi akun dan kepemilikan dompet pulih sepenuhnya di perangkat baru
-```
+**Beli tiket resale**
+
+1. Pembeli buka `/dashboard/resale`, pilih tiket.
+2. Backend ngecek dompet pembeli (aktif, belum lewat `maxPerWallet`, bukan penjualnya sendiri).
+3. Listing dikunci `LOCKED` buat pembeli itu, terus dibuatin tagihan Midtrans: harga awal + biaya admin pembeli (Rp5.000 + 2,5%).
+4. Setelah webhook lunas, listing jadi `TRANSFERRING`, wallet admin manggil `executeResale`, dan marketplace mindahin NFT dari penjual ke pembeli.
+5. Listing jadi `SOLD`. Penjual juga kena biaya admin yang sama, jadi dana bersih penjual = harga awal − biaya admin. Angka ini dicatat di database dan ditampilin ke penjual lewat popup.
+6. Kalau pembayaran masuk tapi listingnya udah ga valid, uangnya di-refund otomatis.
+
+Karena ini sandbox, dana penjual cuma **dicatat**, ga ada uang yang beneran dicairkan.
+
+## 4. Cek tiket di gerbang
+
+Yang jaga gerbang itu organizer, login di `/dashboard/verify`. Pengecekannya dua langkah, makanya disebut *dual scan*.
+
+1. **Scan 1 — QR di HP pengunjung.** QR di "Tiket Saya" berganti tiap 60 detik dan berisi `tokenId`, alamat dompet, nonce acak, waktu, dan tanda tangan passkey. Jadi screenshot QR ga berguna setelah semenit.
+2. **Scan 2 — KTP fisik.** Organizer scan atau ketik NIK dari KTP pengunjung.
+3. Backend ngecek:
+   - QR belum lewat 60 detik dan tanda tangan passkey-nya valid,
+   - tiketnya milik event organizer yang lagi login,
+   - tiket belum dipakai (di DB dan on-chain),
+   - HMAC(NIK hasil scan) sama dengan `userIdentities[ownerOf(tokenId)]` di kontrak.
+4. Kalau semua cocok: tiket ditandai terpakai di MySQL dulu, lalu wallet admin manggil `markUsed(tokenId)`. Layar organizer jadi hijau.
+5. Kalau ada yang ga cocok: ditolak, layar merah. Tiket yang udah dipakai otomatis ditolak kalau di-scan lagi.
+
+Kalau kamera ga bisa dipakai, ada **mode manual**: organizer ngetik nomor tiket dan NIK. Di mode ini cek QR dan tanda tangan passkey dilewati, tapi cek NIK ke blockchain tetap jalan.
+
+Cara ini juga nangkep joki. Kalau joki nuker tiket pakai KTP-nya sendiri, hash NIK-nya beda sama pemilik tiket yang tercatat di blockchain.

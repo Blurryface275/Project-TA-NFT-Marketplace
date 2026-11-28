@@ -1,38 +1,30 @@
 # 10 — Keterbatasan
 
-Menulis kelemahan sendiri lebih baik daripada ditemukan penguji. Tidak ada
-sistem keamanan yang menutup semua celah — yang membedakan adalah celahnya
-diketahui atau tidak.
+Nulis kelemahan sendiri lebih baik daripada ditemuin penguji. Ga ada sistem keamanan yang nutup semua celah. Bedanya cuma: celahnya kita tahu atau nggak.
 
-Tiap butir ditulis dengan pola: **apa batasnya → kenapa → seberapa besar →
-apa yang meredamnya.** Kolom "sifat" membedakan tiga jenis:
+Tiap butir ditulis dengan pola: **batasnya apa → kenapa → seberapa besar → apa yang ngeredam.** Kolom "sifat" ngebedain tiga jenis:
 
-- **Melekat** — tidak bisa dihilangkan pendekatan mana pun. Bukan kelemahan
-  rancangan ini khususnya.
-- **Pertukaran** — muncul karena satu hal dipilih dan hal lain dikorbankan.
-- **Lingkup** — sengaja tidak dikerjakan di tugas akhir ini.
+- **Melekat**: ga bisa dihilangin pendekatan apa pun. Bukan kelemahan rancangan ini aja.
+- **Pertukaran**: muncul karena milih satu hal dan ngorbanin hal lain.
+- **Lingkup**: sengaja ga dikerjain di TA ini.
 
 | # | Keterbatasan | Sifat |
 |---|---|---|
-| 1 | **Pengikatan KTP bisa ditembus lewat jasa titip.** Calo dan jastip sering sudah memegang data KTP pembeli *sebelum* penjualan dibuka, jadi bisa mendaftar memakai identitas orang lain. Peredam: satu KTP tetap cuma satu dompet, dan untung jual ulang tetap nol — memborong lewat identitas pinjaman tetap tidak menguntungkan | Melekat |
-| 2 | **Pemeriksaan NIK ganda bergantung pada server.** Smart contract tidak bisa tahu dua dompet memakai KTP yang sama; kunci uniknya di database. Kalau server dibobol, pemeriksaan ini ikut jatuh — tapi kuota, harga asli, dan jalur pindah tangan **tetap** berdiri di blockchain | Pertukaran 🔶 bentuk persisnya ikut skema KYC |
-| 3 | **Risiko kebocoran identitas.** 🔶 Kalau skema "hanya sidik jari" dipilih: bocornya database tidak membocorkan identitas siapa pun; yang tersisa adalah rahasia sistem (*pepper*) yang harus disimpan terpisah. Kalau skema "terbaca + foto" dipilih: data KTP dan foto ada di database — risiko bocor nyata, wajib enkripsi saat disimpan, kontrol akses ketat, dan aturan hapus | Pertukaran |
-| 4 | **Kehilangan perangkat = kehilangan akses**, kecuali sudah menyiapkan perangkat kedua atau 12 kata darurat. Ini harga dari "kunci milik pengguna sendiri, bukan milik sistem". Jalur darurat juga bisa disalahgunakan kalau 12 katanya dicuri — diredam dengan pembatasan percobaan dan hanya untuk mendaftarkan perangkat baru, bukan tanda tangan langsung | Pertukaran |
-| 5 | **Loket resmi bisa memindahkan tiket tanpa tanda tangan pemilik.** Disengaja — supaya jual ulang tidak menuntut pengguna paham blockchain — tapi artinya pengguna harus percaya pada kode `MarketplaceContract` (yang terbuka dan bisa dibaca semua orang), bukan cuma pada dirinya sendiri. Bedakan dengan "kendali dompet bergantung pada server" — itu tidak benar; kunci dompet tetap di pengguna | Pertukaran |
-| 6 | **Satu program untuk semua event = satu titik lemah.** Kalau ada bug di `TicketContract`, semua event kena. Peredam: permukaan serangan yang satu ini bisa diuji menyeluruh, lebih terkendali daripada banyak kontrak yang masing-masing diuji seadanya | Pertukaran |
-| 7 | **Satpam bot tidak menghentikan manusia.** Turnstile menghadang program otomatis di situs web, bukan orang yang bekerja manual dengan banyak HP. Untuk itu andalannya tetap: untung jual ulang nol + satu KTP satu dompet | Melekat |
-| 8 | **Serangan Sybil (satu orang banyak akun) tidak ditangani menyeluruh.** Yang ada hanya pengikatan KTP dan batas tiket per dompet (🔶 batas ini masih dipertahankan?) | Lingkup |
-| 9 | **Berjalan di jaringan latihan (Sepolia), bukan Ethereum sungguhan.** Biaya gas dan waktu konfirmasi di jaringan asli bisa berbeda | Lingkup |
-| 10 | **Pembayaran hanya simulasi (sandbox).** Tidak ada uang nyata, dan pengembalian dana tidak bisa diuji — makanya rancangan mencegah situasi yang butuh refund | Lingkup |
-| 11 | **Bergantung pada layanan pihak ketiga:** Midtrans, Pinata, ZeroDev, Alchemy, Cloudflare. Kalau salah satunya mati, alur ikut terhenti — sistem hanya menjanjikan pemberitahuan yang jelas, bukan jalan pintas | Pertukaran |
-| 12 | **Biaya gas ditanggung sistem tanpa model pembiayaan.** Siapa yang membayar sponsor gas di dunia nyata belum dirancang. Untuk tugas akhir: kuota gratis ZeroDev di testnet. Kalau kuota habis setelah pembayaran diterima — 🔶 prosedurnya masih dibahas | Belum dirancang |
-| 13 | **Verifikasi di lokasi acara bergantung pada kejujuran petugas.** Sistem menjawab "cocok / tidak cocok" (atau menampilkan foto, tergantung skema); keputusan meloloskan tetap di tangan manusia | Melekat |
-| 14 | **Passkey terikat ke satu domain.** Akun yang dibuat di alamat uji coba tidak bisa dipakai di alamat produksi. Berdampak pada cara menguji dan cara responden mendaftar | Pertukaran |
-| 15 | **Pencairan uang ke penjual belum dirancang** di rancangan database terbaru (rancangan lama punya tabel rekening dan pencairan). Alur jual ulang saat ini berhenti di "tiket berpindah" | Belum dirancang |
-| 16 | **Beberapa hal belum diputuskan** — skema KYC, siapa pengirim transaksi, bentuk loket jual ulang, log audit, batas per dompet, formalitas verifikasi penyelenggara, hosting. Daftar lengkap dan targetnya di `kerja/keputusan.md` | Menunggu konsultasi |
-| 17 | **Kinerja belum terukur.** Semua angka masih `[BUTUH DATA UJI]` sampai pengukuran Oktober | Menunggu pengujian |
-
-Versi formal (14 butir, dengan uraian panjang) ada di
-`bab-3-4/09-keterbatasan-sistem.md` — butir 4 di sana masih memakai rumusan
-lama "pengguna tidak memegang kunci pribadi" yang perlu diganti dengan butir
-4–5 di atas.
+| 1 | **Ikatan KTP bisa ditembus lewat jastip.** Calo dan jastip sering udah megang data KTP pembeli sebelum penjualan dibuka, jadi bisa daftar pakai identitas orang lain. Peredam: satu KTP tetap cuma satu akun, dan untung resale tetap nol. Borong pakai KTP pinjaman tetap ga untung | Melekat |
+| 2 | **Cek NIK dobel bergantung ke server.** Kontrak ga tahu kalau dua dompet pakai KTP yang sama. Kunci uniknya di kolom `nik_hash` MySQL. Kalau server dibobol, cek ini ikut jebol, tapi kuota, harga awal, dan jalur pindah tangan tetap aman di blockchain | Pertukaran |
+| 3 | **Keamanan hash NIK bergantung ke pepper.** NIK cuma 16 digit dengan pola yang bisa ditebak. Tanpa pepper, hash di blockchain bisa dibalikin pakai coba-coba. Kalau `NIK_HASH_PEPPER` bocor, risiko ini balik lagi. Pepper juga ga bisa diganti tanpa daftar ulang semua pengguna | Pertukaran |
+| 4 | **Wallet admin pegang semua kendali on-chain.** Dia owner kontrak, `systemSigner`, relayer marketplace, dan "organizer" tiap event. Kalau `ADMIN_PRIVATE_KEY` bocor, penyerang bisa cetak tiket, daftarin identitas palsu, atau mindahin tiket yang lagi di-list. Peredam: kuncinya cuma ada di server, dan aturan harga resale tetap ga bisa diubah | Pertukaran |
+| 5 | **Marketplace bisa mindahin tiket tanpa tanda tangan pemilik.** Disengaja biar resale ga nuntut pengguna paham blockchain. Artinya pengguna percaya ke kode `MarketplaceContract` dan ke backend yang jadi relayer-nya | Pertukaran |
+| 6 | **HP hilang = ga bisa bikin QR bertanda tangan.** Belum ada pemulihan akun (ga ada di Proposal/Laporan). Tiketnya tetap aman di blockchain, dan di gerbang organizer bisa pakai mode manual (nomor tiket + NIK) | Lingkup |
+| 7 | **Satu kontrak buat semua event = satu titik lemah.** Bug di `TicketContract` kena ke semua event. Peredam: satu kontrak bisa diuji menyeluruh, lebih terkendali daripada banyak kontrak | Pertukaran |
+| 8 | **Satpam bot ga ngehentiin manusia.** Turnstile ngadang program otomatis, bukan orang yang kerja manual pakai banyak HP. Andalannya tetap untung resale nol + satu KTP satu akun + `maxPerWallet` | Melekat |
+| 9 | **Jalan di Sepolia, bukan Ethereum asli.** Gas dan waktu konfirmasi di jaringan asli bisa beda | Lingkup |
+| 10 | **Pembayaran cuma simulasi.** Ga ada uang nyata. Dana hasil resale buat penjual cuma dicatat di database, ga dicairkan | Lingkup |
+| 11 | **Bergantung ke layanan luar**: Midtrans, Pinata, ZeroDev, Alchemy, Cloudflare. Kalau salah satu mati, alurnya ikut berhenti. Sistem cuma janji ngasih tahu dengan jelas | Pertukaran |
+| 12 | **Biaya gas ga punya hitungan bisnis yang pasti.** Biaya admin Rp5.000 + 2,5% diasumsikan cukup buat nutup gas, tapi belum diukur terhadap harga gas sebenarnya | Lingkup |
+| 13 | **Keputusan di gerbang tetap di tangan manusia.** Sistem cuma jawab "cocok / ga cocok". Mode manual juga ngelewatin cek tanda tangan QR | Melekat |
+| 14 | **Passkey terikat ke satu domain.** Akun yang dibuat di `localhost` ga bisa dipakai di domain lain. Berpengaruh ke cara nguji dan cara responden daftar | Pertukaran |
+| 15 | **Jam flash sale belum dijaga on-chain.** Dicek di backend pakai MySQL. Di kontrak, `saleStartTime` masih `0`. Tapi cetak tetap butuh tanda tangan backend, jadi orang ga bisa nyerobot lewat kontrak | Pertukaran |
+| 16 | **QR tiket digambar layanan luar.** Gambar QR dibuat lewat `api.qrserver.com`, jadi isi QR (termasuk tanda tangan) lewat server pihak ketiga | Pertukaran |
+| 17 | **Beberapa fitur di batasan Proposal belum ada**: tabel notifikasi, verifikasi organizer oleh admin, tombol coba lagi untuk event yang gagal on-chain | Lingkup |
+| 18 | **Kinerja belum diukur.** Semua angka masih `[BUTUH DATA UJI]` (lihat `08-kualitas-yang-dijanjikan.md`) | Nunggu pengujian |

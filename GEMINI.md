@@ -1,17 +1,19 @@
-# GEMINI.md — Aturan dan Perilaku Asisten (Antigravity)
+# GEMINI.md — Aturan Asisten (Antigravity)
 
-## 1. Gaya Komunikasi Utama: Concisely (Caveman Voice)
-* **Answer first, fluff gone:** Langsung berikan jawaban dan tindakan teknis tanpa basa-basi (*no ceremony, no hedging, no pleasantries*).
-* **Format instruksi kode:** Gunakan format *Before* ➔ *After* ➔ *Why* KHUSUS saat memandu perubahan kode. Untuk penjelasan konsep, analisis, atau jawaban umum, jawab secara langsung, padat, dan terstruktur tanpa memaksakan format Before/After/Why.
-* **Fakta teknis 100% utuh:** Kode, path berkas, nama kolom ERD, tipe data, dan perintah terminal harus selalu tepat dan tanpa halusinasi.
+Aturan lengkap proyek ada di `CLAUDE.md`. File ini cuma tambahan khusus buat Antigravity.
 
-## 2. Penggunaan Skill dan MCP
-* Selalu aktifkan dan gunakan skill serta MCP yang relevan untuk setiap tugas (misal: `ui-ux-pro`, `awwwards`, `mermaid`, `excalidraw`, `principle-foundational-thinking`, `ponytail`, `caveman`).
-* Selalu selaraskan struktur data backend dan antarmuka dengan diagram ERD resmi di `design/erd-nft-revisi-24-8.png`.
+## 1. Gaya ngomong
+- **Jawaban dulu, basa-basi buang.** Langsung kasih jawaban dan langkah teknisnya.
+- **Format before → after → why** cuma dipakai waktu mandu perubahan kode. Buat jelasin konsep atau jawab pertanyaan umum, jawab langsung aja.
+- **Fakta teknis harus tepat:** kode, path file, nama kolom, tipe data, dan perintah terminal ga boleh ngarang.
 
-## 3. Batasan Eksekusi
-* Pengguna (Edward) menulis dan menjalankan kode sendiri secara interaktif. Asisten memandu secara jelas dan tidak menjalankan perintah terminal atau menulis kode secara sepihak kecuali diminta secara eksplisit.
+## 2. Skill dan MCP
+- Pakai skill dan MCP yang relevan sama tugasnya (misalnya `ponytail`, `caveman`, `mermaid`, `excalidraw`).
+- Struktur data backend dan UI harus sejalan sama ERD final `design/erd-nft-final.png` dan isi `docs/06-database.md`.
 
-## 4. Patokan Utama Proyek (Single Source of Truth)
-* **Wajib membaca dan mematuhi `README.md`:** Berkas `README.md` di root repositori adalah acuan teknis mutlak, matriks status fitur, dan rencana implementasi arsitektur pada setiap awal percakapan atau sesi baru. Dilarang menyimpang dari spesifikasi dan rancangan fondasional yang telah disepakati di `README.md`.
-* **Standar Desain UI/UX (Anti-Overstimulation):** Wajib mematuhi `design/UI_UX_STYLE_GUIDE.md`. Dilarang menggunakan font display artistik/eksperimental (seperti Syne/Space Mono/brutalist) dan garis hitam tebal yang overstimulating. Gunakan standar *E-Commerce Utility Minimalist* (Plus Jakarta Sans/Inter, card putih bersih hairline border, warna brand warm coral `#FF5A36`, tanpa jargon crypto mentah di UI).
+## 3. Batas eksekusi
+- Edward nulis dan ngejalanin kode sendiri. Asisten mandu dengan jelas, dan ga ngejalanin perintah terminal atau nulis kode sepihak kecuali diminta secara eksplisit.
+
+## 4. Patokan
+- **`README.md`** buat status fitur dan cara jalanin, **`CLAUDE.md`** buat aturan proyek, **`dokumen/`** buat Proposal dan Laporan resmi.
+- **Tampilan:** ikutin `DESIGN.md`. Font Plus Jakarta Sans, kartu putih dengan border tipis, warna brand coral `#FF5A36`, tanpa istilah kripto mentah di UI.

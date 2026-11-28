@@ -1,88 +1,73 @@
-# 01. Cara Kerja Sistem
+# 01 — Cara Kerja Sistem
 
-## Arsitektur Sistem
+## Tiga bagian utama
 
-Sistem terdiri dari tiga lapisan utama dengan batas tanggung jawab yang tegas: antarmuka web, server API, dan smart contract blockchain. Aturan integritas kuota, penguncian harga, dan otorisasi pemindahan tiket ditegakkan langsung oleh smart contract di level blockchain agar tidak dapat diubah oleh pihak mana pun, termasuk pengelola sistem.
+Bayangin sistem ini kayak toko tiket:
+
+- **Frontend (Next.js)** itu etalasenya. Tempat orang lihat event, daftar, bayar, dan buka tiketnya.
+- **Backend (NestJS)** itu kasir sekaligus gudang. Dia yang ngecek pembayaran, nyimpen data akun, dan nyuruh blockchain nyetak tiket.
+- **Smart contract (Sepolia)** itu notaris. Dia yang nyatet siapa pemilik tiket, dan aturannya ga bisa diubah siapa pun, termasuk sama kasirnya.
+
+Kenapa aturan penting (kuota, harga awal, jalur pindah tangan) ditaruh di smart contract, bukan di backend? Karena kalau server kita dibobol, aturan itu tetap jalan. Penyerang bisa ngacak-ngacak database, tapi ga bisa nyuruh kontrak naikin harga resale.
 
 ```mermaid
-graph TB
-    subgraph ClientLayer ["1. Lapisan Pengguna & Klien"]
-        User["Pengguna (Browser / HP)"]
-        Passkey["Passkey WebAuthn (Kunci P-256)"]
-        NextClient["Frontend Next.js (App Router)"]
-        User -->|Interaksi UI| NextClient
-        User -->|Sentuhan Biometrik| Passkey
-    end
-
-    subgraph SecurityGate ["2. Keamanan & Verifikasi Bot"]
-        Turnstile["Cloudflare Turnstile (Anti-Bot Shield)"]
-        NextClient -->|Validasi Manusia| Turnstile
-    end
-
-    subgraph ServerLayer ["3. Lapisan Server & API Backend"]
-        NestServer["Backend NestJS (API & Controller)"]
-        MySQL[(Database MySQL Off-Chain)]
-        Signer["Backend System Signer (EIP-712)"]
-        
-        NextClient -->|Request REST / JSON| NestServer
-        NestServer -->|Simpan Akun, Pesanan, KYC| MySQL
-        NestServer -->|Generate Stempel Otorisasi| Signer
-    end
-
-    subgraph ExternalServices ["4. Layanan Eksternal & Gateway"]
-        Midtrans["Midtrans Payment Gateway (Simulasi Fiat)"]
-        Pinata["Pinata IPFS (Penyimpanan Metadata & Gambar)"]
-        ZeroDev["ZeroDev Bundler & Paymaster (ERC-4337)"]
-
-        NextClient -->|Pembayaran Snap| Midtrans
-        Midtrans -->|Webhook Pembayaran Lunas| NestServer
-        NestServer -->|Unggah Metadata JSON| Pinata
-        NestServer -->|Sponsori Gas Transaksi| ZeroDev
-    end
-
-    subgraph BlockchainLayer ["5. Lapisan Blockchain (Sepolia Ethereum)"]
-        TicketContract["TicketContract (ERC-721 NFTix)\n- Kuota per Kategori\n- Kunci originalPrice\n- Validasi EIP-712 & Hash NIK"]
-        MarketContract["MarketplaceContract (Resale Resmi)\n- Allowlist Resmi\n- Lock Harga Resale = originalPrice"]
-        SmartAccount["User Smart Account (Kernel v3)"]
-
-        ZeroDev -->|Relay UserOp| SmartAccount
-        SmartAccount -->|Eksekusi Transaksi| TicketContract
-        MarketContract -->|Allowlist Transfer| TicketContract
-        NestServer -->|Query Data On-Chain| TicketContract
-    end
+graph LR
+    User["Pengguna (browser / HP)"] --> FE["Frontend Next.js"]
+    FE -->|"cek manusia"| TS["Cloudflare Turnstile"]
+    FE -->|"hitung alamat dompet dari passkey"| ZD["ZeroDev SDK"]
+    FE -->|"REST + x-internal-key"| BE["Backend NestJS"]
+    FE -->|"popup bayar"| MT["Midtrans Snap"]
+    MT -->|"webhook lunas"| BE
+    BE --> DB[("MySQL")]
+    BE -->|"upload gambar + metadata"| PN["Pinata IPFS"]
+    BE -->|"wallet admin kirim transaksi (Alchemy RPC)"| TC["TicketContract"]
+    BE --> MC["MarketplaceContract"]
+    MC -->|"satu-satunya jalur transfer"| TC
 ```
 
-## Pembagian Tanggung Jawab Komponen
+## Siapa ngerjain apa
 
-| Komponen | Tanggung Jawab Utama | Batasan Keamanan |
+| Bagian | Tugasnya | Yang ga boleh dia lakuin |
 |---|---|---|
-| **Frontend (Next.js)** | Menyajikan antarmuka pengguna, menangani input, memicu autentikasi passkey, dan menampilkan Snap Midtrans. | Tidak menyimpan private key atau secret token. Semua validasi bisnis diverifikasi ulang di server. |
-| **Backend (NestJS)** | Mengelola autentikasi pengguna, memverifikasi webhook pembayaran Midtrans, mengunggah metadata ke IPFS, menandatangani stempel EIP-712, dan mencatat transaksi ke MySQL. | Tidak dapat mengubah kuota tiket atau harga asli yang sudah tercatat di blockchain. |
-| **Smart Contract (Solidity)** | Mencetak tiket NFT (`ERC721`), membatasi kuota kategori, mengunci `originalPrice`, membatasi pembelian per dompet (`maxPerWallet`), dan menegakkan jalur transfer via allowlist. | Tidak menyimpan data sensitif seperti nomor identitas mentah, kata sandi, atau data pembayaran fiat. |
+| Frontend | Nampilin halaman, minta passkey, munculin widget Turnstile dan popup Midtrans, bikin QR tiket | Nyimpen kunci rahasia. Semua cek penting diulang di backend |
+| Backend | Akun dan OTP, hash NIK, cek Turnstile, terima webhook Midtrans, tanda tangan izin cetak (EIP-712), kirim semua transaksi on-chain pakai wallet admin, upload ke Pinata | Ngubah kuota atau harga awal yang udah tercatat di kontrak |
+| Smart contract | Nyetak NFT, jaga kuota dan `maxPerWallet`, kunci `originalPrice`, tolak transfer di luar marketplace, tandai tiket terpakai | Nyimpen data pribadi. Yang ada cuma hash NIK |
 
-## Integrasi Layanan Pihak Ketiga
+Pintu backend dijaga `InternalApiGuard`. Semua endpoint cuma bisa dipanggil server Next.js yang bawa header `x-internal-key`. Pengecualiannya cuma webhook Midtrans, yang dicek pakai tanda tangan SHA-512 dari Midtrans.
 
-| Layanan | Peran Sistem | Protokol Komunikasi |
+## Siapa yang bayar gas?
+
+Semua transaksi on-chain (bikin event, cetak tiket, daftar identitas, resale, tandai terpakai) dikirim backend pakai **wallet admin** (`ADMIN_PRIVATE_KEY`). Pengguna ga pernah ngirim transaksi sendiri dan ga butuh ETH.
+
+Gasnya dibiayai dari biaya admin yang ikut dibayar pembeli: **Rp5.000 + 2,5% dari harga tiket**.
+
+Dompet pengguna (smart account dari passkey) cuma jadi **alamat pemilik tiket**. Kontrak dompetnya sendiri ga pernah di-deploy, karena memang ga perlu ngirim transaksi.
+
+## Data disimpan di mana
+
+| Tempat | Isinya | Sifatnya |
 |---|---|---|
-| **Midtrans Sandbox** | Memproses transaksi pembayaran rupiah secara simulasi dan mengirim konfirmasi lunas ke backend. | REST API dan Webhook HTTP dengan validasi signature SHA-512. |
-| **Pinata (IPFS)** | Menyimpan metadata tiket dan berkas gambar secara terdesentralisasi menggunakan content identifier (CID). | HTTP IPFS Pinning API. |
-| **ZeroDev** | Menyediakan infrastruktur Account Abstraction ERC-4337, mengorkestrasi pembuatan smart account, dan mensponsori biaya gas melalui Paymaster. | JSON-RPC ERC-4337 Bundler dan Paymaster RPC. |
-| **Cloudflare Turnstile** | Memvalidasi bahwa permintaan pembelian tiket berasal dari interaksi manusia nyata, bukan bot otomatis. | Client-side widget token dan verifikasi server-side via `/siteverify`. |
+| Blockchain (Sepolia) | Pemilik tiket, harga awal, status terpakai, kuota, jumlah beli per dompet, hash NIK, status listing resale | Permanen, publik, jadi sumber kebenaran |
+| MySQL | Akun, password (bcrypt), passkey, hash NIK, event, order, listing resale, cache tiket | Privat, cepat dibaca |
+| IPFS (Pinata) | Gambar tiket dan metadata JSON (nama event, venue, tanggal, kategori) | Alamatnya sidik jari isi file, jadi ketahuan kalau diganti |
 
-## Strategi Distribusi Penyimpanan Data
+Kalau MySQL dan blockchain beda pendapat, yang dipercaya blockchain. MySQL cuma salinan biar halaman cepat kebuka.
 
-| Lokasi Penyimpanan | Jenis Data yang Disimpan | Karakteristik Penyimpanan |
-|---|---|---|
-| **Blockchain (Sepolia)** | Hak milik tiket (NFT token ID), kuota event, harga beli awal (`originalPrice`), status penggunaan tiket (`used`), dan hash NIK identitas (`bytes32`). | Permanen, immutable, transparan publik, dan menjadi sumber kebenaran utama (single source of truth). |
-| **Database MySQL** | Kredensial akun, data pelanggan, catatan KYC terlindungi, salinan cache tiket untuk query cepat, dan log notifikasi. | Terproteksi off-chain, relasional, memiliki performa baca tinggi, dan bersifat privat. |
-| **IPFS (Pinata)** | Berkas gambar poster acara dan dokumen metadata JSON (nama event, tanggal, deskripsi lokasi). | Terdesentralisasi, beralamat berbasis konten hash (CID), dan tahan perubahan. |
+## Aturan urutan: MySQL dulu, baru blockchain
 
-Prinsip integritas data menetapkan bahwa blockchain adalah sumber kebenaran mutlak. Database lokal bertindak sebagai indeks baca cepat (read-cache). Jika terdapat perbedaan antara status di database lokal dan status on-chain, keputusan sistem selalu mengacu pada data blockchain.
+Ini aturan dari dosen pembimbing. Setiap proses yang nyentuh blockchain jalannya begini:
 
-## Lima Aturan Integritas Sistem
+1. Tulis dulu ke MySQL dengan status "pending" (misalnya order `minting`, event `PENDING`, listing `PENDING`).
+2. Kirim transaksi ke Sepolia.
+3. Tunggu struk transaksinya (`receipt.status`).
+4. Kalau sukses, status diubah jadi final. Kalau gagal, ditandai `FAILED` atau dikembalikan (misalnya refund).
 
-1. **Arsitektur Single Contract multi-event**: Seluruh event dikelola oleh satu instansiasi `TicketContract` dengan pembedaan berbasis nomor unik `eventId`, meminimalkan biaya deployment dan menyederhanakan audit.
-2. **Transfer terproteksi via Allowlist**: Tiket NFT menolak transfer peer-to-peer langsung di luar kontrak resmi. Pemindahan hak milik hanya dapat dieksekusi melalui `MarketplaceContract`.
-3. **Penguncian harga jual kembali**: Parameter `originalPrice` dikunci secara permanen pada memori on-chain saat tiket dicetak, mencegah spekulasi harga dan praktik calo tiket.
-4. **Otorisasi pencetakan berbasis EIP-712**: Fungsi pencetakan on-chain mewajibkan bukti tanda tangan digital terstruktur dari `systemSigner` backend untuk mencegah eksploitasi bypass antarmuka web.
-5. **Autentikasi akun pintar berbasis passkey**: Kunci privat pengguna diamankan pada modul perangkat keras biometrik (Secure Enclave / TPM) melalui standar WebAuthn, mengeliminasi kebutuhan pencatatan manual seed phrase bagi pengguna awam.
+Jadi ga ada transaksi on-chain yang "hilang jejak" di database.
+
+## Lima aturan yang dipegang kontrak
+
+1. **Satu kontrak buat semua event.** Event dibedain pakai `eventId`. Lebih hemat dan lebih gampang diaudit daripada satu kontrak per event.
+2. **Transfer cuma lewat marketplace.** `_update` nolak perpindahan NFT yang ga dipanggil `MarketplaceContract`.
+3. **Harga resale = harga awal.** `originalPrice` dikunci waktu tiket dicetak dan marketplace selalu baca dari situ.
+4. **Cetak tiket harus ada izin dari backend.** `mintTicket` cuma jalan kalau ada tanda tangan EIP-712 dari `systemSigner`, dan tiap tanda tangan cuma bisa dipakai sekali (nonce).
+5. **Batas per dompet.** Satu dompet maksimal `maxPerWallet` tiket per event, termasuk tiket hasil beli resale.

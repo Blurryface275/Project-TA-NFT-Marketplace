@@ -1,30 +1,25 @@
-# Alamat Kontrak dan Infrastruktur
+# Alamat Kontrak
 
-> **Berkas kerja — tidak masuk buku.** Diisi saat deploy (Fase D) dan hosting
-> (Fase G). **Jangan menaruh kunci pribadi atau API key di sini** — itu
-> tempatnya di `.env` (yang sudah di-gitignore).
+> Catatan kerja, ga masuk buku. **Jangan taruh private key atau API key di sini**, tempatnya di `.env`.
+> Kalau kontrak di-deploy ulang, update tabel ini.
 
-## Sepolia Testnet
+## Sepolia Testnet (Chain ID 11155111)
 
-| Hal | Nilai | Tanggal |
-|---|---|---|
-| Alamat `TicketContract` | `[BELUM DEPLOY]` | — |
-| Alamat `MarketplaceContract` | `[BELUM DEPLOY]` | — |
-| Alamat `systemSigner` (dompet server) | `[BELUM]` | — |
-| Transaksi `setMarketplace` | `[BELUM]` | — |
-| Transaksi `setSystemSigner` | `[BELUM]` | — |
-| Event seed (`eventId`, kategori) | `[BELUM]` | — |
-| **Bukti sponsor gas** — hash transaksi tersponsori pertama (dari percobaan passkey atau dari backend, sesuai keputusan "siapa pengirim transaksi") | `[BELUM]` | — |
-| Alamat smart account hasil percobaan passkey (bila ada) | `[BELUM]` | — |
-| Verifikasi kode di Etherscan Sepolia | `[BELUM]` | — |
+| Apa | Alamat |
+|---|---|
+| `TicketContract` | [`0x189638720efc19bdb1207bc973060355cf0913f0`](https://sepolia.etherscan.io/address/0x189638720efc19bdb1207bc973060355cf0913f0) |
+| `MarketplaceContract` | [`0x7ee8a72b86a0a388214d88c83f547fc3e8223de4`](https://sepolia.etherscan.io/address/0x7ee8a72b86a0a388214d88c83f547fc3e8223de4) |
+| Wallet admin (pengirim transaksi, `systemSigner`, relayer marketplace, organizer on-chain) | [`0x8C2CF82F28567478eE12d2fDE1bF6E7304D1e0DA`](https://sepolia.etherscan.io/address/0x8C2CF82F28567478eE12d2fDE1bF6E7304D1e0DA) |
 
-## Layanan luar
+Sumbernya `backend/.env` per 28 November 2026.
 
-| Layanan | Keterangan | Status |
-|---|---|---|
-| ZeroDev | Project untuk Sepolia (id ada di `.env` / dasbor ZeroDev). Gas policy diaktifkan di dasbor 2 Sep | **Belum terbukti** — bukti = baris "bukti sponsor gas" di atas |
-| Alchemy | `[BELUM DIBUAT]` | — |
-| Midtrans sandbox | `[BELUM ADA JEJAK AKUN]` — buat sebelum backend | — |
-| Pinata | `[BELUM ADA JEJAK AKUN]` — buat sebelum backend | — |
-| Cloudflare Turnstile | `[BELUM]` (boleh dipotong, `TASKS.md` bagian "boleh dipotong") | — |
-| Hosting publik | `[BELUM DIPUTUSKAN]` — batas 10 Sep | — |
+## Layanan luar yang dipakai
+
+| Layanan | Dipakai buat |
+|---|---|
+| Alchemy | RPC Sepolia buat backend |
+| ZeroDev | Ngitung alamat smart account dari passkey (dompetnya ga di-deploy) |
+| Midtrans Sandbox | Pembayaran simulasi |
+| Pinata | Simpan gambar dan metadata tiket di IPFS |
+| Cloudflare Turnstile | Saring bot waktu beli tiket |
+| SMTP (Mailtrap) | Kirim kode OTP verifikasi email |

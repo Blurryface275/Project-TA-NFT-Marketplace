@@ -1,87 +1,83 @@
 # 09 — Pengujian
 
-## Perumpamaan: uji rem, bukan cuma uji gas
+## Uji rem, bukan cuma uji gas
 
 Mobil yang "bisa jalan" belum tentu aman. Yang penting: **bisa berhenti**.
-Sistem ini pun begitu — yang membuktikan nilainya bukan "tiket bisa dicetak",
-melainkan "tiket palsu **tidak bisa** dicetak, harga calo **tidak bisa**
-dipasang, tiket **tidak bisa** diselundupkan lewat pintu belakang". Skenario
-"harus gagal" sama pentingnya dengan "harus berhasil".
+
+Sistem ini juga gitu. Yang ngebuktiin nilainya bukan "tiket bisa dicetak", tapi "tiket palsu **ga bisa** dicetak, harga calo **ga bisa** dipasang, tiket **ga bisa** diselundupin lewat pintu belakang". Skenario "harus gagal" sama pentingnya dengan "harus berhasil".
 
 ## Dua jenis pengujian
 
 | | Verifikasi | Validasi |
 |---|---|---|
-| Pertanyaannya | Apakah dibangun **dengan benar**? | Apakah **orang bisa memakainya**? |
-| Caranya | Tes otomatis, uji keamanan, pengukuran | Orang sungguhan mencoba, lalu mengisi kuesioner |
-| Kapan | Sepanjang pengerjaan; dikumpulkan Oktober | 19 September |
+| Pertanyaannya | Udah dibangun **dengan benar**? | Orang **bisa makenya**? |
+| Caranya | Test otomatis, uji keamanan, pengukuran | Orang beneran nyoba, lalu isi kuesioner SUS |
 
-## Yang terkunci di metodologi skripsi (tidak boleh dipotong)
+## Yang wajib ada (dari metodologi Proposal)
 
-1. Uji fungsional **tiga alur utama**: daftar, beli, jual ulang.
-2. Uji keamanan: percobaan **memindahkan tiket di luar loket resmi** — harus gagal.
-3. Uji keamanan: percobaan **melanggar harga terkunci** — harus gagal.
+1. Uji fungsional **tiga alur utama**: daftar, beli, jual lagi. Ditambah cek tiket di gerbang.
+2. Uji keamanan: coba **mindahin tiket di luar marketplace**, harus gagal.
+3. Uji keamanan: coba **ngelanggar harga terkunci**, harus gagal.
 4. **Bukti kepemilikan** NFT lewat blockchain.
-5. **Biaya gas** tiap fungsi.
-6. **Waktu konfirmasi** pencetakan tiket.
-7. Pengujian **subjek nyata** dengan skenario pembelian.
-8. **Kuesioner SUS** (kemudahan penggunaan).
+5. **Gas** tiap fungsi kontrak.
+6. **Waktu konfirmasi** cetak tiket.
+7. Uji ke **pengguna beneran** pakai skenario pembelian.
+8. **Kuesioner SUS**.
 
-## Tingkatan pengujian
+## Test otomatis yang udah ada
 
-**1. Tes per fungsi smart contract (Foundry) — wajib, sejak hari pertama.**
-Tiap fungsi: satu tes jalur sukses + satu tes untuk setiap alasan penolakan.
-Status: **baru dimulai** untuk `createEvent`, `addCategory`, `setSalesOpen`
-(berkas `contracts/test/TicketContract.t.sol`, lokal). Perhatikan: fungsi
-pemilik-saja menolak dengan pesan milik OpenZeppelin
-(`OwnableUnauthorizedAccount`), bukan pesan kontrak sendiri; dan `block.timestamp`
-di tes harus diatur dulu (`vm.warp`) supaya kasus "event sudah lewat"
-benar-benar teruji.
+**Kontrak (Foundry) — 44 test, `contracts/test/`**
 
-**2. Tes per titik layanan server (API) — wajib, seiring kode.** Belum ada
-(server belum dibuat).
+- `TicketContract.t.sol` (33 test): bikin event dan kategori (termasuk semua alasan ditolak), buka-tutup penjualan, set marketplace dan `systemSigner`, cetak dengan tanda tangan EIP-712 (tanda tangan salah, nonce dipakai ulang, `systemSigner` belum diset, lewat `maxPerWallet`), dan `registerIdentity`.
+- `MarketplaceContract.t.sol` (11 test): transfer langsung di luar marketplace ditolak, marketplace otomatis diizinkan, harga listing = `originalPrice`, bukan relayer / bukan pemilik / event lewat ditolak, `executeResale` sukses dan update `walletPurchases`, tiket yang dipakai selama di-list ga bisa dijual, pembeli lewat `maxPerWallet` ditolak, batal listing, dan cetak sebelum jam flash sale ditolak.
 
-**3. Uji fungsional per alur.** Tiga alur utama dijalankan ujung ke ujung di
-Sepolia. 🔶 Cara mendokumentasikannya masih dibahas (14 September): otomatis
-penuh, atau manual bertabel (langkah → hasil harapan → hasil nyata +
-tangkapan layar + hash transaksi). Arah yang disarankan: manual bertabel,
-diperkuat lampiran hasil tes otomatis tingkat 1–2.
+Yang **belum** ada test-nya: `markUsed` (tiket dipakai dua kali, yang manggil bukan pemilik/organizer) dan kuota kategori habis (`QuotaExceeded`). Dua ini sebaiknya ditambah sebelum Bab 6.
 
-**4. Uji keamanan di Sepolia, dengan bukti hash transaksi.** Transfer
-langsung antar dompet → ditolak. Jual ulang dengan harga selain harga asli →
-ditolak. Kepemilikan dibuktikan dengan kueri ke blockchain.
+**Backend (Jest) — `backend/src/**/*.spec.ts`**
 
-**5. Pengukuran.** Gas per fungsi (dari laporan Foundry dan transaksi nyata),
-waktu dari "lunas" sampai tiket tercetak (catat sejak awal di server —
-datanya gratis), dan angka-angka lain di `08-kualitas-yang-dijanjikan.md`.
-Jumlah sampel disepakati dengan pembimbing.
+- `auth.service.spec.ts`: daftar, login, OTP, aktivasi dompet.
+- `tickets.service.spec.ts`: bikin tagihan, webhook, cetak, refund, resale, cek di gerbang.
+- `events.service.spec.ts`: bikin event, alur status `chain_status`.
+- `internal-api-guard.spec.ts`, `nik-hash.spec.ts`, `tickets.controller.spec.ts`.
 
-**6. Kuesioner SUS, 19 September.** Responden mencoba skenario **pembelian**
-di alamat produksi, lalu mengisi 10 pertanyaan standar SUS. Pakai adaptasi
-Bahasa Indonesia yang sumbernya jelas — jangan menerjemahkan sendiri. Catatan
-teknis: passkey terikat domain, jadi responden **mendaftar langsung di
-domain produksi**; selama responden aktif, kode **tidak diubah** kecuali
-rusak fatal.
+**Frontend** — `frontend/tests/auth-and-backend.test.ts` (`node --test`): auth dan panggilan ke backend.
 
-## Cara menjalankan tes kontrak
+## Cara jalanin
 
-Dari Git Bash (Foundry ada di `~/.foundry/bin`):
-
-```
+```bash
+# kontrak (dari Git Bash, Foundry ada di ~/.foundry/bin)
 cd contracts
-forge test          # semua tes
-forge test -vvv     # dengan rincian saat gagal
-forge snapshot      # catat gas per tes
+forge test               # semua test
+forge test -vvv          # dengan detail kalau gagal
+forge test --gas-report  # laporan gas per fungsi
+forge snapshot           # simpan gas per test ke .gas-snapshot
+
+# backend
+cd backend
+npm test
+
+# frontend
+cd frontend
+npm test
 ```
 
-## Ke mana hasilnya ditulis
+## Uji di Sepolia (bukti buat Bab 6)
 
-Setelah ada hasilnya — bukan sebelumnya:
+Test lokal belum cukup. Buat buku, tiap uji keamanan juga dijalanin di Sepolia dan **hash transaksinya dicatat**:
 
-| Berkas (akan dibuat) | Isi |
+| Uji | Hasil yang diharapkan |
 |---|---|
-| `30-rencana-pengujian.md` | Skenario per alur, daftar uji keamanan, rencana ukur, instrumen SUS — ditulis setelah metode dokumentasi diputuskan |
-| `31-hasil-uji-fungsional.md` | Hasil per skenario |
-| `32-hasil-uji-keamanan.md` | Bukti transaksi yang ditolak |
-| `33-hasil-gas-dan-waktu.md` | Tabel pengukuran |
-| `34-hasil-kuesioner-sus.md` | Skor per responden, rata-rata, tafsirnya |
+| `transferFrom` langsung dari dompet pemilik ke dompet lain | Revert `TransferNotAllowed` |
+| Pasang listing dengan harga lain | Ga mungkin, `listTicket` ga punya parameter harga. Harga di listing = `originalPrice` |
+| `mintTicket` tanpa tanda tangan backend / tanda tangan dipakai ulang | Revert `InvalidSignature` / `NonceAlreadyUsed` |
+| Beli melebihi `maxPerWallet` | Revert `MaxPerWalletExceeded` (dan ditolak backend sebelum bayar) |
+| Scan tiket yang udah dipakai | Ditolak, `TicketAlreadyUsed` |
+| Scan pakai NIK orang lain | Ditolak, hash ga cocok |
+
+Format dokumentasi yang disarankan: tabel manual per skenario (langkah → hasil yang diharapkan → hasil nyata + screenshot + hash transaksi), ditambah lampiran hasil test otomatis.
+
+## Kuesioner SUS
+
+Responden nyoba skenario pembelian, terus ngisi 10 pertanyaan standar SUS. Pakai terjemahan bahasa Indonesia yang sumbernya jelas, jangan nerjemahin sendiri.
+
+Catatan teknis: passkey terikat ke domain. Akun yang dibikin di `localhost` ga bisa dipakai di domain lain, jadi responden harus daftar langsung di alamat yang dipakai waktu uji.

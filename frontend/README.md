@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Frontend (Next.js)
 
-## Getting Started
+Tampilan web sistem tiket NFT. Next.js 16 (App Router) + TypeScript + Tailwind. Ngobrol ke backend lewat Server Actions, jadi `INTERNAL_API_KEY` ga pernah nyampe ke browser.
 
-First, run the development server:
+## Jalanin
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev          # http://localhost:3000
+npm run dev:https    # HTTPS lokal, buat coba passkey dari HP di jaringan yang sama
+npm test             # test auth + panggilan backend
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Isi `.env.local` dulu. Daftar variabelnya ada di `README.md` root.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Halaman
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Route | Isinya | Buat siapa |
+|---|---|---|
+| `/` | Beranda: banner + katalog event | Semua |
+| `/signup` | Daftar (nama, email, password, NIK) + OTP | Tamu |
+| `/login` | Login email + password | Tamu |
+| `/dashboard` | Halaman utama setelah login (beda isi buat pembeli dan organizer) | Login |
+| `/dashboard/buy` | Pilih event dan kategori, aktivasi dompet, bayar | Pembeli |
+| `/dashboard/flash-sale` | Hitung mundur flash sale | Pembeli |
+| `/dashboard/orders` | Riwayat pesanan | Pembeli |
+| `/dashboard/tickets` | Tiket saya + QR dinamis, jual lagi | Pembeli |
+| `/dashboard/resale`, `/dashboard/resale/[id]` | Daftar dan detail tiket resale | Pembeli |
+| `/dashboard/admin/events/new` | Bikin event baru | Organizer |
+| `/dashboard/organizer/events/[id]` | Statistik satu event | Organizer |
+| `/dashboard/verify` | Scanner gerbang (kamera + manual) | Organizer |
 
-## Learn More
+## Folder penting
 
-To learn more about Next.js, take a look at the following resources:
+| Folder | Isinya |
+|---|---|
+| `src/lib/backend.ts` | `backendFetch`, semua panggilan ke backend lewat sini |
+| `src/lib/session.ts`, `jwt.ts` | Sesi cookie terenkripsi (`SESSION_SECRET`) |
+| `src/lib/passkey.ts` | Bikin passkey dan hitung alamat dompet pakai ZeroDev |
+| `src/components/` | Navbar, tombol dompet, komponen UI dasar |
+| `tests/` | Test `node --test` |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Panduan tampilan ada di `DESIGN.md` root.

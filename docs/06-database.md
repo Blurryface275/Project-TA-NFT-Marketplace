@@ -1,207 +1,94 @@
-# 06. Arsitektur basis data relasional
+# 06 — Database
 
-Dokumen ini menjelaskan struktur basis data relasional MySQL yang digunakan backend NestJS untuk mengelola data akun, kredensial, katalog acara, sesi flash sale, transaksi pesanan, notifikasi, dan cache pembacaan tiket off-chain sesuai batasan ruang lingkup tugas akhir.
+Database-nya MySQL, diakses lewat TypeORM dari backend. Gambar ERD resminya ada di `design/erd-nft-final.png`.
 
----
+Prinsipnya: **blockchain itu sumber kebenaran, MySQL itu catatan kerja dan salinan.** Data yang ada di dua tempat (misalnya pemilik tiket) dipercaya yang di blockchain.
 
-## Diagram hubungan antar entitas
-
-Struktur tabel memisahkan autentikasi akun dari profil pelanggan, kredensial passkey, verifikasi identitas, katalog tiket, modul flash sale, riwayat transaksi, dan sistem notifikasi.
+## Hubungan antar tabel
 
 ```mermaid
 erDiagram
-    USERS ||--o| CUSTOMERS : "memiliki profil"
-    USERS ||--o| ORGANIZERS : "memiliki profil"
-    USERS ||--o| ADMINS : "memiliki profil"
-    USERS ||--o{ PASSKEY_CREDENTIALS : "mendaftarkan"
-    USERS ||--o| KYC_RECORDS : "memverifikasi"
-    USERS ||--o{ LOGIN_HISTORY : "mencatat sesi"
-    USERS ||--o{ NOTIFICATIONS : "menerima"
-
-    ORGANIZERS ||--o{ EVENTS : "menyelenggarakan"
-    EVENTS ||--o{ TICKET_CATEGORIES : "memiliki"
-    EVENTS ||--o{ FLASH_SALES : "menjadwalkan"
-    
-    FLASH_SALES ||--o{ FLASH_SALE_PHASES : "terdiri dari"
-    FLASH_SALES ||--o{ FLASH_SALE_REMINDERS : "didaftarkan oleh"
-    USERS ||--o{ FLASH_SALE_REMINDERS : "meminta pengingat"
-
-    CUSTOMERS ||--o{ ORDERS : "melakukan"
-    ORDERS ||--o{ TICKET_CACHE : "menghasilkan"
-    TICKET_CATEGORIES ||--o{ ORDERS : "dipesan pada"
-
-    CUSTOMERS ||--o{ RESALE_LISTINGS : "menjual"
-    RESALE_LISTINGS ||--o| CUSTOMERS : "dibeli oleh"
-    CUSTOMERS ||--o{ SELLER_BANK_ACCOUNTS : "mendaftarkan rekening"
-
-    USERS {
-        int id PK
-        string email UK
-        string password_hash
-        string display_name
-        string role
-        datetime created_at
-    }
-
-    CUSTOMERS {
-        int id PK
-        int user_id FK
-        string wallet_address UK
-        datetime created_at
-    }
-
-    PASSKEY_CREDENTIALS {
-        int id PK
-        int user_id FK
-        string credential_id UK
-        string pub_x
-        string pub_y
-        int counter
-        datetime created_at
-    }
-
-    KYC_RECORDS {
-        int id PK
-        int user_id FK
-        string full_name
-        string id_number_hash UK
-        string status
-        datetime verified_at
-    }
-
-    LOGIN_HISTORY {
-        int id PK
-        int user_id FK
-        string ip_address_hash
-        string user_agent
-        datetime login_at
-    }
-
-    NOTIFICATIONS {
-        int id PK
-        int user_id FK
-        string title
-        string message
-        string notification_type
-        boolean is_read
-        datetime created_at
-    }
-
-    EVENTS {
-        int id PK
-        int organizer_id FK
-        int onchain_event_id UK
-        string title
-        datetime event_date
-        string location
-        string ipfs_metadata_cid
-        string banner_image_url
-        string status
-    }
-
-    TICKET_CATEGORIES {
-        int id PK
-        int event_id FK
-        int onchain_category_id
-        string category_name
-        decimal price
-        int quota
-        int sold_count
-    }
-
-    FLASH_SALES {
-        int id PK
-        int event_id FK
-        datetime start_time
-        datetime end_time
-        string status
-        datetime created_at
-    }
-
-    FLASH_SALE_PHASES {
-        int id PK
-        int flash_sale_id FK
-        string phase_name
-        datetime start_time
-        datetime end_time
-        int max_quota
-    }
-
-    FLASH_SALE_REMINDERS {
-        int id PK
-        int user_id FK
-        int flash_sale_id FK
-        boolean is_sent
-        datetime created_at
-    }
-
-    ORDERS {
-        int id PK
-        int customer_id FK
-        int category_id FK
-        string midtrans_order_id UK
-        string midtrans_transaction_id
-        decimal gross_amount
-        string status
-        datetime expires_at
-        datetime paid_at
-    }
-
-    TICKET_CACHE {
-        int id PK
-        int onchain_token_id UK
-        int order_id FK
-        string current_owner_wallet
-        decimal original_price
-        boolean is_used
-        datetime last_synced_at
-    }
-
-    RESALE_LISTINGS {
-        int id PK
-        int onchain_token_id FK
-        int seller_customer_id FK
-        int buyer_customer_id FK
-        decimal locked_price
-        string status
-        datetime created_at
-        datetime sold_at
-    }
-
-    SELLER_BANK_ACCOUNTS {
-        int id PK
-        int customer_id FK
-        string bank_name
-        string account_number
-        string account_holder_name
-        datetime created_at
-    }
+    users ||--o| customers : "punya profil pembeli"
+    users ||--o| organizers : "punya profil organizer"
+    customers ||--o{ passkey_credentials : "punya"
+    customers ||--o{ orders : "bikin"
+    organizers ||--o{ events : "bikin"
+    events ||--o{ ticket_categories : "punya"
+    ticket_categories ||--o{ orders : "dipesan"
+    orders ||--o| ticket_cache : "menghasilkan"
+    events ||--o{ ticket_cache : "punya"
+    ticket_cache ||--o{ resale_listings : "dijual lagi"
 ```
 
----
+## Isi tiap tabel
 
-## Deskripsi entitas basis data
-
-| Nama tabel | Peran dan fungsi entitas | Kunci utama dan relasi |
+| Tabel | Kolom penting | Catatan |
 |---|---|---|
-| `users` | Menyimpan identitas akun dasar untuk autentikasi sistem web (email dan hash kata sandi). | PK: `id`, Unique: `email`. |
-| `customers` | Menyimpan atribut spesifik pembeli tiket dan tautan alamat smart account ERC-4337. | PK: `id`, FK: `user_id` menuju `users.id`. |
-| `passkey_credentials` | Menyimpan kunci publik P-256 (`pub_x`, `pub_y`) dan kredensial WebAuthn untuk autentikasi biometrik. | PK: `id`, FK: `user_id` menuju `users.id`. |
-| `kyc_records` | Menyimpan bukti verifikasi identitas fisik. Hanya menyimpan hash satu arah (`id_number_hash`) untuk mematuhi regulasi privasi. | PK: `id`, FK: `user_id` menuju `users.id`, Unique: `id_number_hash`. |
-| `login_history` | Mencatat riwayat sesi masuk pengguna untuk keperluan audit keamanan dan mitigasi anomali akses. | PK: `id`, FK: `user_id` menuju `users.id`. |
-| `notifications` | Menyimpan pesan notifikasi transaksi pengguna, meliputi status pembayaran, pencetakan tiket, hasil war tiket, dan penjualan resale. | PK: `id`, FK: `user_id` menuju `users.id`. |
-| `events` | Menyimpan katalog acara off-chain dan referensi `onchain_event_id` pada smart contract. | PK: `id`, Unique: `onchain_event_id`. |
-| `ticket_categories` | Menyimpan konfigurasi tier tiket, batas kuota, dan harga dasar. | PK: `id`, FK: `event_id` menuju `events.id`. |
-| `flash_sales` | Mengelola sesi penjualan cepat kuota terbatas beserta waktu mulai dan berakhir. | PK: `id`, FK: `event_id` menuju `events.id`. |
-| `flash_sale_phases` | Mengatur tahapan periode flash sale (tahap verifikasi pra-sesi dan tahap eksekusi pembelian kilat). | PK: `id`, FK: `flash_sale_id` menuju `flash_sales.id`. |
-| `flash_sale_reminders` | Mencatat permintaan pengingat jadwal flash sale dari pengguna sebelum penjualan dibuka. | PK: `id`, FK: `user_id` menuju `users.id`, FK: `flash_sale_id` menuju `flash_sales.id`. |
-| `orders` | Mencatat transaksi pembelian fiat, token Midtrans Snap, batas waktu pembayaran (`expires_at`), dan status pelunasan. | PK: `id`, Unique: `midtrans_order_id`. |
-| `ticket_cache` | Salinan lokal kepemilikan dan status tiket on-chain untuk mempercepat kueri baca antarmuka web. | PK: `id`, Unique: `onchain_token_id`. |
-| `resale_listings` | Mengelola data penawaran tiket pasar sekunder dengan harga terkunci setara harga beli awal. | PK: `id`, FK: `seller_customer_id`, FK: `buyer_customer_id`. |
-| `seller_bank_accounts` | Menyimpan data rekening bank penjual untuk penyaluran dana hasil penjualan tiket sekunder. | PK: `id`, FK: `customer_id` menuju `customers.id`. |
+| `users` | `name`, `email` (unik), `password` (bcrypt), `is_email_verified`, `email_verification_token`, `email_verification_expires` | Akun login, dipakai pembeli dan organizer |
+| `customers` | `wallet_address` (unik), `nik_hash` (unik), `identity_status`, `users_id` | Profil pembeli. Dompet masih kosong sebelum aktivasi |
+| `passkey_credentials` | `credential_id`, `public_key_x`, `public_key_y`, `counter`, `customers_id` | Kunci publik passkey. Ikut kehapus kalau customer dihapus |
+| `organizers` | `organization_name`, `status`, `users_id` | Diisi lewat seed. Belum punya entity TypeORM, backend baca pakai query SQL langsung |
+| `events` | `on_chain_event_id`, `event_name`, `start_date`, `venue_location`, `category`, `capacity`, `image_ipfs_cid`, `metadata_uri`, `max_per_wallet`, `sale_start_time`, `sale_end_time`, `chain_status`, `organizers_id` | Data lengkap event |
+| `ticket_categories` | `name`, `price`, `quota`, `events_id` | Kategori tiket (VIP, Festival, dll) |
+| `orders` | `amount`, `total_price`, `admin_fee`, `midtrans_transaction_id` (unik), `status`, `tx_hash`, `customers_id`, `ticket_categories_id` | Pesanan tiket reguler |
+| `ticket_cache` | `token_id`, `owner_wallet`, `original_price`, `used`, `seat_number`, `synced_at`, `events_id`, `orders_id` | Salinan data tiket dari blockchain biar halaman cepat |
+| `resale_listings` | `seller_wallet`, `locked_price`, `status`, `buyer_wallet`, `admin_fee`, `seller_fee`, `seller_proceeds`, `buyer_midtrans_transaction_id`, `locked_until`, `seller_notified_at`, `ticket_cache_token_id` | Tiket yang dijual lagi |
 
----
+NIK asli ga ada di tabel mana pun. Yang ada cuma `nik_hash`, hasil HMAC-SHA256 pakai `NIK_HASH_PEPPER`.
 
-## Batasan sinkronisasi data
+## Status-status penting
 
-Tabel `ticket_cache` berfungsi sebagai proyeksi baca (*read projection*). Validasi hak milik dan kelayakan penukaran tiket di lokasi acara selalu divalidasi langsung ke smart contract Sepolia secara on-chain (`TicketContract.ownerOf` dan `TicketContract.getTicket`), guna menjamin ketahanan terhadap inkonsistensi data lokal.
+Status ini yang bikin aturan "MySQL dulu, baru blockchain" bisa jalan.
+
+**`events.chain_status`**
+
+| Status | Artinya |
+|---|---|
+| `PENDING` | Udah tersimpan di MySQL, lagi didaftarin ke kontrak |
+| `ACTIVE` | Udah ada on-chain, tiketnya bisa dibeli |
+| `FAILED` | Gagal on-chain, bisa dicoba lagi lewat `POST /api/events/:id/retry-chain` |
+
+Katalog cuma nampilin event yang `ACTIVE`.
+
+**`customers.identity_status`**
+
+| Status | Artinya |
+|---|---|
+| `PENDING` | Dompet udah dibuat, hash NIK lagi didaftarin ke kontrak |
+| `ACTIVE` | Hash NIK udah tercatat on-chain |
+| `FAILED` | Gagal. Passkey dan dompet dihapus, pengguna aktivasi ulang |
+
+**`orders.status`**
+
+| Status | Artinya |
+|---|---|
+| `pending` | Tagihan Midtrans udah dibuat, nunggu dibayar |
+| `minting` | Udah bayar, transaksi cetak lagi dikirim |
+| `paid` | Tiket udah tercetak |
+| `failed` | Pembayaran gagal, atau refund gagal dan perlu diproses manual |
+| `cancelled` | Ga dibayar sampai kedaluwarsa |
+| `refunded` | Cetak gagal setelah bayar, uangnya dikembalikan |
+
+**`resale_listings.status`**
+
+| Status | Artinya |
+|---|---|
+| `PENDING` | Lagi didaftarin ke marketplace on-chain |
+| `ACTIVE` | Lagi dijual |
+| `LOCKED` | Lagi ditahan buat satu pembeli yang lagi bayar (sampai `locked_until`) |
+| `TRANSFERRING` | Udah dibayar, NFT lagi dipindah |
+| `SOLD` | Udah pindah ke pembeli |
+| `CANCELLING` | Lagi dibatalin on-chain |
+| `CANCELLED` | Batal, tiket tetap di penjual |
+| `FAILED` | Gagal on-chain |
+
+## Biar ga dobel dan ga rebutan
+
+- `midtrans_transaction_id` unik, jadi webhook yang dateng dua kali ga bikin order baru.
+- Waktu bikin order, baris customer dikunci dulu (*pessimistic lock*), biar dua klik beli barengan ga lolos dua-duanya.
+- Proses resale per tiket dijalanin satu-satu (`withTicketLock`), biar listing, batal, dan beli ga tabrakan.
+- Waktu cek tiket di gerbang, baris tiket dikunci sebelum diubah jadi terpakai.
+
+## Data awal
+
+`npm run db:seed` ngisi akun organizer, contoh event, dan kategori. `npm run db:fresh` buat ngosongin dulu lalu isi ulang.

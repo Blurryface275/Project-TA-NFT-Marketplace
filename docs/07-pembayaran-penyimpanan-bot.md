@@ -1,77 +1,64 @@
 # 07 — Pembayaran, Penyimpanan Gambar, dan Penyaring Bot
 
-Tiga layanan luar yang dipakai, masing-masing dengan satu tugas jelas.
+Ada empat layanan luar yang dipakai, masing-masing satu tugas.
 
-## Midtrans — kasir dengan uang mainan
+## Midtrans — kasir pakai uang mainan
 
-Proyek ini memakai **Midtrans sandbox**: pembayaran pura-pura, tapi alurnya
-sama persis dengan yang asli. Tidak ada uang sungguhan yang berpindah.
+Kita pakai **Midtrans sandbox**. Pembayarannya pura-pura, tapi alurnya sama persis kayak yang asli. Ga ada uang beneran yang pindah.
 
-**Alurnya, dalam perumpamaan warung:**
+Alurnya, kalau diibaratin warung:
 
-1. Server membuat "nota tagihan" (Snap) dan menyerahkannya ke kamu.
-2. Kamu bayar di kasir Midtrans.
-3. Kasir mengirim **tanda terima resmi** langsung ke server (istilahnya
-   *webhook*) — bukan lewat kamu.
-4. Server **hanya percaya tanda terima ini**. Kalau peramban bilang "sudah
-   bayar kok", server tidak peduli. Ini aturan keamanan terpenting di alur
-   beli: tanpa ini, siapa pun bisa mengaku sudah bayar.
-5. Kasir kadang mengirim tanda terima **dua kali** (kalau balasan pertama
-   tidak sampai). Server harus mengenali nota yang sama dan **tidak mencetak
-   tiket dua kali** — tiket yang terlanjur tercetak di blockchain tidak bisa
-   ditarik, cuma bisa dibakar dengan transaksi tambahan.
+1. Server bikin "nota tagihan" (Snap) dan kasih ke kamu. Nota ini berlaku **10 menit**.
+2. Kamu bayar di kasir Midtrans (QRIS, Virtual Account, dll).
+3. Kasir ngirim **tanda terima resmi** langsung ke server (namanya *webhook*), bukan lewat kamu.
+4. Server **cuma percaya tanda terima ini**, dan tanda tangannya dicek pakai SHA-512. Kalau browser ngaku "udah bayar kok", server ga peduli. Tanpa aturan ini, siapa aja bisa ngaku udah bayar.
+5. Kasir kadang ngirim tanda terima **dua kali**. Server ngenalin nota yang sama dan ga nyetak tiket dua kali.
 
-**Yang tidak bisa diuji di sandbox:** pengembalian dana. Karena itu rancangan
-jual ulang **mencegah** dua orang membayar tiket yang sama (kunci tawaran
-untuk satu pembeli), supaya tidak pernah butuh refund.
+Hal lain yang udah ditangani:
 
-**Untuk developer:** `midtrans-client` 1.4.x, `new midtransClient.Snap({
-isProduction: false, ... })`. Webhook butuh alamat server yang bisa dijangkau
-dari internet — jadi hosting harus diputuskan sebelum ini dibangun (🔶 batas
-10 September). Akun Midtrans sandbox **belum dibuat**.
+- **Ga ada webhook (di localhost):** server nanya langsung status nota ke Midtrans waktu halaman ngecek status order.
+- **Popup ditutup:** kalau dibuka lagi, pakai nota yang sama, bukan bikin order baru.
+- **Bayar tapi tiket gagal dicetak:** server minta refund ke Midtrans, order jadi `refunded`.
+- **Bayar resale tapi listing udah ga valid:** uangnya juga di-refund otomatis.
+- **Kuota ditahan 12 menit**, 2 menit lebih lama dari nota, biar kasir selalu tutup duluan sebelum kuota dilepas ke orang lain.
 
-## Pinata / IPFS — gudang gambar dengan alamat berupa sidik jari
+Biaya admin: **Rp5.000 + 2,5% dari harga tiket**. Di resale, pembeli dan penjual sama-sama kena biaya ini. Biaya admin inilah yang ngebiayain gas wallet admin.
 
-Gambar dan keterangan event (nama, tanggal, lokasi) tidak disimpan di
-blockchain — kemahalan. Disimpan di **IPFS**, penyimpanan berkas tersebar,
-lewat layanan **Pinata** yang menjaga berkasnya tidak hilang.
+Buat development: ada `POST /api/tickets/simulate-pay/:orderId` buat pura-pura bayar tanpa buka Midtrans. Endpoint ini ditolak kalau `NODE_ENV=production`.
 
-Kenapa IPFS, bukan folder biasa di server? Karena **alamat berkas di IPFS
-(CID) adalah sidik jari isinya**. Kalau ada yang mengganti gambar tiket
-diam-diam, alamatnya berubah dan tidak cocok lagi dengan yang dicatat di
-blockchain. Ketahuan.
+**Buat developer:** `midtrans-client` 1.4.x, mode sandbox. Semua panggilan ke API Midtrans lewat satu helper `midtransRequest` di `tickets.service.ts`.
 
-Urutan penting: keterangan **diunggah dulu**, alamatnya didapat, **baru** tiket
-dicetak — supaya tidak pernah ada tiket yang menunjuk ke alamat kosong.
+## Pinata / IPFS — gudang gambar yang alamatnya sidik jari
 
-**Untuk developer:** paket `pinata` 2.5.x (bukan `@pinata/sdk` yang lama),
-`pinata.upload.public.file(...)`, hasilnya berisi `cid`. Akun Pinata **belum
-dibuat**.
+Gambar tiket dan keterangan event (nama, tanggal, venue, kategori) ga disimpan di blockchain, kemahalan. Disimpan di **IPFS** lewat layanan **Pinata**, yang jagain file-nya biar ga hilang.
+
+Kenapa IPFS, bukan folder biasa di server? Karena **alamat file di IPFS (CID) itu sidik jari isinya**. Kalau ada yang ganti gambar tiket diam-diam, alamatnya ikut berubah dan ga cocok lagi sama yang dicatat di blockchain. Ketahuan.
+
+Urutannya waktu organizer bikin event:
+
+1. Input dicek dulu (biar ga upload sia-sia kalau datanya salah).
+2. Gambar diupload ke Pinata, dapet CID.
+3. Metadata JSON (nama, venue, tanggal, kategori, link gambar) diupload, dapet CID lagi.
+4. Event disimpan di MySQL (`PENDING`) bareng link metadata (`ipfs://...`), lalu link itu dikirim ke kontrak lewat `createEvent`.
+
+Kalau nyimpen ke MySQL gagal, file di Pinata dihapus lagi biar ga numpuk. Kalau yang gagal langkah on-chain, event jadi `FAILED` dan bisa dicoba lagi pakai file yang sama.
+
+**Buat developer:** paket `pinata` 2.5.x (bukan `@pinata/sdk` yang lama). Butuh `PINATA_JWT` dan `PINATA_GATEWAY`.
 
 ## Cloudflare Turnstile — satpam di pintu situs
 
-Satpam yang menilai "ini manusia atau robot?" tanpa menyuruhmu memilih
-gambar lampu lalu lintas. Kalau lolos, kamu dapat "karcis" yang ikut dikirim
-saat menekan tombol beli.
+Satpam yang nilai "ini manusia atau robot?" tanpa nyuruh kamu milih gambar lampu merah. Kalau lolos, kamu dapet "karcis" (token) yang ikut dikirim waktu klik beli.
 
 Aturannya:
 
-- Karcis **diperiksa di server**, bukan di peramban.
-- Berlaku **5 menit** dan **sekali pakai**.
-- Satpam ini **tidak menggantikan stempel di smart contract**. Robot yang
-  pintar bisa lewat "pintu belakang" — memanggil smart contract langsung
-  tanpa membuka situs. Yang menjaga pintu belakang adalah stempel EIP-712
-  (`05-smart-contract.md`). Dua penjaga untuk dua pintu.
+- Karcis **dicek di server** lewat `/siteverify`, bukan di browser.
+- Frontend sekarang wajib dapet token asli dari widget. Dulu sempat ada token cadangan palsu, udah dibuang.
+- Kalau `TURNSTILE_SECRET_KEY` di backend kosong, cek ini dilewati. Itu cuma buat development, di demo harus diisi.
 
-Satpam ini juga **tidak menghentikan manusia** yang bekerja manual dengan
-banyak perangkat — itu keterbatasan yang diakui (`10-keterbatasan.md`).
+Satpam ini **ga gantiin tanda tangan EIP-712 di kontrak**. Robot pinter bisa lewat "pintu belakang", manggil kontrak langsung tanpa buka situs. Yang jaga pintu belakang itu tanda tangan `systemSigner` (lihat `05-smart-contract.md`). Dua penjaga buat dua pintu.
 
-Kalau waktu habis, ini yang **terakhir** dipotong — dan kalau dipotong, wajib
-ditulis jujur di keterbatasan, tidak diklaim di skripsi.
+Satpam ini juga **ga bisa ngehentiin manusia** yang kerja manual pakai banyak HP. Itu keterbatasan yang kita akui (`10-keterbatasan.md`).
 
 ## Alchemy — jalur telepon ke blockchain
 
-Server tidak bisa "nyambung" begitu saja ke blockchain; perlu penyedia jalur.
-Rencananya **Alchemy**. Belum dipasang. Catatan: ZeroDev juga menyediakan
-jalur sendiri (satu URL untuk bundler dan paymaster) yang sudah dipakai di
-percobaan — peran keduanya dirapikan saat backend dibangun.
+Backend ga bisa langsung "nyambung" ke blockchain, butuh penyedia jalur (RPC). Kita pakai **Alchemy** untuk Sepolia (`SEPOLIA_RPC_URL`). Semua transaksi wallet admin dan semua pembacaan data on-chain lewat jalur ini, pakai viem.

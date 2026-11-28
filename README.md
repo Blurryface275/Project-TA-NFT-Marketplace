@@ -1,130 +1,123 @@
-# Sistem Jual Beli Tiket Event Berbasis Non-Fungible Token (NFT)
+# Sistem Jual Beli Tiket Event Berbasis NFT
 
-> **Tugas Akhir — Teknik Informatika, Network & Cyber Security, Universitas Surabaya (2026)**
-> **Penulis:** Benedictus Leonardo Edward Stephen Sugianto (NRP 160423176)
-> **Dosen Pembimbing:** Maya Hilda Lestari Louk & Dr. Daniel Soesanto
+> Tugas Akhir Teknik Informatika (Network & Cyber Security), Universitas Surabaya, 2026
+> Benedictus Leonardo Edward Stephen Sugianto (NRP 160423176)
+> Pembimbing: Maya Hilda Lestari Louk & Dr. Daniel Soesanto
 
-Aplikasi web jual beli tiket event. Setiap tiket adalah satu NFT ERC-721 di Ethereum Sepolia Testnet. Sistem ini mencegah **pemalsuan tiket** dan **manipulasi harga di pasar sekunder (calo)**.
+Ini aplikasi web buat jual beli tiket event. Bedanya sama situs tiket biasa: setiap tiket itu satu NFT (ERC-721) di Ethereum Sepolia Testnet. Tujuannya dua, **tiket ga bisa dipalsuin** dan **calo ga bisa naikin harga** di pasar sekunder.
 
-Prinsip utama:
+Pembeli ga perlu ngerti kripto. Bayarnya pakai rupiah (Midtrans sandbox), dompetnya dibuat otomatis dari passkey (sidik jari / Face ID / PIN perangkat), dan gas fee dibayarin sistem.
 
-1. **1 NFT = 1 tiket.** Kepemilikan tercatat on-chain (`ownerOf`), tidak bisa dipalsukan.
-2. **Resale Price-Lock.** Harga jual kembali dikunci sama persis dengan `originalPrice`.
-3. **Allowlist-Restricted Transfer.** NFT hanya bisa berpindah lewat `MarketplaceContract` resmi (override `_update`).
-4. **Gasless (ERC-4337).** Pengguna memakai smart account berbasis passkey; gas disubsidi sistem dari biaya admin.
-5. **Identitas KTP.** Hanya hash NIK (`keccak256`) yang disimpan on-chain di `userIdentities`; NIK mentah tidak disimpan.
-6. **Pembayaran fiat simulasi.** Midtrans Sandbox Snap, tanpa uang nyata.
+## Aturan utama sistem
 
-Spesifikasi lengkap: `dokumen/` (Proposal & Laporan TA) dan [docs/](docs/README.md).
+1. **1 NFT = 1 tiket.** Siapa pemilik tiket bisa dicek langsung di blockchain (`ownerOf`).
+2. **Harga resale dikunci.** Tiket cuma bisa dijual lagi seharga `originalPrice`, harga waktu pertama dibeli. Ga bisa lebih mahal sepeser pun.
+3. **Transfer cuma lewat marketplace resmi.** Kontrak tiket menolak semua perpindahan NFT yang bukan dari `MarketplaceContract` (override `_update`).
+4. **Gas dibayar wallet admin.** Semua transaksi on-chain dikirim backend pakai wallet admin. Biayanya ditutup dari biaya admin yang dibayar pembeli.
+5. **Identitas pakai hash NIK.** NIK diubah jadi hash HMAC-SHA256 (pakai *pepper* rahasia server). Yang disimpan cuma hash-nya, di MySQL dan di kontrak (`userIdentities`). NIK asli dan foto KTP ga pernah disimpan.
+6. **MySQL dulu, baru blockchain.** Setiap proses nulis ke MySQL dengan status "pending" dulu, baru kirim transaksi on-chain, lalu statusnya diupdate jadi sukses atau gagal. Ini aturan dari dosen pembimbing.
 
----
+Acuan resmi: Proposal dan Laporan TA di folder `dokumen/`. Penjelasan yang lebih santai ada di [docs/](docs/README.md).
 
-## Arsitektur
+## Gambaran arsitektur
 
 ```
-Frontend (Next.js, :3000)  --HTTPS/REST-->  Backend (NestJS, :3001)
-  passkey WebAuthn, Turnstile,                Auth & OTP email, KYC hash NIK,
-  Midtrans Snap, e-ticket QR,                 webhook Midtrans, relayer EIP-712,
-  katalog resale, scanner venue               Turnstile siteverify, upload Pinata
-                                                 |            |            |
-                                               MySQL     Sepolia RPC    IPFS (Pinata)
-                                                         TicketContract
-                                                         MarketplaceContract
+Frontend (Next.js, :3000)  ──REST──>  Backend (NestJS, :3001)
+  daftar/login, passkey,                 auth + OTP email, hash NIK,
+  Turnstile, Midtrans Snap,              Midtrans + webhook, tanda tangan EIP-712,
+  tiket saya + QR, resale,               wallet admin kirim transaksi,
+  scanner gerbang                        Turnstile siteverify, upload Pinata
+                                            │            │             │
+                                          MySQL    Sepolia (Alchemy)   IPFS (Pinata)
+                                                   TicketContract
+                                                   MarketplaceContract
 ```
 
-| Folder | Isi |
+| Folder | Isinya |
 |---|---|
-| [contracts/](contracts/) | Foundry project: `TicketContract.sol`, `MarketplaceContract.sol`, unit test, `Deploy.s.sol` |
-| [backend/](backend/) | NestJS 11 + TypeORM (MySQL). Modul `auth`, `customers`, `users`, `events`, `tickets` |
-| [frontend/](frontend/) | Next.js 16 App Router + ZeroDev SDK + viem |
-| [docs/](docs/) | Dokumentasi arsitektur, alur, istilah (Bahasa Indonesia) |
-| `dokumen/` | Proposal & Laporan TA (patokan resmi) |
-| [design/](design/) | ERD dan aset desain |
+| [contracts/](contracts/) | Proyek Foundry: `TicketContract.sol`, `MarketplaceContract.sol`, unit test, skrip deploy |
+| [backend/](backend/) | NestJS 12 + TypeORM (MySQL). Modul `auth`, `events`, `tickets`, `customers`, `users` |
+| [frontend/](frontend/) | Next.js 16 (App Router) + ZeroDev SDK + viem |
+| [docs/](docs/) | Penjelasan sistem versi santai |
+| [design/](design/) | ERD, diagram Bab 4, kerangka subbab desain keamanan data |
+| `dokumen/` | Proposal dan Laporan TA (patokan resmi) |
 
----
+## Status fitur (28 November 2026)
 
-## Status Fitur
+✅ jalan · 🚧 sebagian · ❌ belum ada
 
-✅ selesai · 🚧 sebagian · ❌ belum
-
-| Fitur | Status | Lokasi utama |
+| Fitur | Status | Catatan |
 |---|:---:|---|
-| Registrasi email + password, OTP email | ✅ | `backend/src/auth/` |
-| Smart account passkey (ZeroDev, CREATE2) | ✅ | `frontend/src/lib/`, `POST /api/auth/setup-wallet` |
-| KYC: hash NIK + `registerIdentity` on-chain | ✅ | `TicketContract.sol`, `auth.service.ts` |
-| Buat event & kategori (on-chain + DB) | ✅ | `/dashboard/admin/events/new`, `events.service.ts` |
-| Gambar tiket & metadata ke IPFS Pinata | ✅ | `events.service.ts` |
-| Pembelian reguler: Turnstile → Midtrans → mint EIP-712 | ✅ | `/dashboard/buy`, `tickets.service.ts` |
-| `maxPerWallet` | 🚧 | Ditegakkan on-chain; belum dicek di backend sebelum Snap dibuat |
-| Cache tiket (`ticket_cache`) | ✅ | `tickets/entities/ticket-cache.entity.ts` |
-| E-ticket & QR dinamis | ✅ | `/dashboard/tickets` |
-| Pasar sekunder (list, cancel, beli via Midtrans) | ✅ | `MarketplaceContract.sol`, `/dashboard/resale` |
-| Verifikasi venue (QR + NIK → `markUsed`) | ✅ | `/dashboard/verify`, `POST /api/tickets/verify-dual-scan` |
-| Pemulihan akun (seed phrase BIP-39 + 2FA email) | ❌ | Belum ada kode |
+| Daftar akun (nama, email, password, NIK) + OTP email | ✅ | `backend/src/auth/` |
+| Login email + password, sesi cookie terenkripsi | ✅ | Role `CUSTOMER` / `ORGANIZER` |
+| Aktivasi dompet pakai passkey (alamat dihitung ZeroDev) | ✅ | `POST /api/auth/setup-wallet` |
+| Daftar hash NIK ke kontrak (`registerIdentity`) | ✅ | Jalan otomatis waktu aktivasi dompet |
+| Organizer bikin event + kategori (MySQL dulu, lalu on-chain) | ✅ | Ada `POST /api/events/:id/retry-chain` kalau on-chain gagal |
+| Gambar + metadata tiket ke IPFS Pinata | ✅ | `events.service.ts` |
+| Beli tiket: Turnstile → Midtrans → mint pakai izin EIP-712 | ✅ | `/dashboard/buy` |
+| Flash sale (gerbang waktu + hitung mundur) | ✅ | `/dashboard/flash-sale`, dicek di backend |
+| Batas tiket per dompet (`maxPerWallet`) | ✅ | Dicek backend sebelum bayar, dijaga juga di kontrak |
+| Refund otomatis kalau mint gagal setelah bayar | ✅ | Status order `refunded` |
+| Tiket saya + QR dinamis 60 detik (ditandatangani passkey) | ✅ | `/dashboard/tickets` |
+| Resale: pasang, batal, beli lewat Midtrans | ✅ | `/dashboard/resale` |
+| Dana hasil resale buat penjual | 🚧 | Lagi dikerjakan: dana bersih dicatat di DB + popup ke penjual. Ga ada pencairan uang beneran (sandbox) |
+| Cek tiket di gerbang (QR + NIK → `markUsed`) | ✅ | `/dashboard/verify`, khusus organizer |
+| Tombol "coba lagi" di UI untuk event yang gagal on-chain | ❌ | Endpoint backend sudah ada |
+| Tabel notifikasi di MySQL | ❌ | Sekarang notifikasi cuma tampil di halaman |
 
----
-
-## Prasyarat
+## Yang perlu disiapin
 
 - Node.js >= 20
 - MySQL (port 3306)
 - Foundry (`forge`, `cast`, `anvil`)
-- Akun: Alchemy (Sepolia RPC), ZeroDev, Midtrans Sandbox, Mailtrap/SMTP, Cloudflare Turnstile, Pinata
-- Wallet admin Sepolia berisi ETH testnet (deployer, relayer, `systemSigner`)
+- Akun: Alchemy (RPC Sepolia), ZeroDev, Midtrans Sandbox, SMTP (misalnya Mailtrap), Cloudflare Turnstile, Pinata
+- Wallet admin Sepolia yang ada ETH testnet-nya (dipakai buat deploy, kirim transaksi, dan jadi `systemSigner`)
 
----
+## Isi file `.env`
 
-## Konfigurasi Environment
-
-Berkas `.env` tidak di-commit. Buat sendiri dengan variabel berikut.
+File `.env` ga ikut di-commit. Bikin sendiri.
 
 ### `backend/.env`
 
-| Variabel | Keterangan |
+| Variabel | Buat apa |
 |---|---|
 | `PORT` | Port API (default `3001`) |
-| `FRONTEND_ORIGINS` | Origin CORS, dipisah koma (default `http://localhost:3000`) |
+| `FRONTEND_ORIGINS` | Origin yang boleh akses (CORS), pisahkan pakai koma |
 | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` | Koneksi MySQL |
 | `SEPOLIA_RPC_URL` | RPC Alchemy Sepolia |
-| `ADMIN_PRIVATE_KEY`, `ADMIN_WALLET_ADDRESS` | Wallet relayer / `systemSigner` |
+| `ADMIN_PRIVATE_KEY` | Kunci wallet admin (pengirim transaksi + `systemSigner`) |
 | `TICKET_CONTRACT_ADDRESS`, `MARKETPLACE_CONTRACT_ADDRESS` | Alamat kontrak hasil deploy |
-| `JWT_SECRET` | Rahasia token sesi |
-| `INTERNAL_API_KEY` | Kunci bersama frontend ↔ backend (`InternalApiGuard`); harus sama dengan frontend |
-| `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | Midtrans (`false` untuk sandbox) |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | SMTP untuk OTP |
-| `TURNSTILE_SECRET_KEY` | Secret Cloudflare Turnstile |
-| `PINATA_JWT`, `PINATA_GATEWAY` | Upload & gateway IPFS |
+| `INTERNAL_API_KEY` | Kunci rahasia antara frontend dan backend (`InternalApiGuard`), harus sama di dua sisi |
+| `NIK_HASH_PEPPER` | Pepper rahasia buat hash NIK. Kalau diganti, semua hash lama ga cocok lagi |
+| `MIDTRANS_SERVER_KEY` | Server key Midtrans Sandbox |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | SMTP untuk kirim OTP |
+| `TURNSTILE_SECRET_KEY` | Secret Turnstile. Kalau kosong, backend melewati cek bot (cuma buat development) |
+| `PINATA_JWT`, `PINATA_GATEWAY` | Upload dan gateway IPFS |
 | `ORGANIZER_SEED_PASSWORD` | Opsional, password akun organizer hasil seed |
 
 ### `frontend/.env.local`
 
-| Variabel | Keterangan |
+| Variabel | Buat apa |
 |---|---|
-| `BACKEND_URL` | URL backend, mis. `http://localhost:3001` |
-| `INTERNAL_API_KEY` | Sama dengan backend |
+| `BACKEND_URL` | URL backend, misalnya `http://localhost:3001` |
+| `INTERNAL_API_KEY` | Sama persis dengan backend |
 | `SESSION_SECRET` | Kunci enkripsi cookie sesi |
-| `NEXT_PUBLIC_CHAIN_ID` | `11155111` (Sepolia) |
-| `NEXT_PUBLIC_SEPOLIA_RPC_URL` | RPC Sepolia |
-| `NEXT_PUBLIC_ZERODEV_RPC` | Bundler/Paymaster ZeroDev |
+| `NEXT_PUBLIC_ZERODEV_RPC` | RPC ZeroDev (buat hitung alamat smart account) |
 | `NEXT_PUBLIC_PASSKEY_SERVER_URL` | Passkey server ZeroDev |
-| `NEXT_PUBLIC_TICKET_CONTRACT_ADDRESS` | Alamat `TicketContract` |
-| `NEXT_PUBLIC_ADMIN_WALLET_ADDRESS` | Alamat wallet admin |
 | `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` | Client key Midtrans Sandbox |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Site key Turnstile |
-| `NEXT_PUBLIC_PINATA_GATEWAY` | Gateway untuk menampilkan gambar IPFS |
+| `NEXT_PUBLIC_PINATA_GATEWAY` | Gateway buat nampilin gambar IPFS |
 
 ### `contracts/.env`
 
-`SEPOLIA_RPC_URL`, `PRIVATE_KEY`, `ETHERSCAN_API_KEY` (untuk `forge script` dan verifikasi).
+`SEPOLIA_RPC_URL`, `PRIVATE_KEY`, `ETHERSCAN_API_KEY` (buat `forge script` dan verifikasi kontrak).
 
-> ⚠️ Jangan pernah commit private key. Gunakan wallet khusus testnet.
+> ⚠️ Jangan pernah commit private key. Pakai wallet khusus testnet.
 
----
-
-## Menjalankan Secara Lokal
+## Cara jalanin di lokal
 
 ```bash
-# 1. Smart contract: build & test
+# 1. Kontrak: build dan test
 cd contracts
 forge build
 forge test
@@ -132,52 +125,49 @@ forge test
 # 2. Backend
 cd ../backend
 npm install
-npm run db:seed          # isi data awal (db:fresh untuk reset)
+npm run db:seed          # isi data awal (db:fresh kalau mau reset)
 npm run start:dev        # http://localhost:3001
 
 # 3. Frontend (terminal lain)
 cd frontend
 npm install
 npm run dev              # http://localhost:3000
-npm run dev:https        # HTTPS lokal, berguna untuk uji passkey dari HP
+npm run dev:https        # HTTPS lokal, berguna buat coba passkey dari HP
 ```
 
-### Skrip backend lain
+Skrip backend lain:
 
-| Skrip | Fungsi |
+| Skrip | Fungsinya |
 |---|---|
-| `npm run deploy:contract` | Deploy `TicketContract` + `MarketplaceContract` ke Sepolia, set `systemSigner`, hubungkan marketplace |
-| `npm run db:sync-onchain` | Daftarkan ulang event & kategori dari DB ke kontrak baru |
-| `npm run db:sync-identities` | Hanya sinkronkan hash NIK ke `userIdentities` |
+| `npm run deploy:contract` | Deploy dua kontrak ke Sepolia, set `systemSigner`, sambungkan marketplace |
+| `npm run db:sync-onchain` | Daftarin ulang event dan kategori dari DB ke kontrak baru |
+| `npm run db:sync-identities` | Cuma sinkronin hash NIK ke `userIdentities` |
 | `npm test` / `npm run test:e2e` | Unit test Jest / e2e |
 | `npm run lint` | oxlint |
 
----
+Waktu development tanpa webhook publik, ada `POST /api/tickets/simulate-pay/:orderId` buat pura-pura bayar. Endpoint ini mati otomatis kalau `NODE_ENV=production`.
 
-## Deploy Ulang Kontrak
+## Deploy ulang kontrak
 
-Setelah kontrak berubah, alamat lama tidak berlaku. Urutan:
+Kalau kontrak berubah, alamat lama udah ga kepake. Urutannya:
 
-1. `cd contracts && forge test` — pastikan semua test lulus.
-2. `cd backend && npm run deploy:contract` — catat alamat yang dicetak.
-3. Perbarui `TICKET_CONTRACT_ADDRESS` dan `MARKETPLACE_CONTRACT_ADDRESS` di `backend/.env`.
-4. Perbarui `NEXT_PUBLIC_TICKET_CONTRACT_ADDRESS` di `frontend/.env.local`.
-5. `npm run db:sync-onchain` — daftarkan ulang event & kategori.
+1. `cd contracts && forge test`, pastiin semua lulus.
+2. `cd backend && npm run deploy:contract`, catat alamat yang keluar.
+3. Ganti `TICKET_CONTRACT_ADDRESS` dan `MARKETPLACE_CONTRACT_ADDRESS` di `backend/.env`.
+4. `npm run db:sync-onchain` buat daftarin ulang event dan kategori.
+5. `npm run db:sync-identities` kalau hash NIK pengguna lama juga perlu dipindah.
 6. Restart backend dan frontend.
-
----
+7. Catat alamat baru di [docs/kerja/alamat-kontrak.md](docs/kerja/alamat-kontrak.md).
 
 ## Pengujian
 
-| Lapisan | Perintah | Cakupan |
+| Bagian | Perintah | Yang dites |
 |---|---|---|
-| Smart contract | `cd contracts && forge test` (`--gas-report` untuk ukur gas) | `TicketContract.t.sol`, `MarketplaceContract.t.sol`: mint EIP-712, allowlist transfer, price-lock, `markUsed`, identitas |
-| Backend | `cd backend && npm test` | Service & controller (Jest) |
-| Frontend | `cd frontend && npm test` | Auth & panggilan backend (`node --test`) |
-
----
+| Kontrak | `cd contracts && forge test` (`--gas-report` buat ukur gas) | 44 test: mint EIP-712, transfer cuma lewat marketplace, kunci harga, identitas, `maxPerWallet`, flash sale |
+| Backend | `cd backend && npm test` | Service dan controller (Jest) |
+| Frontend | `cd frontend && npm test` | Auth dan panggilan ke backend (`node --test`) |
 
 ## Jaringan
 
-- **Ethereum Sepolia Testnet**, Chain ID `11155111`
-- Alamat kontrak aktif ada di `backend/.env` dan dicatat di [docs/kerja/alamat-kontrak.md](docs/kerja/alamat-kontrak.md). Cek di [sepolia.etherscan.io](https://sepolia.etherscan.io).
+- Ethereum Sepolia Testnet, Chain ID `11155111`
+- Alamat kontrak yang aktif ada di [docs/kerja/alamat-kontrak.md](docs/kerja/alamat-kontrak.md). Cek di [sepolia.etherscan.io](https://sepolia.etherscan.io).

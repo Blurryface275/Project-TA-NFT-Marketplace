@@ -1,106 +1,70 @@
-# Antigravity Design System Specification
+# DESIGN.md — Panduan Tampilan
 
-## 1. Design Philosophy & Mental Model
-Desain antarmuka **Antigravity Tickets** mengadopsi model consumer-first modern yang terinspirasi oleh kesederhanaan dan kehangatan platform kelas dunia (seperti *tiket.com*):
-- **Minimalis & Bersahabat**: Menghilangkan seluruh teks dekoratif berlebih, banner teknis yang mengintimidasi, dan istilah Web3 yang rumit bagi pengguna awam.
-- **Humanist, Bukan "AI-Look"**:
-  - ❌ **Dilarang**: Gradasi gelap ungu/indigo generik, efek neon glow berlebih, latar belakang dark-mode `#0B0F19` klise, atau border tebal kaku.
-  - ✅ **Wajib**: Palet terang bersih (*luminous light mode*), sudut membulat lebar (*soft curves*), hairline border ultra-tipis, dan kontras warna yang nyaman di mata.
+Patokan tampilan frontend. Kalau mau bikin halaman atau komponen baru, ikutin ini biar semua halaman kerasa satu keluarga.
 
----
+Gayanya: **e-commerce yang bersih dan hangat**, kayak situs tiket biasa (tiket.com dkk). Pengguna awam harus ngerasa lagi beli tiket, bukan lagi main kripto.
 
-## 2. Color Palette & Design Tokens
+## Yang dihindari
 
-### Core Colors
-| Token Name | Hex / Value | Deskripsi / Penggunaan |
-| :--- | :--- | :--- |
-| `--canvas-bg` | `#FAF9F6` | Latar belakang halaman utama (warm luminous off-white) |
-| `--card-bg` | `#FFFFFF` | Background kartu form utama |
-| `--card-border` | `rgba(241, 245, 249, 0.6)` | Hairline border kartu (`border-slate-100/60`) |
-| `--card-shadow` | `0 4px 30px rgba(0, 0, 0, 0.03)` | Bayangan ambien kartu yang sangat halus |
-| `--brand-primary` | `#FF5A36` | Warna utama tombol aksi (CTA), link aktif, dan aksen |
-| `--brand-hover` | `#F04824` | Status hover tombol utama |
-| `--brand-active` | `#E03C18` | Status tap/klik tombol utama |
-| `--brand-tint` | `rgba(255, 90, 54, 0.15)` | Selection highlight & focus ring halus |
+- Gradasi ungu / indigo gelap, efek neon, latar dark mode klise.
+- Font aneh atau "artsy" (Syne, Space Mono, gaya brutalist) dan garis hitam tebal.
+- Kotak putih polos tanpa konteks yang kerasa kayak template mentah.
+- Istilah kripto mentah di UI: "mint", "gas", "ERC-721", alamat `0x...` panjang, "smart contract". Kalau terpaksa muncul, kasih penjelasan sehari-hari atau singkat alamatnya.
 
-### Neutral & Form Colors
-| Token Name | Hex / Value | Deskripsi / Penggunaan |
-| :--- | :--- | :--- |
-| `--text-heading` | `#0F172A` | Judul kartu, teks tebal, dan input value |
-| `--text-body` | `#334155` | Label form dan teks informasi umum |
-| `--text-muted` | `#64748B` | Subtitle penjelas dan teks pengalih tab |
-| `--input-bg` | `rgba(248, 250, 252, 0.7)` | Latar belakang input sebelum fokus (`bg-slate-50/70`) |
-| `--input-border` | `rgba(226, 232, 240, 0.5)` | Border halus input (`border-slate-200/50`) |
-| `--tab-track` | `rgba(241, 245, 249, 0.7)` | Wadah tab segmented switcher (`bg-slate-100/70`) |
-| `--tab-active` | `#FFFFFF` | Indikator tab aktif dengan bayangan mikro |
+## Yang dipakai
 
-### Feedback & Status
-| Status | Background | Border | Teks |
-| :--- | :--- | :--- | :--- |
-| **Success** | `#ECFDF5` (`bg-emerald-50`) | `#A7F3D0` (`border-emerald-100`) | `#065F46` (`text-emerald-800`) |
-| **Error** | `#FEF2F2` (`bg-rose-50`) | `#FECACA` (`border-rose-100`) | `#991B1B` (`text-rose-600`) |
+- **Banner gambar** di atas tiap kartu event/tiket, biar ada identitas acaranya.
+- **Metafora tiket fisik:** garis sobekan putus-putus dengan cekungan setengah lingkaran di pinggir.
+- **Harga format rupiah lokal** yang jelas, misalnya `Rp 1.500.000`, tebal, tanpa kotak latar norak.
+- **Pesan di halaman**, bukan `alert()` browser. Sukses / error ditampilin sebagai kotak pesan di dekat tombolnya.
+- **Bahasa Indonesia** di semua teks UI.
 
----
+## Warna
 
-## 3. Typography System
+Sumber kebenarannya `frontend/src/app/globals.css` dan `frontend/src/app/layout.tsx`.
 
-Menggunakan **Plus Jakarta Sans** sebagai tipografi utama yang dimuat melalui `next/font/google` dengan fallback modern sans-serif:
+| Peran | Nilai | Dipakai buat |
+|---|---|---|
+| Latar halaman | `#FAF9F6` | Background `body` (putih hangat) |
+| Kartu | `#FFFFFF` | Latar kartu dan form |
+| Teks utama | `#171717` / `#0F172A` | Judul, isi input |
+| Teks pendukung | `#64748B` | Subjudul, keterangan |
+| Garis | `#E2E8F0` | Border tipis kartu dan input |
+| Brand (coral) | `#FF5A36` | Tombol utama, link aktif, ring fokus, seleksi teks |
+| Brand hover | `#F04824` | Hover tombol utama |
+| Aksen lembut | `#FFF5F2` | Latar aksen tipis bernuansa coral |
+| Sekunder (teal) | `#F0FDFA` / `#0D9488` | Badge atau info sekunder |
+| Error | `#EF4444` | Pesan dan state gagal |
 
-```css
-font-family: var(--font-plus-jakarta), var(--font-geist-sans), Inter, system-ui, sans-serif;
-```
+Status:
 
-### Type Scale & Hierarchy
-- **Card Title (`h1`)**: `text-xl` (20px) hingga `text-2xl` (24px) | `font-bold` | `tracking-tight` | `#0F172A`
-- **Subtitle / Caption**: `text-xs` (12px) | `font-normal` | `#64748B` | Margin top 4px
-- **Form Labels**: `text-xs` (12px) | `font-medium` | `#334155`
-- **Input Text**: `text-xs` (12px) | `font-normal` | `#0F172A`
-- **Button CTA**: `text-xs` (12px) | `font-bold` | `text-white`
-- **Footer Text / Links**: `text-xs` (12px) | `font-bold` untuk link (`#FF5A36`), `font-normal` untuk teks pembantu
+| Status | Latar | Border | Teks |
+|---|---|---|---|
+| Sukses | `bg-emerald-50` | `border-emerald-100` | `text-emerald-800` |
+| Error | `bg-rose-50` | `border-rose-100` | `text-rose-600` |
 
----
+## Huruf
 
-## 4. Component Standards & Geometry
+Font utama **Plus Jakarta Sans** (dimuat lewat `next/font/google`), cadangannya Geist lalu sans-serif sistem. Geist Mono buat angka atau kode yang perlu rata (timer, nomor tiket).
 
-### A. Modal Card
-- Lebar maksimum: `max-w-[400px]`
-- Sudut lengkung: `rounded-3xl` (24px)
-- Padding: `p-6 sm:p-8`
-- Border: `border border-slate-100/60` (hairline transparan, bukan garis tebal)
-- Penempatan: Terpusat secara horizontal dan vertikal di tengah layar (`min-h-screen flex items-center justify-center p-4`).
+- Judul kartu: `text-xl`–`text-2xl`, `font-bold`, `tracking-tight`
+- Label form: `text-xs`, `font-medium`
+- Keterangan: `text-xs`, warna teks pendukung
+- Tombol: `text-xs`–`text-sm`, `font-bold`, teks putih
 
-### B. Segmented Pill Tab
-- Kontainer: `rounded-2xl` dengan `bg-slate-100/70 p-1 mb-6`
-- Item Aktif: `rounded-xl bg-white text-slate-900 shadow-sm font-semibold`
-- Item Inaktif: `rounded-xl text-slate-500 hover:text-slate-800 font-semibold`
-- Navigasi: Menggunakan tautan rute native Next.js `<Link href="...">` untuk navigasi cepat dan ramah SEO.
+## Bentuk komponen
 
-### C. Input Field
-- Sudut lengkung: `rounded-2xl` (16px)
-- Tinggi minimum: `min-h-[44px]` (standar ergonomi sentuh Apple HIG & Google Material)
-- Status default: `bg-slate-50/70 border border-slate-200/50`
-- Status fokus: `bg-white border-[#FF5A36] ring-1 ring-[#FF5A36]` (1px hairline ring, dilarang memakai ring 4px yang tebal)
+- **Radius dasar** `0.625rem`. Kartu besar `rounded-2xl`–`rounded-3xl`, input dan tombol `rounded-xl`–`rounded-2xl`.
+- **Border** selalu tipis (1px), jangan tebal.
+- **Input:** tinggi minimal 44px (enak disentuh), fokus pakai ring coral 1px.
+- **Tombol utama:** latar `#FF5A36`, tinggi sekitar 46px, `active:scale-[0.98]` biar kerasa ditekan.
+- **Ikon:** `lucide-react`.
+- Komponen dasar ada di `frontend/src/components/ui/` (pola shadcn) dan `frontend/src/components/base/`.
 
-### D. Primary Action Button
-- Sudut lengkung: `rounded-2xl` (16px)
-- Tinggi: `min-h-[46px]`
-- Background: `#FF5A36` dengan hover `#F04824`
-- Border: `border-0` (tanpa border tambahan)
-- Shadow: `shadow-sm shadow-[#FF5A36]/20`
-- Micro-interaction: `active:scale-[0.98]` untuk memberikan respon taktil yang empuk
+## Aksesibilitas
 
----
-
-## 5. Accessibility & UX Architecture
-
-1. **Routing Terpisah (Separation of Concerns)**:
-   - `/login` terisolasi di [`frontend/src/app/login/`](file:///d:/STEVE/Project%20NFT%20Marketplace/frontend/src/app/login/) dengan komponen [`LoginForm.tsx`](file:///d:/STEVE/Project%20NFT%20Marketplace/frontend/src/app/login/LoginForm.tsx).
-   - `/signup` terisolasi di [`frontend/src/app/signup/`](file:///d:/STEVE/Project%20NFT%20Marketplace/frontend/src/app/signup/) dengan komponen [`SignUpForm.tsx`](file:///d:/STEVE/Project%20NFT%20Marketplace/frontend/src/app/signup/SignUpForm.tsx).
-   - Setiap rute dapat memiliki Server Component Metadata terpisah untuk SEO yang optimal.
-2. **WCAG 2.1 AA Compliance**:
-   - Seluruh input memiliki atribut `aria-describedby` ke ID pesan error masing-masing.
-   - Menggunakan `aria-invalid={true}` saat validasi form gagal.
-   - Screen-reader announcement dengan `aria-live="polite"` dan teks pembantu `<span className="sr-only">`.
-3. **Autofill & Keyboard Friendly**:
-   - Menerapkan atribut `autoComplete="email"`, `autoComplete="current-password"`, `autoComplete="new-password"`, dan `autoComplete="one-time-code"`.
-   - Menggunakan `inputMode="numeric"` pada verifikasi OTP agar papan tombol angka otomatis aktif di layar smartphone.
+- Input yang error pakai `aria-invalid` dan `aria-describedby` ke pesan errornya.
+- Pengumuman buat screen reader pakai `aria-live="polite"`.
+- `autoComplete` yang benar (`email`, `current-password`, `new-password`, `one-time-code`).
+- Input OTP dan NIK pakai `inputMode="numeric"` biar keyboard angka langsung muncul di HP.
+- Dialog (misalnya popup tiket terjual) pakai `role="dialog"` dan `aria-modal`.

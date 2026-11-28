@@ -1,64 +1,63 @@
-# 02. Fitur sistem
+# 02 — Fitur Sistem
 
-Daftar seluruh kapabilitas sistem, dikelompokkan berdasarkan peran aktor pengguna.
-Keterangan status: ✅ sudah ada di kode, 🚧 dalam pengerjaan, 🔶 tahap perancangan atau penyesuaian regulasi.
+Fitur dikelompokin per peran. ✅ jalan · 🚧 sebagian · ❌ belum ada.
 
-## Pembeli tiket
+Ada dua peran yang login: **CUSTOMER** (pembeli) dan **ORGANIZER** (penyelenggara). Peran ditentuin waktu login: kalau akunnya ada di tabel `organizers`, dia organizer.
 
-| Fitur | Penjelasan ringkas | Status |
+## Pembeli
+
+| Fitur | Penjelasan singkat | Status |
 |---|---|---|
-| Daftar akun | Pendaftaran menggunakan email dan kata sandi | 🚧 |
-| Buat dompet via passkey | Pembuatan smart account blockchain otomatis berbasis biometrik WebAuthn tanpa frasa pemulihan manual | 🚧 (dalam tahap integrasi) |
-| Daftarkan identitas KTP | Pendaftaran NIK tunggal dengan enkripsi hash satu arah (keccak256) untuk mencegah duplikasi akun | 🔶 (diselaraskan dengan UU PDP) |
-| Lihat katalog event | Daftar event aktif yang dapat disaring berdasarkan kategori acara | 🚧 |
-| Lihat detail event | Informasi nama, tanggal, lokasi, kategori, harga, dan sisa kuota dari metadata IPFS | 🚧 |
-| Beli tiket reguler | Melewati verifikasi bot Turnstile, pembayaran Midtrans sandbox, dan pencetakan tiket NFT otomatis ke dompet | 🚧 |
-| Flash sale (war tiket) | Pembelian tiket kuota terbatas berkecepatan tinggi dengan antrean bot Turnstile, countdown waktu buka, dan autentikasi passkey cepat | 🚧 |
-| Pengingat flash sale | Pendaftaran notifikasi pengingat jadwal pembukaan penjualan tiket sebelum sesi dimulai | 🚧 |
-| Lihat tiket saya | Menampilkan daftar tiket aktif, rincian metadata, dan kode QR dinamis | 🚧 |
-| Buktikan kepemilikan mandiri | Verifikasi nomor token dan alamat smart contract langsung pada penjelajah blok Sepolia | 🚧 |
-| Jual ulang tiket (resale) | Penawaran tiket kembali lewat marketplace resmi dengan harga terkunci otomatis setara harga beli awal | 🚧 |
-| Batalkan penawaran resale | Pembatalan penawaran listing selama tiket belum dibeli oleh pengguna lain | 🚧 |
-| Beli tiket jual ulang | Pembayaran tiket resale tepat sebesar harga awal melalui Midtrans dengan perpindahan kepemilikan on-chain | 🚧 |
-| Notifikasi transaksi | Pemberitahuan status pembayaran, pencetakan tiket ke dompet, penjualan tiket resale, dan status alokasi flash sale | 🚧 |
-| Rekening pencairan dana | Pendaftaran nomor rekening bank penjual untuk penerimaan dana hasil transaksi penjualan kembali | 🚧 |
-| Pulihkan dompet | Penambahan perangkat autentikator baru atau pemulihan akses dompet akun | 🚧 |
+| Daftar akun | Isi nama, email, password, dan NIK. NIK langsung di-hash, aslinya dibuang | ✅ |
+| Verifikasi email | Kode OTP dikirim ke email, bisa minta kirim ulang | ✅ |
+| Login | Email + password, sesi disimpan di cookie terenkripsi | ✅ |
+| Aktivasi dompet | Bikin passkey, alamat dompet dihitung otomatis, hash NIK didaftarin ke kontrak | ✅ |
+| Katalog event | Beranda dengan banner, daftar event yang udah aktif on-chain | ✅ |
+| Beli tiket | Pilih kategori → Turnstile → bayar Midtrans → tiket dicetak ke dompet. 1 tiket per transaksi | ✅ |
+| Flash sale | Halaman hitung mundur. Tombol beli baru kebuka pas `saleStartTime` | ✅ |
+| Riwayat pesanan | Daftar order beserta statusnya | ✅ |
+| Tiket saya | Daftar tiket NFT, nomor kursi, dan QR dinamis 60 detik | ✅ |
+| Cek kepemilikan sendiri | Link transaksi Etherscan di riwayat pesanan, bisa dicek tanpa lewat server kita | ✅ |
+| Jual lagi (resale) | Pasang tiket di marketplace, harganya otomatis = harga awal | ✅ |
+| Batal jual | Tarik tiket dari marketplace selama belum dibeli | ✅ |
+| Beli tiket resale | Bayar harga awal + biaya admin lewat Midtrans, tiket pindah ke dompet kita | ✅ |
+| Info tiket terjual | Popup ke penjual: tiket laku dan dana bersih yang tercatat | 🚧 lagi dikerjakan |
+| Pengingat flash sale | Notifikasi sebelum penjualan dibuka | ❌ |
+| Notifikasi tersimpan | Riwayat notifikasi di database | ❌ (sekarang notifikasi cuma tampil di halaman) |
 
-## Penyelenggara acara
+## Penyelenggara (organizer)
 
-| Fitur | Penjelasan ringkas | Status |
+| Fitur | Penjelasan singkat | Status |
 |---|---|---|
-| Akun penyelenggara | Akun terpisah dari pembeli tiket untuk mengelola acara | 🔶 |
-| Buat event | Pengisian data nama, tanggal, lokasi, kategori, dan kapasitas kuota acara | ✅ di kontrak (`createEvent`), 🚧 di web |
-| Kategori tiket | Konfigurasi kuota dan harga untuk masing-masing tier tiket | ✅ di kontrak (`addCategory`), 🚧 di web |
-| Kuota mutlak di blockchain | Penegakan kuota maksimal secara on-chain agar pencetakan tiket tidak dapat melampaui kapasitas | ✅ di kontrak, 🚧 penegakan saat minting |
-| Batas tiket per dompet | Pembatasan kuota maksimal pembelian tiket per alamat dompet per event | ✅ di kontrak (`maxPerWallet`), 🚧 di web |
-| Pengaturan jadwal penjualan | Sakelar pembukaan dan penutupan masa penjualan tiket per event | ✅ (`setSalesOpen`) |
-| Rekapitulasi penjualan | Dasbor statistik tiket terjual, sisa kuota, dan status tiket yang sedang ditawarkan di pasar sekunder | 🚧 |
+| Akun organizer | Dibuat lewat seed database (`npm run db:seed`), belum ada halaman daftar organizer | 🚧 |
+| Bikin event | Nama, tanggal, venue, gambar, `maxPerWallet`, jam buka flash sale, dan kategori tiket | ✅ |
+| Kategori tiket | Nama, harga, dan kuota per kategori, didaftarin ke kontrak | ✅ |
+| Event gagal on-chain bisa dicoba lagi | Endpoint `retry-chain` udah ada | 🚧 tombolnya di UI belum ada |
+| Dashboard event | Tiket terjual, sisa kuota, jumlah yang udah check-in | ✅ |
+| Scanner gerbang | Scan QR tiket + input NIK pengunjung, lalu tiket ditandai terpakai | ✅ |
 
-## Petugas di lokasi acara
-
-| Fitur | Penjelasan ringkas | Status |
-|---|---|---|
-| Cek keaslian dan pemilik tiket | Pemeriksaan status kepemilikan tiket secara langsung dari smart contract Sepolia | 🚧 |
-| Tandai tiket terpakai | Pencatatan status tiket digunakan pada blockchain (`markUsed`) agar tiket tidak dapat dipakai ulang | ✅ di kontrak, 🚧 di web scanner |
-| Validasi identitas pemegang tiket | Verifikasi kecocokan NIK fisik dengan hash identitas terdaftar tanpa mengekspos data pribadi mentah | 🚧 |
+Catatan: di kontrak, alamat "organizer" tiap event diisi wallet admin, karena yang ngirim transaksi memang wallet admin. Pembatasan "organizer cuma boleh ngurus eventnya sendiri" dijaga di backend.
 
 ## Admin sistem
 
-| Fitur | Penjelasan ringkas | Status |
-|---|---|---|
-| Verifikasi penyelenggara | Persetujuan atau penolakan pengajuan akun penyelenggara acara | 🚧 |
-| Pengawasan integritas transaksi | Pemantauan anomali lalu lintas transaksi, rekonsiliasi pembayaran, dan eksekusi relayer | 🚧 |
+| Fitur | Status |
+|---|---|
+| Verifikasi pengajuan organizer | ❌ |
+| Halaman pemantauan transaksi | ❌ |
 
-## Pemrosesan otomatis sistem
+Kolom `organizers.status` udah ada di database, tapi belum ada halaman admin buat ngubahnya.
 
-| Fitur | Alasan teknis dan keamanan | Status |
+## Yang jalan otomatis di belakang
+
+| Proses | Kenapa perlu | Status |
 |---|---|---|
-| Pencetakan tiket setelah pelunasan resmi | Pencetakan tiket hanya dieksekusi setelah backend menerima webhook status settlement dari Midtrans | 🚧 |
-| Idempotensi pembayaran | Backend menolak proses ganda atas nomor pesanan yang sama guna mencegah pencetakan tiket berlebih | 🚧 |
-| Unggah metadata ke IPFS sebelum pencetakan | Menghindari keberadaan token NFT yang menunjuk ke alamat penyimpanan kosong | 🚧 |
-| Otorisasi pencetakan via EIP-712 | Smart contract memverifikasi tanda tangan kriptografis sistem relayer sebelum mencetak tiket | 🚧 |
-| Subsidi biaya gas transaksi | Sistem menanggung gas transaksi blockchain melalui mekanisme Paymaster dan relayer backend | 🚧 |
-| Pelepasan kunci reservasi otomatis | Background worker melepas kunci kuota tiket jika pembayaran Midtrans tidak diselesaikan dalam 15 menit | 🚧 |
-| Sinkronisasi cache basis data | Proyeksi data lokal di MySQL diperbarui berdasarkan status transaksi on-chain untuk efisiensi kueri baca | 🚧 |
+| Tiket baru dicetak setelah Midtrans bilang lunas | Biar ga ada tiket gratis cuma karena browser ngaku udah bayar | ✅ |
+| Webhook ganda ga bikin tiket dobel | Midtrans kadang ngirim notifikasi dua kali | ✅ |
+| Kalau ga ada webhook, status dicek langsung ke Midtrans | Berguna waktu development di localhost | ✅ |
+| Refund otomatis kalau cetak gagal setelah bayar | Biar orang ga rugi bayar tapi ga dapet tiket | ✅ |
+| Tagihan Midtrans kedaluwarsa 10 menit, kuota ditahan 12 menit | Kuota ga ketahan selamanya sama orang yang ga jadi bayar | ✅ |
+| Popup bayar ditutup terus dibuka lagi pakai tagihan yang sama | Biar ga bikin order baru tiap popup ditutup | ✅ |
+| Gambar dan metadata diupload ke IPFS sebelum event dicatat on-chain | Biar tiket ga nunjuk ke alamat kosong | ✅ |
+| Izin cetak EIP-712 dari backend | Orang ga bisa cetak tiket langsung lewat kontrak tanpa bayar | ✅ |
+| Gas dibayar wallet admin | Pengguna ga perlu punya kripto | ✅ |
+| Cache tiket di MySQL | Halaman "tiket saya" cepat tanpa harus nanya blockchain tiap kali | ✅ |
