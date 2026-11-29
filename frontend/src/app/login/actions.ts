@@ -90,8 +90,8 @@ export async function login(
     resData.organizersId,
     resData.organizationName,
   );
-  
-  redirect("/dashboard");
+
+  redirect(resData.role === "ADMIN" ? "/admin" : "/dashboard");
 }
 
 // Logout Action Handler

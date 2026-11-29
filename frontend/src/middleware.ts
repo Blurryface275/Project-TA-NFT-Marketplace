@@ -7,7 +7,8 @@ const publicRoutes = ["/login", "/signup"]; // biar bisa dimasuki tanpa autentik
 
 export default async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  const isProtectedRoute = path.startsWith('/dashboard') && !path.startsWith("/dashboard/buy"); // tujuannya biar customer bisa lihat buy ticket walaupn dia belum login
+  const isProtectedRoute =
+    (path.startsWith('/dashboard') && !path.startsWith("/dashboard/buy")) || path.startsWith("/admin"); // tujuannya biar customer bisa lihat buy ticket walaupn dia belum login
   const isPublicRoute = publicRoutes.includes(path);
 
   // 2. Baca cookie session langsung dari request
@@ -21,6 +22,15 @@ export default async function middleware(req: NextRequest) {
   if (isProtectedRoute && !session?.userId) {
     console.log(`⛔ [Middleware] Akses ke ${path} ditolak! Redirect ke /login`);
     return NextResponse.redirect(new URL("/login", req.nextUrl));
+  }
+
+  // Panel admin (/admin) khusus role ADMIN; admin tidak memakai halaman /dashboard
+  const isAdmin = session?.role?.toString().toUpperCase() === "ADMIN";
+  if (path.startsWith("/admin") && !isAdmin) {
+    return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
+  }
+  if (path.startsWith("/dashboard") && isAdmin) {
+    return NextResponse.redirect(new URL("/admin", req.nextUrl));
   }
 
   // Proteksi route /dashboard/create-event khusus role organizer
@@ -37,7 +47,8 @@ export default async function middleware(req: NextRequest) {
     path.startsWith("/dashboard/tickets") ||
     path.startsWith("/dashboard/orders") ||
     path.startsWith("/dashboard/resale") ||
-    path.startsWith("/dashboard/flash-sale");
+    path.startsWith("/dashboard/flash-sale") ||
+    path.startsWith("/dashboard/organizer/apply");
   if (isCustomerOnlyRoute && isOrganizer) {
     return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
   }

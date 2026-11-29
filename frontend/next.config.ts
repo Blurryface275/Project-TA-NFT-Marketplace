@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   ],
   experimental: {
     serverActions: {
-      bodySizeLimit: "6mb",
+      bodySizeLimit: "16mb", // 3 dokumen organizer x 5 MB
     },
   },
 };
