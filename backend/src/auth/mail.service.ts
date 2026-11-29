@@ -172,13 +172,15 @@ export class MailService {
       ? `<p>Pengajuan ${org} sebagai organizer sudah <strong style="color:#059669;">disetujui</strong>.</p>
          <p>Keluar lalu masuk lagi ke akunmu untuk membuka menu organizer dan mulai membuat event.</p>`
       : `<p>Pengajuan ${org} sebagai organizer <strong style="color:#e11d48;">ditolak</strong>.</p>
-         <div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:8px;padding:12px 16px;margin:16px 0;color:#9f1239;">
+         <div style="background:#fff1f2;border-radius:8px;padding:12px 16px;margin:16px 0;color:#9f1239;">
            <strong>Alasan:</strong> ${esc(reason ?? '-')}
          </div>
          <p>Perbaiki data sesuai alasan di atas, lalu ajukan ulang dari menu "Jadi organizer".</p>`;
     await this.sendBranded(
       to,
-      approved ? 'Pengajuan organizer disetujui' : 'Pengajuan organizer ditolak',
+      approved
+        ? 'Pengajuan organizer disetujui'
+        : 'Pengajuan organizer ditolak',
       approved ? 'Pengajuan Disetujui' : 'Pengajuan Ditolak',
       name,
       body,
@@ -187,7 +189,11 @@ export class MailService {
   }
 
   // Nota pembelian tiket (reguler maupun resale) setelah NFT sudah sampai di dompet pembeli
-  async sendPurchaseReceiptEmail(to: string, name: string, r: PurchaseReceipt): Promise<void> {
+  async sendPurchaseReceiptEmail(
+    to: string,
+    name: string,
+    r: PurchaseReceipt,
+  ): Promise<void> {
     const row = (label: string, value: string) =>
       `<tr><td style="padding:6px 0;color:#6b7280;">${label}</td><td style="padding:6px 0;text-align:right;color:#111827;">${value}</td></tr>`;
     const txLink = r.txHash
@@ -208,8 +214,15 @@ export class MailService {
         ${row('<strong>Total dibayar</strong>', `<strong>${rupiah(r.ticketPrice + r.adminFee)}</strong>`)}
         ${row('Transaksi on-chain', txLink)}
       </table>
-      <p style="color:#6b7280;font-size:13px;">Tunjukkan QR tiket dari menu "Tiket saya" dan KTP asli saat masuk venue. Pembayaran ini simulasi (Midtrans sandbox).</p>`;
-    await this.sendBranded(to, `Nota ${r.kind} — ${r.eventName}`, 'Pembayaran Berhasil', name, body, `nota order #${r.orderId}`);
+      <p style="color:#6b7280;font-size:13px;">Tunjukkan QR tiket dari menu "Tiket saya" dan KTP asli saat masuk venue.</p>`;
+    await this.sendBranded(
+      to,
+      `Nota ${r.kind} — ${r.eventName}`,
+      'Pembayaran Berhasil',
+      name,
+      body,
+      `nota order #${r.orderId}`,
+    );
   }
 
   private async sendBranded(
@@ -222,7 +235,9 @@ export class MailService {
   ): Promise<void> {
     try {
       await this.transporter.sendMail({
-        from: process.env.MAIL_FROM || '"Web3 NFT Marketplace" <noreply@nftmarketplace.local>',
+        from:
+          process.env.MAIL_FROM ||
+          '"Web3 NFT Marketplace" <noreply@nftmarketplace.local>',
         to,
         subject,
         html: `
@@ -236,14 +251,17 @@ export class MailService {
                 ${body}
               </div>
               <div style="background-color:#f9fafb;padding:16px;text-align:center;border-top:1px solid #f3f4f6;font-size:12px;color:#9ca3af;">
-                &copy; ${new Date().getFullYear()} nftix. Semua transaksi di Sepolia Testnet.
+                &copy; ${new Date().getFullYear()} nftix
               </div>
             </div>
           </div>`,
       });
       this.logger.log(`📧 [Mailtrap] Email ${label} terkirim ke ${to}`);
     } catch (error) {
-      this.logger.error(`❌ [Mailtrap] Gagal mengirim email ${label} ke ${to}:`, error);
+      this.logger.error(
+        `❌ [Mailtrap] Gagal mengirim email ${label} ke ${to}:`,
+        error,
+      );
     }
   }
 }
@@ -261,7 +279,12 @@ export type PurchaseReceipt = {
   txHash: string | null;
 };
 
-const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const esc = (v: string) =>
+  v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 const formatDate = (d: Date) =>
-  new Date(d).toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Jakarta' }) + ' WIB';
+  new Date(d).toLocaleString('id-ID', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }) + ' WIB';
