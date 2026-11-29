@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   InternalServerErrorException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -88,7 +89,7 @@ describe('EventsService - MySQL-first create synchronization', () => {
     });
 
     dataSource = {
-      query: jest.fn().mockResolvedValue([{ id: 1 }]),
+      query: jest.fn().mockResolvedValue([{ id: 1, status: 'ACTIVE' }]),
       transaction: jest.fn(
         async (cb: (manager: { save: jest.Mock }) => Promise<unknown>) =>
           cb({ save: managerSave }),
@@ -392,6 +393,16 @@ describe('EventsService - MySQL-first create synchronization', () => {
     ).rejects.toThrow(
       new BadRequestException('Batas tiket per dompet maksimal 1'),
     );
+
+    expect(writeContractMock).not.toHaveBeenCalled();
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('throws ForbiddenException when organizer is not ACTIVE (PENDING / SUSPENDED) without calling Sepolia or MySQL', async () => {
+    for (const status of ['PENDING', 'SUSPENDED']) {
+      dataSource.query.mockResolvedValueOnce([{ id: 1, status }]);
+      await expect(service.create(buildDto())).rejects.toThrow(ForbiddenException);
+    }
 
     expect(writeContractMock).not.toHaveBeenCalled();
     expect(dataSource.transaction).not.toHaveBeenCalled();

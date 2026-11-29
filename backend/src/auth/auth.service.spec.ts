@@ -265,9 +265,9 @@ describe('AuthService', () => {
         isEmailVerified: true,
         customer: null,
       });
-      dataSource.query.mockResolvedValue([
-        { id: 3, organization_name: 'Soundfest EO' },
-      ]);
+      dataSource.query
+        .mockResolvedValueOnce([]) // bukan admin
+        .mockResolvedValueOnce([{ id: 3, organization_name: 'Soundfest EO' }]);
 
       const res = await service.login({
         email: 'eo@example.com',
@@ -281,6 +281,42 @@ describe('AuthService', () => {
         organizersId: 3,
         organizationName: 'Soundfest EO',
       });
+    });
+
+    it('only treats ACTIVE organizers as ORGANIZER', async () => {
+      const hashedPassword = await bcrypt.hash('secret123', 4);
+      userRepository.findOne.mockResolvedValue({
+        id: 5,
+        email: 'eo@example.com',
+        password: hashedPassword,
+        isEmailVerified: true,
+        customer: null,
+      });
+      dataSource.query.mockResolvedValue([]);
+
+      await service.login({ email: 'eo@example.com', password: 'secret123' });
+
+      expect(dataSource.query).toHaveBeenLastCalledWith(
+        expect.stringContaining("status = 'ACTIVE'"),
+        [5],
+      );
+    });
+
+    it('logs in ADMIN without organizer data', async () => {
+      const hashedPassword = await bcrypt.hash('secret123', 4);
+      userRepository.findOne.mockResolvedValue({
+        id: 1,
+        email: 'admin@nftix.com',
+        password: hashedPassword,
+        isEmailVerified: true,
+        customer: null,
+      });
+      dataSource.query.mockResolvedValueOnce([{ id: 1 }]);
+
+      const res = await service.login({ email: 'admin@nftix.com', password: 'secret123' });
+
+      expect(res).toMatchObject({ role: 'ADMIN', organizersId: null, organizationName: null });
+      expect(dataSource.query).toHaveBeenCalledTimes(1);
     });
 
     it('rejects unknown email, wrong password, and unverified email with UnauthorizedException', async () => {

@@ -64,11 +64,11 @@ async function runSeed() {
     // Seed table organizers
     console.log('Seeding organizers...');
     await connection.query(`
-            INSERT INTO organizers (id, organization_name, status, created_at, users_id)
+            INSERT INTO organizers (id, organization_name, status, organizer_type, created_at, submitted_at, verified_at, users_id)
             VALUES
-            (1, 'Event Master Pro', 'Active', NOW(), 10),
-            (2, 'Konserindo', 'Active', NOW(), 11),
-            (3, 'Jakarta Live Entertainment', 'Active', NOW(), 12)
+            (1, 'Event Master Pro', 'ACTIVE', 'BUSINESS', NOW(), NOW(), NOW(), 10),
+            (2, 'Konserindo', 'ACTIVE', 'BUSINESS', NOW(), NOW(), NOW(), 11),
+            (3, 'Jakarta Live Entertainment', 'ACTIVE', 'BUSINESS', NOW(), NOW(), NOW(), 12)
             ON DUPLICATE KEY UPDATE 
                 organization_name = VALUES(organization_name),
                 status = VALUES(status),
@@ -76,6 +76,23 @@ async function runSeed() {
                 
         `);
     console.log('✅ Organizers seeded successfully');
+
+    // Seed akun admin platform (verifikasi organizer). Tidak ada pendaftaran admin lewat web.
+    console.log('Seeding admin...');
+    await connection.query(`
+            INSERT INTO users (id, name, email, password, is_email_verified, created_at, updated_at)
+            VALUES (1, 'Admin nftix', 'admin@nftix.com', '${hashedPassword}', 1, NOW(), NOW())
+            ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
+                password = VALUES(password),
+                is_email_verified = 1,
+                updated_at = NOW();
+        `);
+    await connection.query(`
+            INSERT INTO admins (id, users_id) VALUES (1, 1)
+            ON DUPLICATE KEY UPDATE users_id = VALUES(users_id);
+        `);
+    console.log('✅ Admin seeded successfully (admin@nftix.com)');
 
     // Seed table events
     console.log('🌱 Seeding events...');

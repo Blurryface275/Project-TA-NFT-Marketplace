@@ -24,6 +24,7 @@ spike-next/
 # Uploads statis (gambar tiket yang diunggah saat runtime)
 backend/uploads/
 uploads/
+backend/private-uploads/
 scratch/
 
 # Explanation & Video Assets

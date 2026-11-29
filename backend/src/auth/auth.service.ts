@@ -166,13 +166,21 @@ export class AuthService {
       throw new UnauthorizedException('Email belum terverifikasi. Silahkan cek email dan masukkan kode OTP verifikasi anda');
     }
 
-    // Check role : User yg lagi login ini cutomer ato organizer? tujuannya buat hide/show menu buy event dan wallet di frontend
-    const organizer = await this.dataSource.query(
-      'SELECT id, organization_name FROM organizers WHERE users_id = ? LIMIT 1',
+    // Check role : ADMIN -> ORGANIZER (hanya status ACTIVE) -> CUSTOMER. Tujuannya buat hide/show menu di frontend
+    const admin = await this.dataSource.query(
+      'SELECT id FROM admins WHERE users_id = ? LIMIT 1',
       [user.id],
     );
+    const isAdmin = admin && admin.length > 0;
+    // Pengajuan PENDING/REJECTED/SUSPENDED belum boleh dapat menu organizer
+    const organizer = isAdmin
+      ? []
+      : await this.dataSource.query(
+          "SELECT id, organization_name FROM organizers WHERE users_id = ? AND status = 'ACTIVE' LIMIT 1",
+          [user.id],
+        );
     const isOrganizer = organizer && organizer.length > 0; // syarat unutk isORganizer bernilai true adlaah organizer ditemukan dan panjang array > 0
-    const role = isOrganizer ? 'ORGANIZER' : 'CUSTOMER';
+    const role = isAdmin ? 'ADMIN' : isOrganizer ? 'ORGANIZER' : 'CUSTOMER';
     // Hapus password dari hasil response
     const { password, ...result } = user;
     return {

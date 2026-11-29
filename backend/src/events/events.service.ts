@@ -235,11 +235,15 @@ export class EventsService {
       throw new BadRequestException('organizersId wajib diisi');
     }
     const organizerRows = await this.dataSource.query(
-      'SELECT id FROM organizers WHERE id = ? LIMIT 1',
+      'SELECT id, status FROM organizers WHERE id = ? LIMIT 1',
       [orgId],
     );
     if (!organizerRows || organizerRows.length === 0) {
       throw new BadRequestException(`Organizer dengan ID ${orgId} tidak ditemukan`);
+    }
+    // Hanya organizer yang sudah disetujui admin (dan tidak ditangguhkan) yang boleh membuat event
+    if (organizerRows[0].status !== 'ACTIVE') {
+      throw new ForbiddenException('Organizer belum disetujui admin atau sedang ditangguhkan.');
     }
 
     // 1. Parsing & validasi kategori tiket sebelum upload Pinata / transaksi on-chain / DB

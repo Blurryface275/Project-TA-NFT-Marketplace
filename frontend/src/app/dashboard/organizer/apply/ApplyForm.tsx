@@ -67,7 +67,7 @@ export default function ApplyForm() {
       <section className="space-y-4">
         <h2 className="text-sm font-semibold text-[#171717]">Data penyelenggara</h2>
         <Field label={type === "BUSINESS" ? "Nama badan usaha" : "Nama penyelenggara"} error={errors.organizationName}>
-          <input name="organizationName" required minLength={3} maxLength={150} className={inputClass} placeholder="cth. PT Suara Nusantara" />
+          <input name="organizationName" required minLength={3} maxLength={100} className={inputClass} placeholder="cth. PT Suara Nusantara" />
         </Field>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {type === "BUSINESS" && (

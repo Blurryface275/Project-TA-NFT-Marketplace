@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { EventsModule } from './events/events.module';
+import { OrganizersModule } from './organizers/organizers.module';
 
 @Module({
   imports: [
@@ -34,6 +35,9 @@ import { EventsModule } from './events/events.module';
     TicketsModule,
 
     EventsModule,
+
+    // Pengajuan & verifikasi organizer oleh admin
+    OrganizersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

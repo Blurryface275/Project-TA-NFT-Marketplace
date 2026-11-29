@@ -158,4 +158,34 @@ export class MailService {
       );
     }
   }
+
+  // Kabar hasil verifikasi organizer. Gagal kirim hanya dicatat, keputusan admin tetap berlaku.
+  async sendOrganizerDecisionEmail(
+    to: string,
+    name: string,
+    organizationName: string,
+    approved: boolean,
+    reason?: string,
+  ): Promise<void> {
+    const esc = (v: string) =>
+      v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const body = approved
+      ? `Pengajuan <strong>${esc(organizationName)}</strong> sebagai organizer sudah <strong>disetujui</strong>. Keluar lalu masuk lagi ke akunmu untuk mulai membuat event.`
+      : `Pengajuan <strong>${esc(organizationName)}</strong> sebagai organizer <strong>ditolak</strong>.<br><br>Alasan: ${esc(reason ?? '-')}<br><br>Perbaiki data lalu ajukan ulang dari menu "Jadi organizer".`;
+    try {
+      await this.transporter.sendMail({
+        from:
+          process.env.MAIL_FROM ||
+          '"Web3 NFT Marketplace" <noreply@nftmarketplace.local>',
+        to,
+        subject: approved
+          ? 'Pengajuan organizer disetujui'
+          : 'Pengajuan organizer ditolak',
+        html: `<div style="font-family: Arial, sans-serif; font-size: 14px; color: #374151; line-height: 1.6;"><p>Halo ${esc(name)},</p><p>${body}</p></div>`,
+      });
+      this.logger.log(`📧 [Mailtrap] Email keputusan organizer terkirim ke ${to}`);
+    } catch (error) {
+      this.logger.error(`❌ [Mailtrap] Gagal mengirim email keputusan organizer ke ${to}:`, error);
+    }
+  }
 }
