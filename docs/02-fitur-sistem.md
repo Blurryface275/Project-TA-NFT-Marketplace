@@ -22,6 +22,8 @@ Ada dua peran yang login: **CUSTOMER** (pembeli) dan **ORGANIZER** (penyelenggar
 | Batal jual | Tarik tiket dari marketplace selama belum dibeli | ✅ |
 | Beli tiket resale | Bayar harga awal + biaya admin lewat Midtrans, tiket pindah ke dompet kita | ✅ |
 | Info tiket terjual | Popup ke penjual: tiket laku dan dana bersih yang tercatat | ✅ |
+| Nota pembelian via email | Setelah tiket (reguler atau resale) masuk dompet, nota dikirim ke email pembeli lewat Mailtrap: event, kategori, harga, biaya admin, ID tiket, link Etherscan | ✅ |
+| Jadi organizer | Pembeli mengajukan diri (perorangan / badan usaha) dengan NIB, NPWP, dan dokumen di `/dashboard/organizer/apply` | ✅ |
 | Pengingat flash sale | Notifikasi sebelum penjualan dibuka | ❌ |
 | Notifikasi tersimpan | Riwayat notifikasi di database | ❌ (sekarang notifikasi cuma tampil di halaman) |
 
@@ -29,7 +31,7 @@ Ada dua peran yang login: **CUSTOMER** (pembeli) dan **ORGANIZER** (penyelenggar
 
 | Fitur | Penjelasan singkat | Status |
 |---|---|---|
-| Akun organizer | Dibuat lewat seed database (`npm run db:seed`), belum ada halaman daftar organizer | 🚧 |
+| Akun organizer | Daftar sebagai pembeli dulu, lalu ajukan diri. Baru dapat menu organizer setelah disetujui admin (status `ACTIVE`). Organizer contoh tetap ada di seed | ✅ |
 | Bikin event | Nama, tanggal, venue, gambar, `maxPerWallet`, jam buka flash sale, dan kategori tiket | ✅ |
 | Kategori tiket | Nama, harga, dan kuota per kategori, didaftarin ke kontrak | ✅ |
 | Event gagal on-chain bisa dicoba lagi | Endpoint `retry-chain` udah ada | 🚧 tombolnya di UI belum ada |
@@ -42,10 +44,11 @@ Catatan: di kontrak, alamat "organizer" tiap event diisi wallet admin, karena ya
 
 | Fitur | Status |
 |---|---|
-| Verifikasi pengajuan organizer | ❌ |
+| Verifikasi pengajuan organizer (`/admin/organizers`): antrean per status, lihat dokumen, checklist, setujui / tolak dengan alasan, tangguhkan / aktifkan lagi | ✅ |
+| Email keputusan ke pemohon via Mailtrap (disetujui / ditolak + alasan) | ✅ |
 | Halaman pemantauan transaksi | ❌ |
 
-Kolom `organizers.status` udah ada di database, tapi belum ada halaman admin buat ngubahnya.
+Akun admin cuma dibuat lewat seed (`admin@nftix.com`). Dokumen pengajuan disimpan di folder privat `backend/private-uploads/` dan dihapus begitu admin memutuskan.
 
 ## Yang jalan otomatis di belakang
 

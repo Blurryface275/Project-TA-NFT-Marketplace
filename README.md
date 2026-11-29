@@ -42,14 +42,15 @@ Frontend (Next.js, :3000)  ──REST──>  Backend (NestJS, :3001)
 | [design/](design/) | ERD, diagram Bab 4, kerangka subbab desain keamanan data |
 | `dokumen/` | Proposal dan Laporan TA (patokan resmi) |
 
-## Status fitur (28 November 2026)
+## Status fitur (30 November 2026)
 
 ✅ jalan · 🚧 sebagian · ❌ belum ada
 
 | Fitur | Status | Catatan |
 |---|:---:|---|
 | Daftar akun (nama, email, password, NIK) + OTP email | ✅ | `backend/src/auth/` |
-| Login email + password, sesi cookie terenkripsi | ✅ | Role `CUSTOMER` / `ORGANIZER` |
+| Login email + password, sesi cookie terenkripsi | ✅ | Role `CUSTOMER` / `ORGANIZER` / `ADMIN` |
+| Ajukan diri jadi organizer + verifikasi admin | ✅ | `/dashboard/organizer/apply`, panel admin `/admin/organizers`, email keputusan via Mailtrap |
 | Aktivasi dompet pakai passkey (alamat dihitung ZeroDev) | ✅ | `POST /api/auth/setup-wallet` |
 | Daftar hash NIK ke kontrak (`registerIdentity`) | ✅ | Jalan otomatis waktu aktivasi dompet |
 | Organizer bikin event + kategori (MySQL dulu, lalu on-chain) | ✅ | Ada `POST /api/events/:id/retry-chain` kalau on-chain gagal |
@@ -62,8 +63,9 @@ Frontend (Next.js, :3000)  ──REST──>  Backend (NestJS, :3001)
 | Resale: pasang, batal, beli lewat Midtrans | ✅ | `/dashboard/resale` |
 | Dana hasil resale buat penjual | ✅ | Dana bersih dicatat di DB + popup ke penjual. Ga ada pencairan uang beneran (sandbox) |
 | Cek tiket di gerbang (QR + NIK → `markUsed`) | ✅ | `/dashboard/verify`, khusus organizer |
+| Nota pembelian via email | ✅ | Dikirim lewat Mailtrap setelah tiket reguler / resale masuk dompet |
 | Tombol "coba lagi" di UI untuk event yang gagal on-chain | ❌ | Endpoint backend sudah ada |
-| Tabel notifikasi di MySQL | ❌ | Sekarang notifikasi cuma tampil di halaman |
+| Tabel notifikasi di MySQL | ❌ | Sekarang notifikasi tampil di halaman + email, belum disimpan |
 
 ## Yang perlu disiapin
 

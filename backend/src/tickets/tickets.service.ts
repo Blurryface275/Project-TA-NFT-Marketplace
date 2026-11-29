@@ -32,7 +32,7 @@ import { ResaleListing, ResaleStatus } from './entities/resale-listing.entity';
 import { TicketCache } from './entities/ticket-cache.entity';
 import { TicketCategory } from '../events/entities/ticket-category.entity';
 import { EventChainStatus } from '../events/entities/event.entity';
-import { MailService } from '../auth/mail.service';
+import { MailService, PurchaseReceipt } from '../auth/mail.service';
 import { PasskeyCredential } from '../auth/entities/passkey-credential.entity';
 
 // Batas waktu loket pembayaran Snap Midtrans (dikirim sebagai `expiry`).
@@ -1465,6 +1465,14 @@ export class TicketsService {
         { status: OrderStatus.PAID, txHash: mintResult.txHash },
       );
 
+      this.sendPurchaseReceipt('Pembelian Tiket', order.id, {
+        orderId: order.id,
+        ticketPrice: Number(order.totalPrice) - Number(order.adminFee),
+        adminFee: Number(order.adminFee),
+        tokenId: mintResult.tokenId ?? null,
+        txHash: mintResult.txHash,
+      });
+
       return {
         status: 'success',
         message:
@@ -1480,6 +1488,41 @@ export class TicketsService {
       );
       return { ...result, error: err?.message };
     }
+  }
+
+  // Kirim nota pembelian ke email pembeli. Tidak di-await supaya webhook Midtrans tidak menunggu SMTP,
+  // dan kegagalan email tidak mengubah status order yang sudah final.
+  private sendPurchaseReceipt(
+    kind: PurchaseReceipt['kind'],
+    sourceOrderId: string | null, // order mint awal (sumber event & kategori); null = cari dari ticket_cache
+    receipt: Pick<PurchaseReceipt, 'orderId' | 'ticketPrice' | 'adminFee' | 'tokenId' | 'txHash'>,
+    buyerWallet?: string, // resale: pembeli = pemilik dompet baru, bukan pemesan order awal
+  ): void {
+    const mailService = this.mailService;
+    if (!mailService) return;
+    void (async () => {
+      const orderId =
+        sourceOrderId ??
+        (await this.ticketCacheRepository.findOne({ where: { tokenId: receipt.tokenId! } }))?.ordersId;
+      if (!orderId) return;
+      const source = await this.orderRepository.findOne({
+        where: { id: orderId },
+        relations: { customer: { user: true }, ticketCategory: { event: true } },
+      });
+      const buyer = buyerWallet
+        ? await this.customerRepository.findOne({ where: { walletAddress: buyerWallet }, relations: { user: true } })
+        : source?.customer;
+      const event = source?.ticketCategory?.event;
+      if (!buyer?.user?.email || !source || !event) return;
+      await mailService.sendPurchaseReceiptEmail(buyer.user.email, buyer.user.name, {
+        kind,
+        ...receipt,
+        eventName: event.eventName,
+        categoryName: source.ticketCategory.name,
+        venue: event.venueLocation,
+        startDate: event.startDate,
+      });
+    })().catch((err) => console.error('[TicketsService] Gagal mengirim nota pembelian:', err));
   }
 
   // Refund order reguler yang uangnya sudah masuk tapi tiketnya tidak bisa diberikan,
@@ -2295,6 +2338,19 @@ export class TicketsService {
               ownerWallet: buyerWalletLower,
               syncedAt: new Date(),
             },
+          );
+
+          this.sendPurchaseReceipt(
+            'Pembelian Resale',
+            null,
+            {
+              orderId: midtransOrderId,
+              ticketPrice: soldPrice,
+              adminFee: Number(listing.adminFee) || 0,
+              tokenId: listing.ticketCacheTokenId,
+              txHash: hash,
+            },
+            buyerWalletLower,
           );
 
           return {

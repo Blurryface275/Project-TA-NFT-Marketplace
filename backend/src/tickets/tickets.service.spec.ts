@@ -39,6 +39,7 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
   };
   let mailService: {
     sendTransactionFailedEmail: jest.Mock;
+    sendPurchaseReceiptEmail: jest.Mock;
   };
 
   const serverKey = 'SB-Mid-server-test-key';
@@ -73,6 +74,7 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
     };
     mailService = {
       sendTransactionFailedEmail: jest.fn().mockResolvedValue(undefined),
+      sendPurchaseReceiptEmail: jest.fn().mockResolvedValue(undefined),
     };
 
     const configMap: Record<string, string> = {
@@ -393,6 +395,49 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
       { status: OrderStatus.PAID, txHash: '0xabc' },
     );
     expect(result.status).toBe('success');
+  });
+
+  it('emails a purchase receipt to the buyer after the order is PAID', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    orderRepository.update.mockResolvedValue({ affected: 1 });
+    ticketCacheRepository.save.mockResolvedValue({});
+    jest
+      .spyOn(service, 'mintTicket')
+      .mockResolvedValue({ success: true, tokenId: 7, recipient: '', txHash: '0xabc', seatNumber: 1 } as any);
+    const startDate = new Date('2026-12-25T12:00:00Z');
+    orderRepository.findOne.mockResolvedValue({
+      id: 'ORDER-OK-2',
+      customer: { user: { email: 'budi@example.com', name: 'Budi' } },
+      ticketCategory: { name: 'VIP', event: { eventName: 'Soundfest', venueLocation: 'GBK', startDate } },
+    });
+
+    await service.processPaidOrder(
+      {
+        id: 'ORDER-OK-2',
+        status: OrderStatus.PENDING,
+        amount: 1,
+        totalPrice: 107500,
+        adminFee: 7500,
+        midtransTransactionId: null,
+        customer: { walletAddress: `0x${'a'.repeat(40)}`, user: {} },
+        ticketCategory: { id: '1', eventsId: 3, price: 100000 },
+      } as unknown as Order,
+      'TRX-OK-2',
+    );
+    await new Promise((r) => setImmediate(r)); // nota dikirim tanpa await
+
+    expect(mailService.sendPurchaseReceiptEmail).toHaveBeenCalledWith('budi@example.com', 'Budi', {
+      kind: 'Pembelian Tiket',
+      orderId: 'ORDER-OK-2',
+      ticketPrice: 100000,
+      adminFee: 7500,
+      tokenId: 7,
+      txHash: '0xabc',
+      eventName: 'Soundfest',
+      categoryName: 'VIP',
+      venue: 'GBK',
+      startDate,
+    });
   });
 
   it('saves resale listing as PENDING before listTicket tx and marks it FAILED when the tx fails', async () => {

@@ -3,7 +3,7 @@
 > Acuan: `dokumen/Proposal TA_160423176.pdf` dan `dokumen/TA_..._160423176.pdf` (Bab 1–3).
 > Kotak cuma boleh dicentang kalau **buktinya udah ada**: kode jalan dan teruji, transaksi kecatat di Sepolia, atau naskah selesai.
 >
-> Terakhir disesuaikan dengan kode: **28 November 2026**.
+> Terakhir disesuaikan dengan kode: **30 November 2026**.
 
 ## Ringkasan
 
@@ -64,7 +64,10 @@ Ini hasil konsultasi dan diskusi selama pengerjaan, yang sekarang udah kebawa di
 - [x] Struk transaksi dicek beneran sukses (`waitForSuccess`).
 - [x] `InternalApiGuard` di semua controller, kecuali webhook Midtrans.
 - [x] Dana hasil resale buat penjual dicatat (`seller_fee`, `seller_proceeds`) + popup "tiket terjual". Cuma pencatatan, ga ada pencairan nyata (sandbox).
+- [x] Verifikasi organizer: entity `Organizer` / `OrganizerDocument` / `Admin`, ajukan diri + upload dokumen (folder privat, cek magic bytes), antrean admin, setujui / tolak / tangguhkan, dokumen dihapus setelah keputusan. Role `ADMIN`; cuma organizer `ACTIVE` yang boleh bikin event.
+- [x] Email via Mailtrap: keputusan organizer (disetujui / ditolak + alasan) dan nota pembelian tiket reguler + resale.
 - [ ] Backend jangan percaya `organizersId` dari request waktu bikin event, ambil dari sesi.
+- [ ] Organizer ditangguhkan: tutup penjualan event yang lagi jalan (`setSalesOpen(false)`), opsional.
 - [ ] `getOrderStatus` cek order itu milik yang lagi login.
 - [ ] Order reguler yang dibayar telat (setelah reservasi lepas) di-refund otomatis, kayak resale.
 - [ ] Map `failedResaleOrders` di memori dibatasi atau dipindah ke database.
@@ -78,6 +81,7 @@ Ini hasil konsultasi dan diskusi selama pengerjaan, yang sekarang udah kebawa di
 - [x] Resale: daftar, detail, beli.
 - [x] Dashboard organizer, bikin event, scanner gerbang (kamera + manual).
 - [x] UI full bahasa Indonesia, alert browser diganti pesan di halaman.
+- [x] Form "Jadi organizer" + panel admin `/admin` (sidebar kiri) buat verifikasi organizer.
 - [ ] Tombol "coba lagi" dan badge status untuk event yang `FAILED` on-chain.
 - [ ] Gambar QR dibuat di browser sendiri, jangan lewat `api.qrserver.com`.
 

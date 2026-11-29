@@ -167,25 +167,101 @@ export class MailService {
     approved: boolean,
     reason?: string,
   ): Promise<void> {
-    const esc = (v: string) =>
-      v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const org = `<strong>${esc(organizationName)}</strong>`;
     const body = approved
-      ? `Pengajuan <strong>${esc(organizationName)}</strong> sebagai organizer sudah <strong>disetujui</strong>. Keluar lalu masuk lagi ke akunmu untuk mulai membuat event.`
-      : `Pengajuan <strong>${esc(organizationName)}</strong> sebagai organizer <strong>ditolak</strong>.<br><br>Alasan: ${esc(reason ?? '-')}<br><br>Perbaiki data lalu ajukan ulang dari menu "Jadi organizer".`;
+      ? `<p>Pengajuan ${org} sebagai organizer sudah <strong style="color:#059669;">disetujui</strong>.</p>
+         <p>Keluar lalu masuk lagi ke akunmu untuk membuka menu organizer dan mulai membuat event.</p>`
+      : `<p>Pengajuan ${org} sebagai organizer <strong style="color:#e11d48;">ditolak</strong>.</p>
+         <div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:8px;padding:12px 16px;margin:16px 0;color:#9f1239;">
+           <strong>Alasan:</strong> ${esc(reason ?? '-')}
+         </div>
+         <p>Perbaiki data sesuai alasan di atas, lalu ajukan ulang dari menu "Jadi organizer".</p>`;
+    await this.sendBranded(
+      to,
+      approved ? 'Pengajuan organizer disetujui' : 'Pengajuan organizer ditolak',
+      approved ? 'Pengajuan Disetujui' : 'Pengajuan Ditolak',
+      name,
+      body,
+      'keputusan organizer',
+    );
+  }
+
+  // Nota pembelian tiket (reguler maupun resale) setelah NFT sudah sampai di dompet pembeli
+  async sendPurchaseReceiptEmail(to: string, name: string, r: PurchaseReceipt): Promise<void> {
+    const row = (label: string, value: string) =>
+      `<tr><td style="padding:6px 0;color:#6b7280;">${label}</td><td style="padding:6px 0;text-align:right;color:#111827;">${value}</td></tr>`;
+    const txLink = r.txHash
+      ? `<a href="https://sepolia.etherscan.io/tx/${esc(r.txHash)}" style="color:#FF5A36;">Lihat di Etherscan</a>`
+      : '-';
+    const body = `
+      <p>Terima kasih, pembayaranmu berhasil dan tiket NFT sudah masuk ke dompetmu. Berikut nota ${esc(r.kind.toLowerCase())}:</p>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;margin:16px 0;">
+        ${row('No. pesanan', esc(r.orderId))}
+        ${row('Event', `<strong>${esc(r.eventName)}</strong>`)}
+        ${row('Kategori', esc(r.categoryName))}
+        ${row('Tanggal', esc(formatDate(r.startDate)))}
+        ${row('Lokasi', esc(r.venue))}
+        ${row('ID tiket', r.tokenId != null ? `#${r.tokenId}` : '-')}
+        <tr><td colspan="2" style="border-top:1px solid #e5e7eb;padding-top:6px;"></td></tr>
+        ${row('Harga tiket', rupiah(r.ticketPrice))}
+        ${row('Biaya admin', rupiah(r.adminFee))}
+        ${row('<strong>Total dibayar</strong>', `<strong>${rupiah(r.ticketPrice + r.adminFee)}</strong>`)}
+        ${row('Transaksi on-chain', txLink)}
+      </table>
+      <p style="color:#6b7280;font-size:13px;">Tunjukkan QR tiket dari menu "Tiket saya" dan KTP asli saat masuk venue. Pembayaran ini simulasi (Midtrans sandbox).</p>`;
+    await this.sendBranded(to, `Nota ${r.kind} — ${r.eventName}`, 'Pembayaran Berhasil', name, body, `nota order #${r.orderId}`);
+  }
+
+  private async sendBranded(
+    to: string,
+    subject: string,
+    heading: string,
+    name: string,
+    body: string,
+    label: string,
+  ): Promise<void> {
     try {
       await this.transporter.sendMail({
-        from:
-          process.env.MAIL_FROM ||
-          '"Web3 NFT Marketplace" <noreply@nftmarketplace.local>',
+        from: process.env.MAIL_FROM || '"Web3 NFT Marketplace" <noreply@nftmarketplace.local>',
         to,
-        subject: approved
-          ? 'Pengajuan organizer disetujui'
-          : 'Pengajuan organizer ditolak',
-        html: `<div style="font-family: Arial, sans-serif; font-size: 14px; color: #374151; line-height: 1.6;"><p>Halo ${esc(name)},</p><p>${body}</p></div>`,
+        subject,
+        html: `
+          <div style="background-color:#f3f4f6;padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
+            <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:10px;overflow:hidden;">
+              <div style="background-color:#FF5A36;padding:22px 20px;text-align:center;">
+                <h1 style="color:#ffffff;font-size:22px;font-weight:700;margin:0;">${esc(heading)}</h1>
+              </div>
+              <div style="padding:28px;color:#374151;font-size:14px;line-height:1.6;">
+                <p style="margin-top:0;font-weight:600;color:#111827;">Halo ${esc(name)},</p>
+                ${body}
+              </div>
+              <div style="background-color:#f9fafb;padding:16px;text-align:center;border-top:1px solid #f3f4f6;font-size:12px;color:#9ca3af;">
+                &copy; ${new Date().getFullYear()} nftix. Semua transaksi di Sepolia Testnet.
+              </div>
+            </div>
+          </div>`,
       });
-      this.logger.log(`📧 [Mailtrap] Email keputusan organizer terkirim ke ${to}`);
+      this.logger.log(`📧 [Mailtrap] Email ${label} terkirim ke ${to}`);
     } catch (error) {
-      this.logger.error(`❌ [Mailtrap] Gagal mengirim email keputusan organizer ke ${to}:`, error);
+      this.logger.error(`❌ [Mailtrap] Gagal mengirim email ${label} ke ${to}:`, error);
     }
   }
 }
+
+export type PurchaseReceipt = {
+  kind: 'Pembelian Tiket' | 'Pembelian Resale';
+  orderId: string;
+  eventName: string;
+  categoryName: string;
+  venue: string;
+  startDate: Date;
+  ticketPrice: number;
+  adminFee: number;
+  tokenId: number | null;
+  txHash: string | null;
+};
+
+const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const rupiah = (n: number) => `Rp${Math.round(n).toLocaleString('id-ID')}`;
+const formatDate = (d: Date) =>
+  new Date(d).toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Jakarta' }) + ' WIB';

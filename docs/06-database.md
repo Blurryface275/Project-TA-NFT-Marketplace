@@ -10,6 +10,9 @@ Prinsipnya: **blockchain itu sumber kebenaran, MySQL itu catatan kerja dan salin
 erDiagram
     users ||--o| customers : "punya profil pembeli"
     users ||--o| organizers : "punya profil organizer"
+    users ||--o| admins : "punya profil admin"
+    admins ||--o{ organizers : "memverifikasi"
+    organizers ||--o{ organizer_documents : "melampirkan"
     customers ||--o{ passkey_credentials : "punya"
     customers ||--o{ orders : "bikin"
     organizers ||--o{ events : "bikin"
@@ -27,7 +30,9 @@ erDiagram
 | `users` | `name`, `email` (unik), `password` (bcrypt), `is_email_verified`, `email_verification_token`, `email_verification_expires` | Akun login, dipakai pembeli dan organizer |
 | `customers` | `wallet_address` (unik), `nik_hash` (unik), `identity_status`, `users_id` | Profil pembeli. Dompet masih kosong sebelum aktivasi |
 | `passkey_credentials` | `credential_id`, `public_key_x`, `public_key_y`, `counter`, `customers_id` | Kunci publik passkey. Ikut kehapus kalau customer dihapus |
-| `organizers` | `organization_name`, `status`, `users_id` | Diisi lewat seed. Belum punya entity TypeORM, backend baca pakai query SQL langsung |
+| `admins` | `users_id` (unik) | Admin platform. Cuma dibuat lewat seed |
+| `organizers` | `organization_name`, `status` (`PENDING/ACTIVE/REJECTED/SUSPENDED`), `organizer_type` (`INDIVIDUAL/BUSINESS`), `nib`, `npwp`, `address`, `phone`, `rejection_reason`, `submitted_at`, `verified_by` (→ `admins`), `verified_at`, `users_id` (unik) | Pengajuan organizer. Cuma status `ACTIVE` yang dapat role ORGANIZER dan boleh bikin event. Yang ditolak bisa ajukan ulang (baris yang sama balik ke `PENDING`) |
+| `organizer_documents` | `doc_type` (`AKTA/NPWP/KTP`), `file_path` (nama acak UUID), `original_name`, `mime_type`, `size`, `organizers_id` | Dokumen sementara. Baris dan filenya dihapus begitu admin memutuskan |
 | `events` | `on_chain_event_id`, `event_name`, `start_date`, `venue_location`, `category`, `capacity`, `image_ipfs_cid`, `metadata_uri`, `max_per_wallet`, `sale_start_time`, `sale_end_time`, `chain_status`, `organizers_id` | Data lengkap event |
 | `ticket_categories` | `name`, `price`, `quota`, `events_id` | Kategori tiket (VIP, Festival, dll) |
 | `orders` | `amount`, `total_price`, `admin_fee`, `midtrans_transaction_id` (unik), `status`, `tx_hash`, `customers_id`, `ticket_categories_id` | Pesanan tiket reguler |
@@ -91,4 +96,4 @@ Katalog cuma nampilin event yang `ACTIVE`.
 
 ## Data awal
 
-`npm run db:seed` ngisi akun organizer, contoh event, dan kategori. `npm run db:fresh` buat ngosongin dulu lalu isi ulang.
+`npm run db:seed` ngisi akun admin (`admin@nftix.com`), akun organizer berstatus `ACTIVE`, contoh event, dan kategori. Password akun seed diambil dari `ORGANIZER_SEED_PASSWORD`. `npm run db:fresh` buat ngosongin dulu lalu isi ulang.

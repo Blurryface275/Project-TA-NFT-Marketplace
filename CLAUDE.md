@@ -244,13 +244,13 @@ NIK asli dan foto KTP **ga disimpan di mana pun**.
 
 ---
 
-## 7. Kondisi Kode (28 November 2026)
+## 7. Kondisi Kode (30 November 2026)
 
 - **`TicketContract.sol`** — ✅ selesai: event, kategori, `setSalesOpen`, `setSaleStartTime`, `registerIdentity`, `mintTicket` dengan EIP-712 + nonce, kunci `originalPrice`, `maxPerWallet`, override `_update` (allowlist), `isApprovedForAll` buat marketplace, `markUsed`. 33 test Foundry.
 - **`MarketplaceContract.sol`** — ✅ selesai: `listTicket`, `cancelListing`, `executeResale`, cuma bisa dipanggil relayer (wallet admin). 11 test Foundry.
 - **Deploy** — ✅ aktif di Sepolia. Alamat di `docs/kerja/alamat-kontrak.md`.
-- **Backend** — ✅ auth + OTP, hash NIK HMAC, aktivasi dompet + `registerIdentity`, bikin event (MySQL → Pinata → on-chain, ada `retry-chain`), beli tiket (Turnstile, flash sale, `maxPerWallet`, Snap, webhook, mint, refund), resale, cek gerbang. Semua transaksi on-chain udah MySQL-dulu.
-- **Frontend** — ✅ semua halaman alur utama, UI bahasa Indonesia, banner beranda, scanner gerbang (kamera + manual).
+- **Backend** — ✅ auth + OTP, hash NIK HMAC, aktivasi dompet + `registerIdentity`, bikin event (MySQL → Pinata → on-chain, ada `retry-chain`), beli tiket (Turnstile, flash sale, `maxPerWallet`, Snap, webhook, mint, refund), resale, cek gerbang, verifikasi organizer oleh admin (role `ADMIN`, cuma organizer `ACTIVE` yang boleh bikin event), email Mailtrap untuk keputusan organizer dan nota pembelian. Semua transaksi on-chain udah MySQL-dulu.
+- **Frontend** — ✅ semua halaman alur utama, UI bahasa Indonesia, banner beranda, scanner gerbang (kamera + manual), form "Jadi organizer", panel admin `/admin` (sidebar kiri).
 - **Belum:** tombol retry event gagal di UI, backend percaya `organizersId` dari request, `getOrderStatus` belum cek pemilik, refund order reguler yang telat bayar, QR masih digambar `api.qrserver.com`, test `markUsed` dan `QuotaExceeded`, tabel notifikasi. Detail di `TASKS.md`.
 
 ---
