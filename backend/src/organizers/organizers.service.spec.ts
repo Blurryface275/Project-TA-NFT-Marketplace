@@ -3,6 +3,9 @@ import * as fsp from 'fs/promises';
 import { OrganizersService, isAllowedDocument } from './organizers.service';
 import { OrganizerStatus, OrganizerType } from './entities/organizer.entity';
 import { OrganizerDocument } from './entities/organizer-document.entity';
+import { hashNpwp } from '../common/npwp-hash';
+
+process.env.NPWP_HASH_PEPPER = 'test-npwp-pepper-0123456789abcdef0123456789';
 
 jest.mock('fs/promises', () => ({
   mkdir: jest.fn().mockResolvedValue(undefined),
@@ -72,8 +75,16 @@ describe('OrganizersService', () => {
       expect(res).toEqual({ id: 4, status: OrganizerStatus.PENDING });
       expect(manager.save).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ usersId: 7, status: OrganizerStatus.PENDING, nib: '1234567890123' }),
+        expect.objectContaining({
+          usersId: 7,
+          status: OrganizerStatus.PENDING,
+          nib: '1234567890123',
+          npwpHash: hashNpwp('123456789012345', process.env.NPWP_HASH_PEPPER),
+          npwpLast4: '2345',
+        }),
       );
+      // NPWP asli tidak ikut disimpan
+      expect(JSON.stringify(manager.save.mock.calls[0][1])).not.toContain('123456789012345');
       const docs = manager.insert.mock.calls[0][1];
       expect(docs).toHaveLength(3);
       for (const d of docs) expect(d.filePath).toMatch(/^[0-9a-f-]{36}\.pdf$/);

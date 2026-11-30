@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import NavbarWalletButton from "./NavbarWalletButton";
 import NavbarMobileMenu from "./NavbarMobileMenu";
+import NavbarNotificationBell from "./NavbarNotificationBell";
 
 export default async function Navbar() {
   const session = await getSession();
@@ -106,6 +107,7 @@ export default async function Navbar() {
 
         {/* SISI KANAN: PROFIL ATAU AUTH + MOBILE MENU */}
         <div className="flex items-center gap-2.5 sm:gap-3">
+          {isLoggedIn && <NavbarNotificationBell />}
           {isLoggedIn ? (
             <NavbarWalletButton
               initialWalletAddress={walletAddress}

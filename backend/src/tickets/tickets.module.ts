@@ -3,6 +3,7 @@ import { TicketsService } from './tickets.service';
 import { TicketsController } from './tickets.controller';
 import { EventsModule } from '../events/events.module';
 import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { Order } from './entities/order.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -21,6 +22,7 @@ import { PasskeyCredential } from '../auth/entities/passkey-credential.entity';
     TypeOrmModule.forFeature([Order, TicketCache, ResaleListing, Customer, PasskeyCredential]), // daftarin entity
     EventsModule, // harus di import spy service bisa akses data event/kuota
     AuthModule, // untuk akses MailService
+    NotificationsModule, // simpan notifikasi pengguna
   ],
   controllers: [TicketsController],
   providers: [TicketsService],

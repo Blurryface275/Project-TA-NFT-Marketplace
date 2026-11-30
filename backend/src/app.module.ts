@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { EventsModule } from './events/events.module';
 import { OrganizersModule } from './organizers/organizers.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -38,6 +39,9 @@ import { OrganizersModule } from './organizers/organizers.module';
 
     // Pengajuan & verifikasi organizer oleh admin
     OrganizersModule,
+
+    // Riwayat notifikasi pengguna (tabel notifications)
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

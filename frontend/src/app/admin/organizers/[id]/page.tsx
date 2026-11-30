@@ -39,7 +39,7 @@ export default async function OrganizerDetailPage({ params }: { params: Promise<
   const rows: [string, string][] = [
     ["Jenis", TYPE_LABEL[organizer.organizerType]],
     ...(organizer.organizerType === "BUSINESS" ? [["NIB", organizer.nib ?? "-"] as [string, string]] : []),
-    ["NPWP", organizer.npwp],
+    ["NPWP (4 digit terakhir)", organizer.npwpLast4 ? `•••• ${organizer.npwpLast4}` : "-"],
     ["Telepon", organizer.phone],
     ["Alamat", organizer.address],
     ["Pemohon", `${organizer.applicant.name} (${organizer.applicant.email})`],

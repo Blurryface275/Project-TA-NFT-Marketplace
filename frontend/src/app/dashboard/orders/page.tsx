@@ -3,8 +3,14 @@ import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import OrdersList, { OrderItem } from "./OrdersList";
 
-export default async function OrdersPage() {
+export default async function OrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ order_id?: string }>;
+}) {
   const session = await getSession();
+  // order_id dikirim dari Snap onPending atau dari redirect "finish" Midtrans
+  const { order_id: watchOrderId } = await searchParams;
 
   // Proteksi halaman (wajib login)
   if (!session?.userId) {
@@ -41,7 +47,12 @@ export default async function OrdersPage() {
       </div>
 
       {/* Oper data ke komponen interaktif client */}
-      <OrdersList initialOrders={initialOrders} walletAddress={walletAddress} />
+      <OrdersList
+        key={watchOrderId || "all"}
+        initialOrders={initialOrders}
+        walletAddress={walletAddress}
+        watchOrderId={watchOrderId}
+      />
     </div>
   );
 }

@@ -148,6 +148,9 @@ export default function BuyTicketCard({
 
   const [turnstileToken, setTurnstileToken] = useState<string>("");
 
+  const [ownedTickets, setOwnedTickets] = useState<UserTicket[]>(userTickets);
+  const [activeWallet, setActiveWallet] = useState<string>(walletAddress || "");
+
   useEffect(() => {
     const win = window as unknown as BuyWindow;
     win.onTurnstileSuccess = (token: string) => {
@@ -172,10 +175,8 @@ export default function BuyTicketCard({
         console.warn("[TURNSTILE] Auto-render:", err);
       }
     }
-  }, [selectedEventId]);
+  }, [selectedEventId, activeWallet]);
 
-  const [ownedTickets, setOwnedTickets] = useState<UserTicket[]>(userTickets);
-  const [activeWallet, setActiveWallet] = useState<string>(walletAddress || "");
   const [isActivatingWallet, setIsActivatingWallet] = useState(false);
   const [activationError, setActivationError] = useState<string | null>(null);
 
@@ -480,6 +481,13 @@ export default function BuyTicketCard({
           },
           onPending: function (snapResult: unknown) {
             console.log("[SNAP] Pending payment:", snapResult);
+            // QRIS / VA / e-wallet dibayar di halaman simulator: pantau statusnya di halaman Pesanan
+            if (snapRes.orderId) {
+              router.push(
+                `/dashboard/orders?order_id=${encodeURIComponent(snapRes.orderId)}`,
+              );
+              return;
+            }
             setResult({
               success: true,
               message:
@@ -516,7 +524,9 @@ export default function BuyTicketCard({
     } catch (err: unknown) {
       console.error("Ticket purchase error:", err);
       const errorMessage =
-        err instanceof Error ? err.message : "Terjadi kesalahan saat pembayaran.";
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat pembayaran.";
       setResult({
         success: false,
         message: errorMessage,
@@ -869,10 +879,12 @@ export default function BuyTicketCard({
                       prevent scalping.
                     </li>
                     <li>
-                      Kode QR dinamis dibuat di browser kamu 60 detik sebelum masuk.
+                      Kode QR dinamis dibuat di browser kamu 60 detik sebelum
+                      masuk.
                     </li>
                     <li>
-                      Bisa dijual kembali secara sah dengan harga terkunci 100% jika rencanamu berubah.
+                      Bisa dijual kembali secara sah dengan harga terkunci 100%
+                      jika rencanamu berubah.
                     </li>
                   </ul>
                 </div>
@@ -902,7 +914,9 @@ export default function BuyTicketCard({
                       </span>
                     </div>
                     <div className="flex justify-between items-baseline pt-2 border-t border-black/[0.06] font-bold">
-                      <span className="text-[#171717] text-sm">Total bayar</span>
+                      <span className="text-[#171717] text-sm">
+                        Total bayar
+                      </span>
                       <span className="text-lg font-extrabold text-[#FF5A36] font-mono">
                         Rp{" "}
                         {(
@@ -955,7 +969,8 @@ export default function BuyTicketCard({
                           <span>Perlu autentikasi passkey</span>
                         </div>
                         <p className="text-[#736E65] text-[11px]">
-                          Aktifkan sidik jari atau PIN perangkatmu untuk mengamankan tiket.
+                          Aktifkan sidik jari atau PIN perangkatmu untuk
+                          mengamankan tiket.
                         </p>
                       </div>
 

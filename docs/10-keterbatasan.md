@@ -26,5 +26,5 @@ Tiap butir ditulis dengan pola: **batasnya apa → kenapa → seberapa besar →
 | 14 | **Passkey terikat ke satu domain.** Akun yang dibuat di `localhost` ga bisa dipakai di domain lain. Berpengaruh ke cara nguji dan cara responden daftar | Pertukaran |
 | 15 | **Jam flash sale belum dijaga on-chain.** Dicek di backend pakai MySQL. Di kontrak, `saleStartTime` masih `0`. Tapi cetak tetap butuh tanda tangan backend, jadi orang ga bisa nyerobot lewat kontrak | Pertukaran |
 | 16 | **QR tiket digambar layanan luar.** Gambar QR dibuat lewat `api.qrserver.com`, jadi isi QR (termasuk tanda tangan) lewat server pihak ketiga | Pertukaran |
-| 17 | **Beberapa fitur di batasan Proposal belum ada**: tabel notifikasi (notifikasi sekarang lewat halaman + email Mailtrap, belum disimpan di MySQL), tombol coba lagi untuk event yang gagal on-chain | Lingkup |
+| 17 | **Fitur di batasan Proposal yang belum ada**: tombol coba lagi untuk event yang gagal on-chain | Lingkup |
 | 18 | **Kinerja belum diukur.** Semua angka masih `[BUTUH DATA UJI]` (lihat `08-kualitas-yang-dijanjikan.md`) | Nunggu pengujian |

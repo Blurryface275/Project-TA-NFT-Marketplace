@@ -25,7 +25,7 @@ Ada dua peran yang login: **CUSTOMER** (pembeli) dan **ORGANIZER** (penyelenggar
 | Nota pembelian via email | Setelah tiket (reguler atau resale) masuk dompet, nota dikirim ke email pembeli lewat Mailtrap: event, kategori, harga, biaya admin, ID tiket, link Etherscan | ✅ |
 | Jadi organizer | Pembeli mengajukan diri (perorangan / badan usaha) dengan NIB, NPWP, dan dokumen di `/dashboard/organizer/apply` | ✅ |
 | Pengingat flash sale | Notifikasi sebelum penjualan dibuka | ❌ |
-| Notifikasi tersimpan | Riwayat notifikasi di database | ❌ (sekarang notifikasi cuma tampil di halaman) |
+| Notifikasi tersimpan | Lonceng di navbar (jumlah belum dibaca, dicek tiap 30 detik) dan halaman `/dashboard/notifications`. Isinya: tiket berhasil dicetak, pembayaran batal, refund, listing resale dipasang / dibatalkan / terjual, beli resale berhasil / gagal, tiket dipakai di gerbang, keputusan organizer | ✅ |
 
 ## Penyelenggara (organizer)
 

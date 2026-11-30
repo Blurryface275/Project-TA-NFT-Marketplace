@@ -19,7 +19,7 @@ export type OrganizerApplication = {
   organizerType: OrganizerType;
   status: OrganizerStatus;
   nib: string | null;
-  npwp: string;
+  npwpLast4: string | null;
   address: string;
   phone: string;
   rejectionReason: string | null;

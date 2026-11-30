@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { resolveIpfsUrl } from "@/lib/utils";
 import {
   Clock,
@@ -41,15 +41,73 @@ export interface OrderItem {
 interface OrdersListProps {
   initialOrders: OrderItem[];
   walletAddress: string;
+  // Order yang baru dibayar (dari Snap / redirect Midtrans): statusnya dipantau otomatis
+  watchOrderId?: string;
 }
+
+type OrderStatusResult = Awaited<ReturnType<typeof checkOrderStatusAction>>;
+const FINAL_STATUSES = ["paid", "failed", "cancelled", "refunded"];
+const POLL_INTERVAL_MS = 3000;
+// Loket Snap 10 menit + waktu minting di Sepolia
+const POLL_LIMIT_MS = 12 * 60 * 1000;
 
 export default function OrdersList({
   initialOrders,
   walletAddress,
+  watchOrderId,
 }: OrdersListProps) {
   const [orders, setOrders] = useState<OrderItem[]>(initialOrders);
   const [filter, setFilter] = useState<string>("all");
   const [checkingOrderId, setCheckingOrderId] = useState<string | null>(null);
+  const [watch, setWatch] = useState<{ status: string; message?: string } | null>(
+    watchOrderId ? { status: "pending" } : null,
+  );
+
+  const applyStatus = (orderId: string, res: OrderStatusResult) => {
+    if (!res.success || !res.status) return;
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              status: res.status,
+              midtransTransactionId:
+                res.midtransTransactionId || o.midtransTransactionId,
+              txHash: res.txHash ?? o.txHash,
+            }
+          : o,
+      ),
+    );
+  };
+
+  // Pantau order yang baru dibayar sampai statusnya final, lalu tampilkan notifikasi
+  useEffect(() => {
+    if (!watchOrderId) return;
+    let stopped = false;
+    const startedAt = Date.now();
+
+    (async () => {
+      while (!stopped && Date.now() - startedAt < POLL_LIMIT_MS) {
+        const res = await checkOrderStatusAction(watchOrderId);
+        if (stopped) return;
+        if (!res.success) {
+          setWatch({
+            status: "unknown",
+            message: res.message || "Status pesanan belum bisa dicek.",
+          });
+          return;
+        }
+        applyStatus(watchOrderId, res);
+        setWatch({ status: res.status, message: res.message });
+        if (FINAL_STATUSES.includes(res.status)) return;
+        await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+      }
+    })();
+
+    return () => {
+      stopped = true;
+    };
+  }, [watchOrderId]);
 
   const formatRupiah = (val: number | string) => {
     return new Intl.NumberFormat("id-ID", {
@@ -62,22 +120,7 @@ export default function OrdersList({
   const handleRefreshStatus = async (orderId: string) => {
     setCheckingOrderId(orderId);
     try {
-      const res = await checkOrderStatusAction(orderId);
-      if (res.success && res.status) {
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === orderId
-              ? {
-                  ...o,
-                  status: res.status,
-                  midtransTransactionId:
-                    res.midtransTransactionId || o.midtransTransactionId,
-                  txHash: res.txHash ?? o.txHash,
-                }
-              : o,
-          ),
-        );
-      }
+      applyStatus(orderId, await checkOrderStatusAction(orderId));
     } catch (e) {
       console.error("Failed to check order status:", e);
     } finally {
@@ -140,8 +183,78 @@ export default function OrdersList({
     }
   };
 
+  const watchBanner = (() => {
+    if (!watch) return null;
+    const failed = ["failed", "cancelled", "refunded", "unknown"].includes(watch.status);
+    if (watch.status === "paid") {
+      return {
+        tone: "bg-emerald-50 border-emerald-200 text-emerald-800",
+        Icon: CheckCircle2,
+        title: "Pembayaran berhasil!",
+        text: "Tiket sudah diterbitkan dan masuk ke dompetmu.",
+      };
+    }
+    if (failed) {
+      return {
+        tone: "bg-rose-50 border-rose-200 text-rose-700",
+        Icon: XCircle,
+        title:
+          watch.status === "unknown"
+            ? "Status pesanan belum bisa dicek"
+            : "Pembayaran tidak berhasil",
+        text:
+          watch.message ||
+          (watch.status === "refunded"
+            ? "Tiket gagal diterbitkan, dana dikembalikan otomatis."
+            : "Pembayaran dibatalkan atau kedaluwarsa."),
+      };
+    }
+    return {
+      tone: "bg-amber-50 border-amber-200 text-amber-900",
+      Icon: RefreshCw,
+      title:
+        watch.status === "minting"
+          ? "Pembayaran diterima, tiket sedang diterbitkan…"
+          : "Menunggu pembayaran…",
+      text:
+        watch.status === "minting"
+          ? "Proses di blockchain butuh beberapa detik."
+          : "Selesaikan pembayaran di halaman simulasi Midtrans. Status di sini diperbarui otomatis.",
+    };
+  })();
+
   return (
     <div className="space-y-6">
+      {watchBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`flex items-start gap-3 p-4 rounded-2xl border ${watchBanner.tone}`}
+        >
+          <watchBanner.Icon
+            className={`w-5 h-5 shrink-0 mt-0.5 ${
+              watch && !FINAL_STATUSES.includes(watch.status) && watch.status !== "unknown"
+                ? "animate-spin"
+                : ""
+            }`}
+            aria-hidden="true"
+          />
+          <div className="space-y-1 text-sm">
+            <p className="font-bold">{watchBanner.title}</p>
+            <p className="text-xs">{watchBanner.text}</p>
+            {watch?.status === "paid" && (
+              <Link
+                href="/dashboard/tickets"
+                className="inline-flex items-center gap-1 text-xs font-bold underline"
+              >
+                <Ticket className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Lihat di Tiket Saya</span>
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Editorial Filter Capsule Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-black/[0.08] pb-4">
         {[

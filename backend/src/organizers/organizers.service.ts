@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Not, Repository } from 'typeorm';
@@ -15,9 +16,12 @@ import { join } from 'path';
 import { User } from '../users/entities/user.entity';
 import { Admin } from '../admins/admin.entity';
 import { MailService } from '../auth/mail.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/entities/notification.entity';
 import { Organizer, OrganizerStatus, OrganizerType } from './entities/organizer.entity';
 import { OrganizerDocType, OrganizerDocument } from './entities/organizer-document.entity';
 import { ApplyOrganizerDto, ReviewOrganizerDto } from './dto/organizer.dto';
+import { hashNpwp } from '../common/npwp-hash';
 
 // Folder privat, sengaja di luar uploads/ yang disajikan publik oleh main.ts
 export const ORGANIZER_DOC_DIR = join(process.cwd(), 'private-uploads', 'organizer-docs');
@@ -51,6 +55,7 @@ export class OrganizersService {
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   // ===================== Sisi pengguna =====================
@@ -82,7 +87,8 @@ export class OrganizersService {
     }
 
     // NIB/NPWP tidak boleh dipakai organizer lain, kecuali pengajuan yang sudah ditolak
-    const numbers = [{ npwp: dto.npwp }, ...(isBusiness ? [{ nib: dto.nib }] : [])];
+    const npwpHash = hashNpwp(dto.npwp, process.env.NPWP_HASH_PEPPER);
+    const numbers = [{ npwpHash }, ...(isBusiness ? [{ nib: dto.nib }] : [])];
     const duplicate = await this.organizerRepo.findOne({
       where: numbers.map((n) => ({ ...n, status: Not(OrganizerStatus.REJECTED), usersId: Not(user.id) })),
     });
@@ -106,7 +112,8 @@ export class OrganizersService {
           organizationName: dto.organizationName.trim(),
           organizerType: dto.organizerType,
           nib: isBusiness ? dto.nib! : null,
-          npwp: dto.npwp,
+          npwpHash,
+          npwpLast4: dto.npwp.slice(-4),
           phone: dto.phone,
           address: dto.address.trim(),
           status: OrganizerStatus.PENDING,
@@ -219,6 +226,26 @@ export class OrganizersService {
     await this.removeFiles(filePaths);
     const organizer = await this.organizerRepo.findOne({ where: { id }, relations: { user: true } });
     if (organizer) {
+      // Organizer yang ditolak boleh mengajukan ulang, jadi tiap keputusan butuh referensi unik
+      const decisionRef = `${id}:${Date.now()}`;
+      this.notificationsService?.notify(
+        { userId: organizer.usersId },
+        approve
+          ? {
+              type: NotificationType.ORGANIZER_APPROVED,
+              title: 'Pengajuan organizer disetujui',
+              message: `${organizer.organizationName} sudah aktif sebagai penyelenggara dan bisa mulai membuat event.`,
+              link: '/dashboard',
+              referenceId: decisionRef,
+            }
+          : {
+              type: NotificationType.ORGANIZER_REJECTED,
+              title: 'Pengajuan organizer ditolak',
+              message: `Pengajuan ${organizer.organizationName} ditolak. Alasan: ${reason}`.slice(0, 500),
+              link: '/dashboard',
+              referenceId: decisionRef,
+            },
+      );
       await this.mailService.sendOrganizerDecisionEmail(
         organizer.user.email,
         organizer.user.name,
@@ -248,7 +275,7 @@ export class OrganizersService {
       organizerType: o.organizerType,
       status: o.status,
       nib: o.nib,
-      npwp: o.npwp,
+      npwpLast4: o.npwpLast4,
       address: o.address,
       phone: o.phone,
       rejectionReason: o.rejectionReason,

@@ -29,6 +29,11 @@ import { TicketCategory } from '../events/entities/ticket-category.entity';
 import { EventChainStatus } from '../events/entities/event.entity';
 import { MailService, PurchaseReceipt } from '../auth/mail.service';
 import { PasskeyCredential } from '../auth/entities/passkey-credential.entity';
+import {
+  NotificationInput,
+  NotificationsService,
+} from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/entities/notification.entity';
 
 // Batas waktu loket pembayaran Snap Midtrans (dikirim sebagai `expiry`).
 const PAYMENT_EXPIRY_MINUTES = 10;
@@ -68,6 +73,8 @@ export class TicketsService {
     private passkeyCredentialRepository: Repository<PasskeyCredential>,
     @Optional()
     private readonly mailService?: MailService,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {
     // Ambil konfigurasi dari backend/.env via NestJS ConfigService
     const RPC_URL = this.configService.get<string>('SEPOLIA_RPC_URL')!;
@@ -98,6 +105,50 @@ export class TicketsService {
       chain: sepolia,
       transport: http(RPC_URL),
     });
+  }
+
+  // Kabari pemilik tiket saat ini (dicari dari ticket_cache), dipakai setelah markUsed sukses.
+  // Tidak di-await: kegagalan notifikasi tidak boleh mengubah hasil scan gerbang.
+  private notifyTicketOwner(tokenId: number, input: NotificationInput): void {
+    const notifications = this.notificationsService;
+    if (!notifications) return;
+    void this.ticketCacheRepository
+      .findOne({ where: { tokenId } })
+      .then((ticket) => {
+        if (ticket?.ownerWallet) {
+          notifications.notify({ wallet: ticket.ownerWallet }, input);
+        }
+      })
+      .catch((err) =>
+        console.error('[TicketsService] Gagal mencari pemilik tiket:', err),
+      );
+  }
+
+  private ticketUsedNotification(tokenId: number): NotificationInput {
+    return {
+      type: NotificationType.TICKET_USED,
+      title: 'Tiket sudah dipakai masuk',
+      message: `Tiket #${tokenId} berhasil diverifikasi di gerbang dan sekarang berstatus terpakai.`,
+      link: '/dashboard/tickets',
+      referenceId: tokenId,
+    };
+  }
+
+  // Order reguler batal / kedaluwarsa / ditolak sebelum dibayar
+  private notifyOrderFailed(order: Order): void {
+    this.notificationsService?.notify(
+      { customerId: order.customersId },
+      {
+        type: NotificationType.PURCHASE_FAILED,
+        title:
+          order.status === OrderStatus.CANCELLED
+            ? 'Pesanan dibatalkan'
+            : 'Pembayaran tidak berhasil',
+        message: `Pesanan ${order.id.slice(0, 8)} tidak diproses karena pembayaran batal atau kedaluwarsa. Kuota tiket sudah dilepas.`,
+        link: '/dashboard/orders',
+        referenceId: order.id,
+      },
+    );
   }
 
   private async executeWithRetry<T>(
@@ -433,6 +484,8 @@ export class TicketsService {
         );
         throw txError;
       }
+
+      this.notifyTicketOwner(tokenId, this.ticketUsedNotification(tokenId));
 
       return {
         success: true,
@@ -784,6 +837,11 @@ export class TicketsService {
 
         const receipt = await this.waitForSuccess(hash);
 
+        this.notifyTicketOwner(
+          dto.tokenId,
+          this.ticketUsedNotification(dto.tokenId),
+        );
+
         return {
           success: true,
           message: 'Verifikasi Berhasil! Pengunjung dipersilakan masuk.',
@@ -1126,6 +1184,11 @@ export class TicketsService {
           },
           // Tutup loket bayar sebelum reservasi kuota di DB dilepas (lihat RESERVATION_TTL_MS)
           expiry: { unit: 'minutes', duration: PAYMENT_EXPIRY_MINUTES },
+          // Setelah bayar lewat halaman Midtrans (umumnya di HP), Midtrans mengarahkan pengguna ke sini
+          // dan menambahkan ?order_id=...&transaction_status=... di URL
+          callbacks: {
+            finish: `${(this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000').replace(/\/+$/, '')}/dashboard/orders`,
+          },
           item_details: [
             {
               id: String(category.id),
@@ -1206,6 +1269,7 @@ export class TicketsService {
         order.midtransTransactionId =
           midtransData.transaction_id || order.midtransTransactionId || null;
         await this.orderRepository.save(order);
+        this.notifyOrderFailed(order);
       }
     } catch (error) {
       console.error(
@@ -1457,6 +1521,17 @@ export class TicketsService {
         { status: OrderStatus.PAID, txHash: mintResult.txHash },
       );
 
+      this.notificationsService?.notify(
+        { customerId: order.customersId },
+        {
+          type: NotificationType.PURCHASE_SUCCESS,
+          title: 'Pembelian tiket berhasil',
+          message: `Tiket ${order.ticketCategory?.name ?? 'event'} #${mintResult.tokenId ?? '-'} sudah dicetak ke dompetmu.`,
+          link: '/dashboard/tickets',
+          referenceId: order.id,
+        },
+      );
+
       this.sendPurchaseReceipt('Pembelian Tiket', order.id, {
         orderId: order.id,
         ticketPrice: Number(order.totalPrice) - Number(order.adminFee),
@@ -1550,6 +1625,23 @@ export class TicketsService {
       ? OrderStatus.REFUNDED
       : OrderStatus.FAILED;
     await this.orderRepository.save(order);
+
+    this.notificationsService?.notify(
+      { customerId: order.customersId },
+      {
+        type: NotificationType.PURCHASE_REFUNDED,
+        title: refundResult.refunded
+          ? 'Dana pembelian dikembalikan'
+          : 'Pengembalian dana diproses manual',
+        message: refundResult.refunded
+          ? `Tiket untuk pesanan ${order.id.slice(0, 8)} gagal diterbitkan. Dana Rp${refundAmount.toLocaleString('id-ID')} sudah dikembalikan otomatis.`
+          : `Tiket untuk pesanan ${order.id.slice(0, 8)} gagal diterbitkan. Pengembalian dana Rp${refundAmount.toLocaleString('id-ID')} sedang diproses manual.`,
+        link: '/dashboard/orders',
+        // Refund FAILED bisa dicoba ulang lewat webhook berikutnya; status ikut di referensi supaya
+        // notifikasi "berhasil dikembalikan" tetap muncul setelah notifikasi "diproses manual"
+        referenceId: `${order.id}:${order.status}`,
+      },
+    );
 
     const buyerEmail = order.customer?.user?.email;
     const buyerName = order.customer?.user?.name || 'Pelanggan';
@@ -1697,6 +1789,7 @@ export class TicketsService {
           : OrderStatus.FAILED;
       order.midtransTransactionId = payload.transaction_id || null;
       await this.orderRepository.save(order);
+      this.notifyOrderFailed(order);
 
       return {
         status: 'cancelled_or_failed',
@@ -1849,6 +1942,17 @@ export class TicketsService {
       listing.status = ResaleStatus.ACTIVE;
       await this.resaleListingRepository.save(listing);
 
+      this.notificationsService?.notify(
+        { wallet: sellerLower },
+        {
+          type: NotificationType.RESALE_LISTED,
+          title: 'Tiket tampil di pasar resale',
+          message: `Tiket #${tokenId} dijual seharga Rp${Number(listing.lockedPrice).toLocaleString('id-ID')} (sama dengan harga awal).`,
+          link: '/dashboard/tickets',
+          referenceId: listing.id,
+        },
+      );
+
       return {
         success: true,
         listingId: listing.id,
@@ -1928,6 +2032,17 @@ export class TicketsService {
       listing.adminFee = null;
       listing.buyerMidtransTransactionId = null;
       await this.resaleListingRepository.save(listing);
+
+      this.notificationsService?.notify(
+        { wallet: listing.sellerWallet },
+        {
+          type: NotificationType.RESALE_CANCELLED,
+          title: 'Listing resale dibatalkan',
+          message: `Tiket #${tokenId} ditarik dari pasar resale dan tetap ada di dompetmu.`,
+          link: '/dashboard/tickets',
+          referenceId: listing.id,
+        },
+      );
 
       return {
         success: true,
@@ -2364,6 +2479,27 @@ export class TicketsService {
             buyerWalletLower,
           );
 
+          this.notificationsService?.notify(
+            { wallet: listing.sellerWallet },
+            {
+              type: NotificationType.RESALE_SOLD,
+              title: 'Tiket resale terjual',
+              message: `Tiket #${listing.ticketCacheTokenId} terjual Rp${soldPrice.toLocaleString('id-ID')}. Dana bersih setelah biaya admin: Rp${listing.sellerProceeds.toLocaleString('id-ID')}.`,
+              link: '/dashboard/tickets',
+              referenceId: listing.id,
+            },
+          );
+          this.notificationsService?.notify(
+            { wallet: buyerWalletLower },
+            {
+              type: NotificationType.RESALE_PURCHASED,
+              title: 'Pembelian tiket resale berhasil',
+              message: `Tiket #${listing.ticketCacheTokenId} sudah dipindahkan ke dompetmu.`,
+              link: '/dashboard/tickets',
+              referenceId: midtransOrderId,
+            },
+          );
+
           return {
             status: 'success',
             message:
@@ -2403,6 +2539,19 @@ export class TicketsService {
             amount: refundAmount,
           });
 
+          this.notificationsService?.notify(
+            { wallet: buyerWalletLower },
+            {
+              type: NotificationType.RESALE_PURCHASE_FAILED,
+              title: 'Pembelian tiket resale gagal',
+              message: refundResult.refunded
+                ? `Tiket gagal dipindahkan. Dana Rp${refundAmount.toLocaleString('id-ID')} sudah dikembalikan otomatis.`
+                : `Tiket gagal dipindahkan. Pengembalian dana Rp${refundAmount.toLocaleString('id-ID')} sedang diproses manual.`,
+              link: '/dashboard/resale',
+              referenceId: midtransOrderId,
+            },
+          );
+
           if (buyerWalletLower && this.mailService) {
             try {
               const buyerCustomer = await this.customerRepository.findOne({
@@ -2438,12 +2587,26 @@ export class TicketsService {
         }
       } else if (['cancel', 'expire', 'deny'].includes(transactionStatus)) {
         // Kalau pembayaran batal atau kedaluwarsa, buka kembali lock (status kembali ACTIVE)
+        const cancelledBuyer = listing.buyerWallet;
         listing.status = ResaleStatus.ACTIVE;
         listing.lockedUntil = null;
         listing.buyerWallet = null;
         listing.adminFee = null;
         listing.buyerMidtransTransactionId = null;
         await this.resaleListingRepository.save(listing);
+
+        if (cancelledBuyer) {
+          this.notificationsService?.notify(
+            { wallet: cancelledBuyer },
+            {
+              type: NotificationType.RESALE_PURCHASE_FAILED,
+              title: 'Pembayaran resale tidak berhasil',
+              message: `Pembelian tiket #${listing.ticketCacheTokenId} dibatalkan karena pembayaran batal atau kedaluwarsa.`,
+              link: '/dashboard/resale',
+              referenceId: midtransOrderId,
+            },
+          );
+        }
 
         return {
           status: 'resale_payment_cancelled',

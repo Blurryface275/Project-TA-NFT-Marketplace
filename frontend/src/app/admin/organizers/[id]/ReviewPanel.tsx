@@ -13,12 +13,12 @@ const CHECKLIST: Record<OrganizerType, string[]> = {
   BUSINESS: [
     "Nama di akta / NIB sama dengan nama badan usaha",
     "NIB 13 digit cocok dengan dokumen",
-    "NPWP di kartu sama dengan isian",
+    "4 digit terakhir NPWP di kartu sama dengan isian",
     "Nama di KTP penanggung jawab terbaca jelas",
   ],
   INDIVIDUAL: [
     "Nama di KTP sama dengan nama akun pemohon",
-    "NPWP di kartu sama dengan isian",
+    "4 digit terakhir NPWP di kartu sama dengan isian",
     "Foto dokumen jelas, tidak terpotong atau diedit",
   ],
 };

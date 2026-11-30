@@ -42,8 +42,12 @@ export class Organizer {
   @Column({ type: 'varchar', length: 13, nullable: true })
   nib: string | null;
 
-  @Column({ type: 'varchar', length: 16, nullable: true })
-  npwp: string | null;
+  // NPWP asli tidak disimpan: cuma hash HMAC (cek duplikat) dan 4 digit terakhir (dicocokkan admin dengan kartu NPWP)
+  @Column({ name: 'npwp_hash', type: 'varchar', length: 66, nullable: true })
+  npwpHash: string | null;
+
+  @Column({ name: 'npwp_last4', type: 'char', length: 4, nullable: true })
+  npwpLast4: string | null;
 
   @Column({ type: 'varchar', length: 300, nullable: true })
   address: string | null;

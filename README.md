@@ -65,7 +65,7 @@ Frontend (Next.js, :3000)  ──REST──>  Backend (NestJS, :3001)
 | Cek tiket di gerbang (QR + NIK → `markUsed`) | ✅ | `/dashboard/verify`, khusus organizer |
 | Nota pembelian via email | ✅ | Dikirim lewat Mailtrap setelah tiket reguler / resale masuk dompet |
 | Tombol "coba lagi" di UI untuk event yang gagal on-chain | ❌ | Endpoint backend sudah ada |
-| Tabel notifikasi di MySQL | ❌ | Sekarang notifikasi tampil di halaman + email, belum disimpan |
+| Notifikasi pengguna (tabel `notifications`) | ✅ | Lonceng di navbar + `/dashboard/notifications`: pembelian, refund, resale, tiket dipakai, keputusan organizer |
 
 ## Yang perlu disiapin
 
@@ -85,12 +85,14 @@ File `.env` ga ikut di-commit. Bikin sendiri.
 |---|---|
 | `PORT` | Port API (default `3001`) |
 | `FRONTEND_ORIGINS` | Origin yang boleh akses (CORS), pisahkan pakai koma |
+| `FRONTEND_URL` | URL frontend yang dibuka pengguna (mis. URL ngrok). Midtrans mengarahkan balik ke `/dashboard/orders` setelah bayar. Default `http://localhost:3000` |
 | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` | Koneksi MySQL |
 | `SEPOLIA_RPC_URL` | RPC Alchemy Sepolia |
 | `ADMIN_PRIVATE_KEY` | Kunci wallet admin (pengirim transaksi + `systemSigner`) |
 | `TICKET_CONTRACT_ADDRESS`, `MARKETPLACE_CONTRACT_ADDRESS` | Alamat kontrak hasil deploy |
 | `INTERNAL_API_KEY` | Kunci rahasia antara frontend dan backend (`InternalApiGuard`), harus sama di dua sisi |
 | `NIK_HASH_PEPPER` | Pepper rahasia buat hash NIK. Kalau diganti, semua hash lama ga cocok lagi |
+| `NPWP_HASH_PEPPER` | Pepper rahasia buat hash NPWP organizer, wajib beda dari `NIK_HASH_PEPPER` (minimal 32 karakter acak) |
 | `MIDTRANS_SERVER_KEY` | Server key Midtrans Sandbox |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | SMTP untuk kirim OTP |
 | `TURNSTILE_SECRET_KEY` | Secret Turnstile. Kalau kosong, backend melewati cek bot (cuma buat development) |
