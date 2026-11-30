@@ -1,6 +1,6 @@
 "use server";
 
-import { SignUpFormSchema, FormState } from "@/lib/definitions";
+import { SignUpFormSchema, OrganizerSignUpFormSchema, FormState } from "@/lib/definitions";
 import { backendFetch } from "@/lib/backend";
 import { createSession } from "@/lib/session";
 import { redirect } from "next/navigation";
@@ -9,8 +9,12 @@ export async function signup(
   state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  // 1. Validasi field form menggunakan Zod schema
-  const validatedFields = SignUpFormSchema.safeParse({
+  // 1. Validasi field form menggunakan Zod schema (akun penyelenggara tidak memakai NIK)
+  const accountType =
+    formData.get("accountType") === "ORGANIZER" ? "ORGANIZER" : "CUSTOMER";
+  const validatedFields = (
+    accountType === "ORGANIZER" ? OrganizerSignUpFormSchema : SignUpFormSchema
+  ).safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
     nik: formData.get("nik"),
@@ -25,7 +29,8 @@ export async function signup(
     };
   }
 
-  const { name, email, nik, password } = validatedFields.data;
+  const { name, email, password } = validatedFields.data;
+  const nik = "nik" in validatedFields.data ? validatedFields.data.nik : undefined;
 
   console.log("============================================");
   console.log("🚀 [Signup Action] Registrasi Akun Baru (Progressive Onboarding)");
@@ -43,9 +48,10 @@ export async function signup(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
+        accountType,
         name,
         email,
-        nik,
+        nik, // undefined untuk akun penyelenggara, jadi tidak ikut terkirim
         password,
       }),
     });

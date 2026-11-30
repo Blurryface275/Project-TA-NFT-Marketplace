@@ -30,7 +30,7 @@ erDiagram
 | `users` | `name`, `email` (unik), `password` (bcrypt), `is_email_verified`, `email_verification_token`, `email_verification_expires` | Akun login, dipakai pembeli dan organizer |
 | `customers` | `wallet_address` (unik), `nik_hash` (unik), `identity_status`, `users_id` | Profil pembeli. Dompet masih kosong sebelum aktivasi |
 | `passkey_credentials` | `credential_id`, `public_key_x`, `public_key_y`, `counter`, `customers_id` | Kunci publik passkey. Ikut kehapus kalau customer dihapus |
-| `admins` | `users_id` (unik) | Admin platform. Cuma dibuat lewat seed |
+| `admins` | `users_id` (unik), `is_active`, `created_at` | Admin platform. Admin pertama dari seed, berikutnya ditambahkan lewat menu Kelola Administrator. Tidak dihapus, cukup dinonaktifkan |
 | `organizers` | `organization_name`, `status` (`PENDING/ACTIVE/REJECTED/SUSPENDED`), `organizer_type` (`INDIVIDUAL/BUSINESS`), `nib`, `npwp_hash` (HMAC-SHA256 dengan `NPWP_HASH_PEPPER`), `npwp_last4`, `address`, `phone`, `rejection_reason`, `submitted_at`, `verified_by` (→ `admins`), `verified_at`, `users_id` (unik) | Pengajuan organizer. Cuma status `ACTIVE` yang dapat role ORGANIZER dan boleh bikin event. Yang ditolak bisa ajukan ulang (baris yang sama balik ke `PENDING`) |
 | `organizer_documents` | `doc_type` (`AKTA/NPWP/KTP`), `file_path` (nama acak UUID), `original_name`, `mime_type`, `size`, `organizers_id` | Dokumen sementara. Baris dan filenya dihapus begitu admin memutuskan |
 | `events` | `on_chain_event_id`, `event_name`, `start_date`, `venue_location`, `category`, `capacity`, `image_ipfs_cid`, `metadata_uri`, `max_per_wallet`, `sale_start_time`, `sale_end_time`, `chain_status`, `organizers_id` | Data lengkap event |

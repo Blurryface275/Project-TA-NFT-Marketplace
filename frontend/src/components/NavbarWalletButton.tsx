@@ -17,7 +17,6 @@ import {
   ShoppingBag,
   CheckCircle2,
   ChevronDown,
-  Briefcase,
   History,
   Repeat,
   CalendarPlus,
@@ -258,14 +257,6 @@ export default function NavbarWalletButton({
                   <span>Pasar jual kembali</span>
                 </Link>
 
-                <Link
-                  href="/dashboard/organizer/apply"
-                  onClick={() => setIsOpen(false)}
-                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-stone-100 text-xs text-[#171717] font-medium transition"
-                >
-                  <Briefcase className="w-4 h-4 text-[#736E65]" />
-                  <span>Jadi organizer</span>
-                </Link>
               </>
             ) : (
               <>

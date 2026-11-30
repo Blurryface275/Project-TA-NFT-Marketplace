@@ -31,6 +31,9 @@ export const SignUpFormSchema = z.object({
     .regex(/[^\p{L}\p{N}\s]/u, { message: "Password wajib memuat minimal 1 simbol" }),
 });
 
+// Akun penyelenggara: tanpa NIK (diverifikasi lewat NPWP saat pengajuan organizer)
+export const OrganizerSignUpFormSchema = SignUpFormSchema.omit({ nik: true });
+
 // Tipe data state kembalian dari Server Action ke UI (useActionState)
 export type FormState =
   | {

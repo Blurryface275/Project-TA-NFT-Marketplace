@@ -89,7 +89,13 @@ export async function login(
     resData.organizationName,
   );
 
-  redirect(resData.role === "ADMIN" ? "/admin" : "/dashboard");
+  redirect(
+    resData.role === "ADMIN"
+      ? "/admin"
+      : resData.role === "ORGANIZER_PENDING"
+        ? "/dashboard/organizer/apply" // akun penyelenggara yang belum disetujui
+        : "/dashboard",
+  );
 }
 
 // Logout Action Handler

@@ -42,21 +42,34 @@ export default async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
   }
 
+  // Akun penyelenggara yang belum disetujui admin cuma boleh membuka halaman pengajuan
+  const applyPath = "/dashboard/organizer/apply";
+  const isPendingOrganizer =
+    session?.role?.toString().toUpperCase() === "ORGANIZER_PENDING";
+  if (isPendingOrganizer && path.startsWith("/dashboard") && !path.startsWith(applyPath)) {
+    return NextResponse.redirect(new URL(applyPath, req.nextUrl));
+  }
+
   // Organizer tidak boleh akses rute pembelian/tiket/resale customer
   const isCustomerOnlyRoute =
     path.startsWith("/dashboard/tickets") ||
     path.startsWith("/dashboard/orders") ||
     path.startsWith("/dashboard/resale") ||
-    path.startsWith("/dashboard/flash-sale") ||
-    path.startsWith("/dashboard/organizer/apply");
+    path.startsWith("/dashboard/flash-sale");
   if (isCustomerOnlyRoute && isOrganizer) {
     return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
   }
+  // Akun pembeli tidak bisa mengajukan diri jadi organizer (akun penyelenggara didaftarkan terpisah)
+  if (path.startsWith(applyPath) && !isPendingOrganizer) {
+    return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
+  }
 
-  // 4. Jika user sudah login tapi membuka /login -> arahkan ke /dashboard
+  // 4. Jika user sudah login tapi membuka /login -> arahkan ke halaman sesuai peran
   if (isPublicRoute && session?.userId) {
     console.log(`↪️ [Middleware] User sudah login, redirect dari /login ke /dashboard`);
-    return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
+    return NextResponse.redirect(
+      new URL(isAdmin ? "/admin" : isPendingOrganizer ? applyPath : "/dashboard", req.nextUrl),
+    );
   }
 
   return NextResponse.next();

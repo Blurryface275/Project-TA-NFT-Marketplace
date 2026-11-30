@@ -8,6 +8,7 @@ import { TicketsModule } from './tickets/tickets.module';
 import { EventsModule } from './events/events.module';
 import { OrganizersModule } from './organizers/organizers.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { AdminsModule } from './admins/admins.module';
 
 @Module({
   imports: [
@@ -42,6 +43,9 @@ import { NotificationsModule } from './notifications/notifications.module';
 
     // Riwayat notifikasi pengguna (tabel notifications)
     NotificationsModule,
+
+    // Kelola administrator (tambah / nonaktifkan admin)
+    AdminsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

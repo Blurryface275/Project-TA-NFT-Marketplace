@@ -1,10 +1,12 @@
 import {
   IsEmail,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import {
   PASSWORD_MAX_LENGTH,
@@ -21,10 +23,17 @@ export class RegisterDto {
   @IsEmail({}, { message: 'Format email tidak valid' })
   email: string;
 
+  // CUSTOMER (default) = pembeli tiket, wajib NIK.
+  // ORGANIZER = akun penyelenggara: tanpa NIK dan dompet, diverifikasi lewat NPWP saat pengajuan.
+  @IsOptional()
+  @IsIn(['CUSTOMER', 'ORGANIZER'], { message: 'Jenis akun tidak valid' })
+  accountType?: 'CUSTOMER' | 'ORGANIZER';
+
+  @ValidateIf((o: RegisterDto) => o.accountType !== 'ORGANIZER')
   @IsNotEmpty({ message: 'NIK tidak boleh kosong' })
   @IsString()
   @MinLength(16, { message: 'NIK wajib 16 digit angka sesuai KTP' })
-  nik: string;
+  nik?: string;
 
   @IsNotEmpty({ message: 'Password tidak boleh kosong' })
   @IsString()

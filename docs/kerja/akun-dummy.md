@@ -14,6 +14,11 @@
 | Organizer | `admin@jakartalive.com` | `KonserDemo#Surabaya2026` | `/dashboard` | Jakarta Live Entertainment, status `ACTIVE` |
 | Pembeli (customer) | `pembeli@nftix.com` | `KonserDemo#Surabaya2026` | `/dashboard` | NIK fiktif `3578010101900001` (yang disimpan cuma hash-nya). Dompet belum aktif |
 
+### Catatan akun organizer
+
+- Akun pembeli dan penyelenggara dipisah. Organizer baru daftar di `/signup` dengan pilihan **Penyelenggara** (tanpa NIK), lalu mengisi pengajuan setelah masuk. Akun pembeli tidak bisa jadi organizer.
+- Admin baru ditambahkan lewat menu **Administrator** di panel admin (`/admin/admins`).
+
 ### Catatan pembeli demo
 
 - Waktu beli tiket pertama, aplikasi minta **aktivasi dompet pakai passkey** (sidik jari / PIN perangkat). Passkey terikat ke domain, jadi aktivasi di `localhost` cuma bisa dipakai di `localhost`.

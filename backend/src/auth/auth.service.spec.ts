@@ -149,6 +149,8 @@ describe('AuthService', () => {
         expect.stringMatching(/^\d{6}$/),
       );
       expect(res).not.toHaveProperty('password');
+      // Kode OTP hanya boleh dikirim lewat email, tidak di response
+      expect(res).not.toHaveProperty('emailVerificationToken');
       expect(res.walletAddress).toBeNull();
     });
 
@@ -225,6 +227,23 @@ describe('AuthService', () => {
       expect(dataSource.transaction).not.toHaveBeenCalled();
     });
 
+    it('registers an ORGANIZER account without NIK and without a customer row', async () => {
+      userRepository.findOne.mockResolvedValue(null);
+
+      const res = await service.register({
+        accountType: 'ORGANIZER',
+        name: 'Rina Penyelenggara',
+        email: 'rina@example.com',
+        password: 'kopi susu gula aren 2026!',
+      });
+
+      expect(dataSource.query).not.toHaveBeenCalled();
+      expect(manager.create).not.toHaveBeenCalledWith(Customer, expect.anything());
+      expect(mailService.sendOtpEmail).toHaveBeenCalled();
+      expect(res).not.toHaveProperty('password');
+      expect(res.walletAddress).toBeNull();
+    });
+
     it('rejects common passwords and passwords containing the user name with BadRequestException', async () => {
       userRepository.findOne.mockResolvedValue(null);
 
@@ -256,7 +275,7 @@ describe('AuthService', () => {
         email: 'lock@example.com',
         password: hashedPassword,
         isEmailVerified: true,
-        customer: null,
+        customer: { walletAddress: null },
       });
       dataSource.query.mockResolvedValue([]);
 
@@ -361,12 +380,44 @@ describe('AuthService', () => {
         isEmailVerified: true,
         customer: null,
       });
-      dataSource.query.mockResolvedValueOnce([{ id: 1 }]);
+      dataSource.query.mockResolvedValueOnce([{ id: 1, is_active: 1 }]);
 
       const res = await service.login({ email: 'admin@nftix.com', password: 'secret123' });
 
       expect(res).toMatchObject({ role: 'ADMIN', organizersId: null, organizationName: null });
       expect(dataSource.query).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects a deactivated admin', async () => {
+      const hashedPassword = await bcrypt.hash('secret123', 4);
+      userRepository.findOne.mockResolvedValue({
+        id: 2,
+        email: 'old-admin@nftix.com',
+        password: hashedPassword,
+        isEmailVerified: true,
+        customer: null,
+      });
+      dataSource.query.mockResolvedValueOnce([{ id: 2, is_active: 0 }]);
+
+      await expect(
+        service.login({ email: 'old-admin@nftix.com', password: 'secret123' }),
+      ).rejects.toThrow(/dinonaktifkan/);
+    });
+
+    it('gives ORGANIZER_PENDING to an organizer account (no customer row) that is not ACTIVE yet', async () => {
+      const hashedPassword = await bcrypt.hash('secret123', 4);
+      userRepository.findOne.mockResolvedValue({
+        id: 8,
+        email: 'eo-baru@example.com',
+        password: hashedPassword,
+        isEmailVerified: true,
+        customer: null,
+      });
+      dataSource.query.mockResolvedValue([]);
+
+      await expect(
+        service.login({ email: 'eo-baru@example.com', password: 'secret123' }),
+      ).resolves.toMatchObject({ role: 'ORGANIZER_PENDING', walletAddress: '' });
     });
 
     it('rejects unknown email, wrong password, and unverified email with UnauthorizedException', async () => {

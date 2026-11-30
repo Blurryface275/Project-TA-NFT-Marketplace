@@ -22,6 +22,7 @@ export function SignUpForm() {
   // Nilai nama, email, password dibaca untuk checklist password real-time
   const emptyFields = { name: "", email: "", password: "" };
   const [fields, setFields] = useState(emptyFields);
+  const [accountType, setAccountType] = useState<"CUSTOMER" | "ORGANIZER">("CUSTOMER");
 
   const registeredEmail = signupState?.email || "";
   const isOtpStep = signupState?.step === "verify_otp" && stepOverride !== "form";
@@ -218,6 +219,43 @@ export function SignUpForm() {
             </div>
           )}
 
+          {/* Akun pembeli dan penyelenggara dipisah sejak pendaftaran */}
+          <fieldset className="space-y-1.5">
+            <legend className="text-xs font-medium text-slate-700 mb-1.5">Daftar sebagai</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: "CUSTOMER", label: "Pembeli tiket", hint: "Beli & jual kembali tiket" },
+                { value: "ORGANIZER", label: "Penyelenggara", hint: "Buat & kelola event" },
+              ].map((opt) => (
+                <label
+                  key={opt.value}
+                  className={`flex flex-col gap-0.5 rounded-2xl border px-3 py-2.5 cursor-pointer transition min-h-[44px] has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-[#FF5A36] ${
+                    accountType === opt.value
+                      ? "border-[#FF5A36] bg-[#FFF5F2]"
+                      : "border-slate-200/70 bg-slate-50/70 hover:border-slate-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="accountType"
+                    value={opt.value}
+                    checked={accountType === opt.value}
+                    onChange={() => setAccountType(opt.value as "CUSTOMER" | "ORGANIZER")}
+                    className="sr-only"
+                  />
+                  <span className="text-xs font-bold text-slate-900">{opt.label}</span>
+                  <span className="text-[10px] text-slate-500">{opt.hint}</span>
+                </label>
+              ))}
+            </div>
+            {accountType === "ORGANIZER" && (
+              <p className="text-[10px] text-slate-500">
+                Akun penyelenggara tidak memakai NIK. Setelah verifikasi email dan masuk, kamu
+                diminta mengisi data organisasi, NPWP, dan dokumen legal untuk diperiksa admin.
+              </p>
+            )}
+          </fieldset>
+
           <div className="space-y-1">
             <label htmlFor="signup-name" className="text-xs font-medium text-slate-700 block">
               Nama Lengkap
@@ -241,6 +279,7 @@ export function SignUpForm() {
             )}
           </div>
 
+          {accountType === "CUSTOMER" && (
           <div className="space-y-1">
             <label htmlFor="signup-nik" className="text-xs font-medium text-slate-700 block">
               Nomor Induk Kependudukan (NIK 16 Digit)
@@ -268,6 +307,7 @@ export function SignUpForm() {
               </p>
             )}
           </div>
+          )}
 
           <div className="space-y-1">
             <label htmlFor="signup-email" className="text-xs font-medium text-slate-700 block">

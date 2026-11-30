@@ -2,7 +2,7 @@
 
 Fitur dikelompokin per peran. ✅ jalan · 🚧 sebagian · ❌ belum ada.
 
-Ada dua peran yang login: **CUSTOMER** (pembeli) dan **ORGANIZER** (penyelenggara). Peran ditentuin waktu login: kalau akunnya ada di tabel `organizers`, dia organizer.
+Akun pembeli dan akun penyelenggara dipisah sejak daftar. Peran ditentuin waktu login: **ADMIN** (ada di tabel `admins` dan aktif), **ORGANIZER** (pengajuan organizer berstatus `ACTIVE`), **CUSTOMER** (punya baris `customers`), atau **ORGANIZER_PENDING** (akun penyelenggara yang belum disetujui, cuma bisa buka halaman pengajuan).
 
 ## Pembeli
 
@@ -23,7 +23,6 @@ Ada dua peran yang login: **CUSTOMER** (pembeli) dan **ORGANIZER** (penyelenggar
 | Beli tiket resale | Bayar harga awal + biaya admin lewat Midtrans, tiket pindah ke dompet kita | ✅ |
 | Info tiket terjual | Popup ke penjual: tiket laku dan dana bersih yang tercatat | ✅ |
 | Nota pembelian via email | Setelah tiket (reguler atau resale) masuk dompet, nota dikirim ke email pembeli lewat Mailtrap: event, kategori, harga, biaya admin, ID tiket, link Etherscan | ✅ |
-| Jadi organizer | Pembeli mengajukan diri (perorangan / badan usaha) dengan NIB, NPWP, dan dokumen di `/dashboard/organizer/apply` | ✅ |
 | Pengingat flash sale | Notifikasi sebelum penjualan dibuka | ❌ |
 | Notifikasi tersimpan | Lonceng di navbar (jumlah belum dibaca, dicek tiap 30 detik) dan halaman `/dashboard/notifications`. Isinya: tiket berhasil dicetak, pembayaran batal, refund, listing resale dipasang / dibatalkan / terjual, beli resale berhasil / gagal, tiket dipakai di gerbang, keputusan organizer | ✅ |
 
@@ -31,7 +30,7 @@ Ada dua peran yang login: **CUSTOMER** (pembeli) dan **ORGANIZER** (penyelenggar
 
 | Fitur | Penjelasan singkat | Status |
 |---|---|---|
-| Akun organizer | Daftar sebagai pembeli dulu, lalu ajukan diri. Baru dapat menu organizer setelah disetujui admin (status `ACTIVE`). Organizer contoh tetap ada di seed | ✅ |
+| Akun organizer | Daftar di `/signup` dengan pilihan **Penyelenggara** (nama, email, password, tanpa NIK). Setelah verifikasi email dan masuk, isi pengajuan (perorangan / badan usaha) dengan NIB, NPWP, dan dokumen di `/dashboard/organizer/apply`. Baru dapat menu organizer setelah disetujui admin (status `ACTIVE`). Akun pembeli tidak bisa mengajukan diri jadi organizer. Organizer contoh tetap ada di seed | ✅ |
 | Bikin event | Nama, tanggal, venue, gambar, `maxPerWallet`, jam buka flash sale, dan kategori tiket | ✅ |
 | Kategori tiket | Nama, harga, dan kuota per kategori, didaftarin ke kontrak | ✅ |
 | Event gagal on-chain bisa dicoba lagi | Endpoint `retry-chain` udah ada | 🚧 tombolnya di UI belum ada |
@@ -46,9 +45,10 @@ Catatan: di kontrak, alamat "organizer" tiap event diisi wallet admin, karena ya
 |---|---|
 | Verifikasi pengajuan organizer (`/admin/organizers`): antrean per status, lihat dokumen, checklist, setujui / tolak dengan alasan, tangguhkan / aktifkan lagi | ✅ |
 | Email keputusan ke pemohon via Mailtrap (disetujui / ditolak + alasan) | ✅ |
+| Kelola administrator (`/admin/admins`): tambah admin baru (password ikut aturan password sistem), nonaktifkan / aktifkan lagi admin lain. Admin tidak dihapus supaya jejak `verified_by` tetap ada, dan admin tidak bisa menonaktifkan dirinya sendiri | ✅ |
 | Halaman pemantauan transaksi | ❌ |
 
-Akun admin cuma dibuat lewat seed (`admin@nftix.com`). Dokumen pengajuan disimpan di folder privat `backend/private-uploads/` dan dihapus begitu admin memutuskan.
+Admin pertama dibuat lewat seed (`admin@nftix.com`), admin berikutnya ditambahkan lewat menu Kelola Administrator. Dokumen pengajuan disimpan di folder privat `backend/private-uploads/` dan dihapus begitu admin memutuskan.
 
 ## Yang jalan otomatis di belakang
 

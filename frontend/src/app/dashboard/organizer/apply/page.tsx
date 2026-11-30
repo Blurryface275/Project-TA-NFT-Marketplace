@@ -32,7 +32,8 @@ async function getMyApplication(userId: string): Promise<MyApplication | null> {
 export default async function OrganizerApplyPage() {
   const session = await getSession();
   if (!session?.userId) redirect("/login");
-  if (session.role === "ORGANIZER") redirect("/dashboard");
+  // Hanya akun penyelenggara yang belum disetujui (akun pembeli tidak bisa jadi organizer)
+  if (session.role !== "ORGANIZER_PENDING") redirect("/dashboard");
 
   const application = await getMyApplication(String(session.userId));
   const canSubmit = !application || application.status === "REJECTED";
@@ -41,10 +42,10 @@ export default async function OrganizerApplyPage() {
     <div className="max-w-3xl mx-auto px-4 py-8 sm:py-12 space-y-6">
       <div className="space-y-2">
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#171717]">
-          Daftar jadi organizer
+          Pengajuan penyelenggara
         </h1>
         <p className="text-sm sm:text-base text-[#736E65] max-w-xl">
-          Ajukan akunmu sebagai penyelenggara event. Admin memeriksa data legal dalam 1–3 hari
+          Lengkapi data organisasi, NPWP, dan dokumen legal. Admin memeriksa data legal dalam 1–3 hari
           kerja. Dokumen hanya dipakai untuk verifikasi dan dihapus setelah ada keputusan.
         </p>
       </div>

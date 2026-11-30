@@ -109,6 +109,12 @@ describe('OrganizersService', () => {
       await expect(service.apply(applyDto, applyFiles)).rejects.toThrow(ForbiddenException);
     });
 
+    it('rejects a customer (buyer) account: organizer accounts are registered separately', async () => {
+      userRepo.findOne.mockResolvedValueOnce({ id: 7, isEmailVerified: true, customer: { id: 3 } });
+      await expect(service.apply(applyDto, applyFiles)).rejects.toThrow(ForbiddenException);
+      expect(fsp.writeFile).not.toHaveBeenCalled();
+    });
+
     it('deletes written files when the DB transaction fails', async () => {
       dataSource.transaction.mockRejectedValueOnce(new Error('db down'));
       await expect(service.apply(applyDto, applyFiles)).rejects.toThrow('db down');

@@ -38,6 +38,8 @@ export default async function Navbar() {
           </Link>
 
           {/* SISI KIRI-TENGAH: MENU NAVIGASI */}
+          {/* Akun penyelenggara yang belum disetujui tidak punya menu (cuma halaman pengajuan) */}
+          {userRole !== "ORGANIZER_PENDING" && (
           <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
             {userRole === "ORGANIZER" ? (
               <>
@@ -103,6 +105,7 @@ export default async function Navbar() {
               </>
             )}
           </nav>
+          )}
         </div>
 
         {/* SISI KANAN: PROFIL ATAU AUTH + MOBILE MENU */}

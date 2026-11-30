@@ -82,23 +82,28 @@ export class AuthService {
       throw new BadRequestException(passwordProblem);
     }
 
-    // Validasi & Hashing NIK KTP (UU PDP Compliance: NIK mentah di-hash lalu dibuang dari RAM)
-    const cleanNik = (registerDto.nik || '').trim();
-    if (!/^\d{16}$/.test(cleanNik)) {
-      throw new BadRequestException('NIK wajib terdiri dari 16 digit angka sesuai KTP fisik.');
-    }
-    const computedNikHash = hashNik(
-      cleanNik,
-      this.configService?.get<string>('NIK_HASH_PEPPER'),
-    );
+    // Akun penyelenggara tidak punya NIK, dompet, maupun baris customers
+    const isOrganizerAccount = registerDto.accountType === 'ORGANIZER';
+    let computedNikHash = '';
+    if (!isOrganizerAccount) {
+      // Validasi & Hashing NIK KTP (UU PDP Compliance: NIK mentah di-hash lalu dibuang dari RAM)
+      const cleanNik = (registerDto.nik || '').trim();
+      if (!/^\d{16}$/.test(cleanNik)) {
+        throw new BadRequestException('NIK wajib terdiri dari 16 digit angka sesuai KTP fisik.');
+      }
+      computedNikHash = hashNik(
+        cleanNik,
+        this.configService?.get<string>('NIK_HASH_PEPPER'),
+      );
 
-    // Cegah 1 NIK didaftarkan untuk banyak akun (Anti-Sybil 1 NIK == 1 Akun)
-    const existingCustomerNik = await this.dataSource.query(
-      'SELECT id FROM customers WHERE nik_hash = ? LIMIT 1',
-      [computedNikHash],
-    );
-    if (existingCustomerNik && existingCustomerNik.length > 0) {
-      throw new ConflictException('NIK KTP ini sudah pernah terdaftar pada akun lain.');
+      // Cegah 1 NIK didaftarkan untuk banyak akun (Anti-Sybil 1 NIK == 1 Akun)
+      const existingCustomerNik = await this.dataSource.query(
+        'SELECT id FROM customers WHERE nik_hash = ? LIMIT 1',
+        [computedNikHash],
+      );
+      if (existingCustomerNik && existingCustomerNik.length > 0) {
+        throw new ConflictException('NIK KTP ini sudah pernah terdaftar pada akun lain.');
+      }
     }
 
     // hash password + salt
@@ -134,6 +139,18 @@ export class AuthService {
         otp,
       );
 
+      // Password dan kode OTP tidak boleh ikut dikirim balik (OTP cuma lewat email)
+      const {
+        password,
+        emailVerificationToken,
+        emailVerificationExpires,
+        ...safeUser
+      } = savedUser;
+
+      if (isOrganizerAccount) {
+        return { ...safeUser, walletAddress: null };
+      }
+
       // lanjut insert customer (walletAddress bisa null pada Tahap 1)
       const customer = manager.create(Customer, {
         walletAddress: registerDto.walletAddress || null,
@@ -154,9 +171,8 @@ export class AuthService {
         await manager.save(passkeyCredential);
       }
 
-      const { password, ...result } = savedUser;
       return {
-        ...result,
+        ...safeUser,
         walletAddress: savedCustomer.walletAddress,
       };
     });
@@ -197,12 +213,16 @@ export class AuthService {
       throw new UnauthorizedException('Email belum terverifikasi. Silahkan cek email dan masukkan kode OTP verifikasi anda');
     }
 
-    // Check role : ADMIN -> ORGANIZER (hanya status ACTIVE) -> CUSTOMER. Tujuannya buat hide/show menu di frontend
+    // Check role : ADMIN -> ORGANIZER (hanya status ACTIVE) -> CUSTOMER -> ORGANIZER_PENDING.
+    // ORGANIZER_PENDING = akun penyelenggara yang belum disetujui (belum mengajukan, PENDING, REJECTED, atau SUSPENDED)
     const admin = await this.dataSource.query(
-      'SELECT id FROM admins WHERE users_id = ? LIMIT 1',
+      'SELECT id, is_active FROM admins WHERE users_id = ? LIMIT 1',
       [user.id],
     );
     const isAdmin = admin && admin.length > 0;
+    if (isAdmin && !Number(admin[0].is_active)) {
+      throw new UnauthorizedException('Akun admin ini sudah dinonaktifkan.');
+    }
     // Pengajuan PENDING/REJECTED/SUSPENDED belum boleh dapat menu organizer
     const organizer = isAdmin
       ? []
@@ -211,7 +231,13 @@ export class AuthService {
           [user.id],
         );
     const isOrganizer = organizer && organizer.length > 0; // syarat unutk isORganizer bernilai true adlaah organizer ditemukan dan panjang array > 0
-    const role = isAdmin ? 'ADMIN' : isOrganizer ? 'ORGANIZER' : 'CUSTOMER';
+    const role = isAdmin
+      ? 'ADMIN'
+      : isOrganizer
+        ? 'ORGANIZER'
+        : user.customer
+          ? 'CUSTOMER'
+          : 'ORGANIZER_PENDING';
     // Hapus password dari hasil response
     const { password, ...result } = user;
     return {

@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, LogOut } from "lucide-react";
+import { Building2, LogOut, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/login/actions";
 
-const NAV = [{ href: "/admin/organizers", label: "Organizer", icon: Building2 }];
+const NAV = [
+  { href: "/admin/organizers", label: "Organizer", icon: Building2 },
+  { href: "/admin/admins", label: "Administrator", icon: ShieldCheck },
+];
 
 export default function AdminSidebar({ name, email }: { name: string; email: string }) {
   const pathname = usePathname();

@@ -61,9 +61,13 @@ export class OrganizersService {
   // ===================== Sisi pengguna =====================
 
   async apply(dto: ApplyOrganizerDto, files: ApplyFiles) {
-    const user = await this.userRepo.findOne({ where: { id: dto.userId } });
+    const user = await this.userRepo.findOne({ where: { id: dto.userId }, relations: { customer: true } });
     if (!user) throw new NotFoundException('Akun tidak ditemukan.');
     if (!user.isEmailVerified) throw new ForbiddenException('Verifikasi email dulu sebelum mengajukan.');
+    // Akun pembeli dan akun penyelenggara dipisah sejak pendaftaran
+    if (user.customer) {
+      throw new ForbiddenException('Akun pembeli tidak bisa menjadi organizer. Daftar akun penyelenggara terpisah.');
+    }
     if (await this.adminRepo.exists({ where: { usersId: user.id } })) {
       throw new ForbiddenException('Akun admin tidak bisa menjadi organizer.');
     }
@@ -147,7 +151,7 @@ export class OrganizersService {
   // ===================== Sisi admin =====================
 
   async assertAdmin(userId: number): Promise<Admin> {
-    const admin = await this.adminRepo.findOne({ where: { usersId: userId } });
+    const admin = await this.adminRepo.findOne({ where: { usersId: userId, isActive: true } });
     if (!admin) throw new ForbiddenException('Hanya admin yang boleh mengakses fitur ini.');
     return admin;
   }

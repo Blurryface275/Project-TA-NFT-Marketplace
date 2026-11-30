@@ -13,7 +13,6 @@ import {
   History,
   Repeat,
   Zap,
-  Briefcase,
 } from "lucide-react";
 
 interface NavbarMobileMenuProps {
@@ -28,6 +27,9 @@ export default function NavbarMobileMenu({
   const [isOpen, setIsOpen] = useState(false);
 
   const closeMenu = () => setIsOpen(false);
+
+  // Akun penyelenggara yang belum disetujui tidak punya menu (cuma halaman pengajuan)
+  if (userRole === "ORGANIZER_PENDING") return null;
 
   return (
     <div className="md:hidden">
@@ -118,16 +120,6 @@ export default function NavbarMobileMenu({
                   <Repeat className="h-4 w-4 text-[#736E65]" />
                   <span>Jual kembali</span>
                 </Link>
-                {isLoggedIn && (
-                  <Link
-                    href="/dashboard/organizer/apply"
-                    onClick={closeMenu}
-                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[#171717] hover:bg-black/[0.04] whitespace-nowrap transition"
-                  >
-                    <Briefcase className="h-4 w-4 text-[#736E65]" />
-                    <span>Jadi organizer</span>
-                  </Link>
-                )}
               </>
             )}
 
