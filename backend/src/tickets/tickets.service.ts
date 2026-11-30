@@ -7,12 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  createPublicClient,
-  createWalletClient,
-  http,
-  toHex,
-} from 'viem';
+import { createPublicClient, createWalletClient, http, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { TICKET_CONTRACT_ABI } from './ticket-abi';
 import { MARKETPLACE_CONTRACT_ABI } from './marketplace-abi';
@@ -42,9 +37,8 @@ const PAYMENT_EXPIRY_MINUTES = 10;
 // selalu tutup lebih dulu sebelum kuota/listing dilepas ke pembeli lain.
 const RESERVATION_TTL_MS = (PAYMENT_EXPIRY_MINUTES + 2) * 60 * 1000;
 
-// Biaya admin resale (Rp5.000 + 2,5%), dikenakan ke pembeli dan ke penjual
-const calcResaleAdminFee = (price: number) =>
-  5000 + Math.round(price * 0.025);
+// Biaya admin (Rp5.000 + 2,5%) per transaksi: pembelian reguler, pembeli resale, dan penjual resale
+const getAdminFee = (price: number) => 5000 + Math.round(price * 0.025);
 
 @Injectable()
 export class TicketsService {
@@ -1034,14 +1028,12 @@ export class TicketsService {
     const walletLower = dto.walletAddress.trim().toLowerCase();
 
     // Hitung biaya tiket + biaya admin untuk transaksi di blockchain
-    const baseFee = 5000;
-    const variableFee = Math.round(Number(category.price) * qty * 0.025);
-    const totalAdminFee = baseFee + variableFee;
+    const totalAdminFee = getAdminFee(Number(category.price) * qty);
     const totalPrice = Number(category.price) * qty + totalAdminFee;
 
     const { savedOrder, lockedCustomer } =
       await this.orderRepository.manager.transaction(async (manager) => {
-        // 1. Kunci baris Customer terlebih dahulu (tanpa join) untuk urutan lock deterministik
+        // Kunci baris Customer terlebih dahulu (tanpa join) untuk urutan lock (biar lolos race condition)
         const customer = await manager
           .createQueryBuilder(Customer, 'c')
           .setLock('pessimistic_write')
@@ -1052,7 +1044,7 @@ export class TicketsService {
           throw new BadRequestException('Customer tidak ditemukan');
         }
 
-        // 2. Kunci baris TicketCategory kedua untuk mencegah race condition kuota
+        // Kunci baris TicketCategory kedua untuk mencegah race condition kuota
         const lockedCategory = await manager
           .createQueryBuilder(TicketCategory, 'tc')
           .setLock('pessimistic_write')
@@ -1063,7 +1055,7 @@ export class TicketsService {
           throw new BadRequestException('Kategori tiket tidak ditemukan');
         }
 
-        // 3. Validasi aturan 1 dompet = maksimal 1 tiket per event across ticket_cache, orders, & resale_listings
+        // Validasi aturan 1 dompet = maksimal 1 tiket per event across ticket_cache, orders, & resale_listings
         await this.assertWalletEligibleForEvent(
           manager,
           walletLower,
@@ -1071,7 +1063,7 @@ export class TicketsService {
           lockedCategory.eventsId,
         );
 
-        // 4. Hitung kuota aktif (PAID + PENDING < 10 menit) di dalam transaksi terkunci
+        // Hitung kuota aktif (PAID + PENDING < 10 menit) di dalam transaksi terkunci
         const reservationCutoff = new Date(Date.now() - RESERVATION_TTL_MS);
         const activeOrders = await manager.find(Order, {
           where: [
@@ -1495,7 +1487,10 @@ export class TicketsService {
   private sendPurchaseReceipt(
     kind: PurchaseReceipt['kind'],
     sourceOrderId: string | null, // order mint awal (sumber event & kategori); null = cari dari ticket_cache
-    receipt: Pick<PurchaseReceipt, 'orderId' | 'ticketPrice' | 'adminFee' | 'tokenId' | 'txHash'>,
+    receipt: Pick<
+      PurchaseReceipt,
+      'orderId' | 'ticketPrice' | 'adminFee' | 'tokenId' | 'txHash'
+    >,
     buyerWallet?: string, // resale: pembeli = pemilik dompet baru, bukan pemesan order awal
   ): void {
     const mailService = this.mailService;
@@ -1503,26 +1498,42 @@ export class TicketsService {
     void (async () => {
       const orderId =
         sourceOrderId ??
-        (await this.ticketCacheRepository.findOne({ where: { tokenId: receipt.tokenId! } }))?.ordersId;
+        (
+          await this.ticketCacheRepository.findOne({
+            where: { tokenId: receipt.tokenId! },
+          })
+        )?.ordersId;
       if (!orderId) return;
       const source = await this.orderRepository.findOne({
         where: { id: orderId },
-        relations: { customer: { user: true }, ticketCategory: { event: true } },
+        relations: {
+          customer: { user: true },
+          ticketCategory: { event: true },
+        },
       });
       const buyer = buyerWallet
-        ? await this.customerRepository.findOne({ where: { walletAddress: buyerWallet }, relations: { user: true } })
+        ? await this.customerRepository.findOne({
+            where: { walletAddress: buyerWallet },
+            relations: { user: true },
+          })
         : source?.customer;
       const event = source?.ticketCategory?.event;
       if (!buyer?.user?.email || !source || !event) return;
-      await mailService.sendPurchaseReceiptEmail(buyer.user.email, buyer.user.name, {
-        kind,
-        ...receipt,
-        eventName: event.eventName,
-        categoryName: source.ticketCategory.name,
-        venue: event.venueLocation,
-        startDate: event.startDate,
-      });
-    })().catch((err) => console.error('[TicketsService] Gagal mengirim nota pembelian:', err));
+      await mailService.sendPurchaseReceiptEmail(
+        buyer.user.email,
+        buyer.user.name,
+        {
+          kind,
+          ...receipt,
+          eventName: event.eventName,
+          categoryName: source.ticketCategory.name,
+          venue: event.venueLocation,
+          startDate: event.startDate,
+        },
+      );
+    })().catch((err) =>
+      console.error('[TicketsService] Gagal mengirim nota pembelian:', err),
+    );
   }
 
   // Refund order reguler yang uangnya sudah masuk tapi tiketnya tidak bisa diberikan,
@@ -2079,7 +2090,7 @@ export class TicketsService {
         );
 
         const lockedTicketPrice = Math.round(Number(listing.lockedPrice));
-        const calcAdminFee = calcResaleAdminFee(lockedTicketPrice);
+        const calcAdminFee = getAdminFee(lockedTicketPrice);
         const calcGrossAmount = lockedTicketPrice + calcAdminFee;
 
         const orderId = `RESALE-${listing.ticketCacheTokenId}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
@@ -2327,7 +2338,7 @@ export class TicketsService {
           // Update status listing jadi SOLD + catat dana bersih penjual (simulasi, tanpa pencairan)
           const soldPrice = Math.round(Number(listing.lockedPrice));
           listing.status = ResaleStatus.SOLD;
-          listing.sellerFee = calcResaleAdminFee(soldPrice);
+          listing.sellerFee = getAdminFee(soldPrice);
           listing.sellerProceeds = Math.max(0, soldPrice - listing.sellerFee);
           await this.resaleListingRepository.save(listing);
 
