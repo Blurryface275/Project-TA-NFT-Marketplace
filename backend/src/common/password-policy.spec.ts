@@ -1,9 +1,14 @@
 import { checkPassword } from './password-policy';
 
 describe('checkPassword (NIST SP 800-63B-4)', () => {
-  it('accepts a 15+ character passphrase without composition rules', () => {
-    expect(checkPassword('kopi susu gula aren 2026')).toBeNull();
-    expect(checkPassword('semuahurufkecilsaja')).toBeNull();
+  it('accepts a 15+ character passphrase with a number and a symbol', () => {
+    expect(checkPassword('kopi susu gula aren 2026!')).toBeNull();
+    expect(checkPassword('Konser#Surabaya2026')).toBeNull();
+  });
+
+  it('requires at least one number and one symbol (space is not a symbol)', () => {
+    expect(checkPassword('semuahurufkecilsaja!')).toMatch(/1 angka/);
+    expect(checkPassword('kopi susu gula aren 2026')).toMatch(/1 simbol/);
   });
 
   it('rejects passwords shorter than 15 or longer than 64 characters', () => {

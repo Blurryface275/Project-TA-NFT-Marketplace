@@ -45,7 +45,7 @@ async function runSeed() {
 
     // Ambil password dari .env, cek aturan NIST yang sama dengan pendaftaran, lalu hash pakai bcrypt dgn salt round : 10
     const rawPassword =
-      process.env.ORGANIZER_SEED_PASSWORD || 'KonserDemoSurabaya2026';
+      process.env.ORGANIZER_SEED_PASSWORD || 'KonserDemo#Surabaya2026';
     const passwordProblem = checkPassword(rawPassword);
     if (passwordProblem) {
       throw new Error(`ORGANIZER_SEED_PASSWORD ditolak: ${passwordProblem}`);

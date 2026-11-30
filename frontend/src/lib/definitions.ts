@@ -21,12 +21,14 @@ export const SignUpFormSchema = z.object({
     .regex(/^\d+$/, { message: "NIK hanya boleh berisi karakter angka" })
     .trim(),
 
-  // Validasi Password (NIST SP 800-63B-4): 15–64 karakter, tanpa aturan campuran huruf/angka/simbol,
-  // spasi boleh dan tidak di-trim. Cek daftar password umum dilakukan di backend.
+  // Validasi Password (NIST SP 800-63B-4): 15–64 karakter, spasi boleh dan tidak di-trim.
+  // Tambahan keputusan proyek: wajib 1 angka dan 1 simbol. Cek daftar password umum dilakukan di backend.
   password: z
     .string()
     .min(15, { message: "Password minimal 15 karakter" })
-    .max(64, { message: "Password maksimal 64 karakter" }),
+    .max(64, { message: "Password maksimal 64 karakter" })
+    .regex(/\p{N}/u, { message: "Password wajib memuat minimal 1 angka" })
+    .regex(/[^\p{L}\p{N}\s]/u, { message: "Password wajib memuat minimal 1 simbol" }),
 });
 
 // Tipe data state kembalian dari Server Action ke UI (useActionState)

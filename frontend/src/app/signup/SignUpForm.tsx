@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { signup, verifyOtpAction, resendOtpAction } from "./actions";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { PasswordChecklist } from "./PasswordChecklist";
 import { ArrowRight, RefreshCw, ArrowLeft } from "lucide-react";
 
 export function SignUpForm() {
@@ -18,6 +19,9 @@ export function SignUpForm() {
   const [isResending, setIsResending] = useState(false);
   const [resendNotice, setResendNotice] = useState<string | null>(null);
   const [stepOverride, setStepOverride] = useState<"form" | null>(null);
+  // Nilai nama, email, password dibaca untuk checklist password real-time
+  const emptyFields = { name: "", email: "", password: "" };
+  const [fields, setFields] = useState(emptyFields);
 
   const registeredEmail = signupState?.email || "";
   const isOtpStep = signupState?.step === "verify_otp" && stepOverride !== "form";
@@ -193,7 +197,17 @@ export function SignUpForm() {
         </div>
       ) : (
         /* Signup Form Step */
-        <form action={signupAction} className="space-y-3.5" noValidate>
+        <form
+          action={signupAction}
+          className="space-y-3.5"
+          noValidate
+          onChange={(e) => {
+            const { name, value } = e.nativeEvent.target as HTMLInputElement;
+            if (name in emptyFields) setFields((f) => ({ ...f, [name]: value }));
+          }}
+          // React mengosongkan form setelah action selesai, jadi checklist ikut dikosongkan
+          onReset={() => setFields(emptyFields)}
+        >
           {signupState?.message && (
             <div
               role="alert"
@@ -289,13 +303,23 @@ export function SignUpForm() {
               autoComplete="new-password"
               aria-required="true"
               aria-invalid={!!signupState?.errors?.password}
-              aria-describedby={signupState?.errors?.password ? "signup-password-error" : undefined}
+              aria-describedby={
+                signupState?.errors?.password
+                  ? "signup-password-error signup-password-rules"
+                  : "signup-password-rules"
+              }
             />
             {signupState?.errors?.password && (
               <p id="signup-password-error" role="alert" className="text-[11px] text-rose-500 mt-1">
                 {signupState.errors.password[0]}
               </p>
             )}
+            <PasswordChecklist
+              id="signup-password-rules"
+              password={fields.password}
+              name={fields.name}
+              email={fields.email}
+            />
           </div>
 
           <button

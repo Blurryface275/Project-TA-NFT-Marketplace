@@ -114,7 +114,7 @@ describe('AuthService', () => {
       const res = await service.register({
         name: 'Budi Santoso',
         email: 'budi@example.com',
-        password: 'kopi susu gula aren 2026',
+        password: 'kopi susu gula aren 2026!',
         nik: validNik,
       });
 
@@ -159,7 +159,7 @@ describe('AuthService', () => {
       const res = await service.register({
         name: 'Ani',
         email: 'ani@example.com',
-        password: 'kopi susu gula aren 2026',
+        password: 'kopi susu gula aren 2026!',
         nik: validNik,
         walletAddress: '0x1111111111111111111111111111111111111111',
         pubX: '12345',
@@ -189,7 +189,7 @@ describe('AuthService', () => {
         service.register({
           name: 'Dup',
           email: 'dup@example.com',
-          password: 'kopi susu gula aren 2026',
+          password: 'kopi susu gula aren 2026!',
           nik: validNik,
         }),
       ).rejects.toThrow(ConflictException);
@@ -203,7 +203,7 @@ describe('AuthService', () => {
         service.register({
           name: 'Bad Nik',
           email: 'badnik@example.com',
-          password: 'kopi susu gula aren 2026',
+          password: 'kopi susu gula aren 2026!',
           nik: '12345abc',
         }),
       ).rejects.toThrow(BadRequestException);
@@ -218,7 +218,7 @@ describe('AuthService', () => {
         service.register({
           name: 'Second Account',
           email: 'second@example.com',
-          password: 'kopi susu gula aren 2026',
+          password: 'kopi susu gula aren 2026!',
           nik: validNik,
         }),
       ).rejects.toThrow(ConflictException);

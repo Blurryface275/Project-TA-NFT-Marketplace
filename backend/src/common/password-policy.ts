@@ -1,7 +1,9 @@
 // Aturan password mengikuti NIST SP 800-63B-4 bagian 3.1.1.2:
 // - minimal 15 karakter karena password jadi satu-satunya faktor login
-// - maksimal 64 karakter, tanpa aturan campuran huruf/angka/simbol
+// - maksimal 64 karakter
 // - wajib dicek ke daftar password umum dan kata yang terkait konteks layanan
+// Tambahan keputusan proyek (menyimpang dari NIST yang melarang aturan komposisi):
+// - wajib memuat minimal 1 angka dan 1 simbol
 export const PASSWORD_MIN_LENGTH = 15;
 export const PASSWORD_MAX_LENGTH = 64;
 // bcrypt cuma membaca 72 byte pertama (OWASP Password Storage Cheat Sheet)
@@ -59,6 +61,14 @@ export function checkPassword(
     .filter((w) => w.length >= 4);
   if (words.some((w) => lower.includes(w))) {
     return 'Password tidak boleh memuat nama, email, atau nama layanan';
+  }
+
+  if (!/\p{N}/u.test(password)) {
+    return 'Password wajib memuat minimal 1 angka';
+  }
+  // Simbol = karakter selain huruf, angka, dan spasi
+  if (!/[^\p{L}\p{N}\s]/u.test(password)) {
+    return 'Password wajib memuat minimal 1 simbol';
   }
 
   return null;
