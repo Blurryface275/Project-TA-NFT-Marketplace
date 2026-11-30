@@ -3,8 +3,13 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
   MinLength,
 } from 'class-validator';
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from '../../common/password-policy';
 
 // Dto adalah Data Transfer Object yang mendeskripsikan bagaimana object itu hrs dikirimkan dalam jaringan
 export class RegisterDto {
@@ -22,7 +27,14 @@ export class RegisterDto {
   nik: string;
 
   @IsNotEmpty({ message: 'Password tidak boleh kosong' })
-  @MinLength(8, { message: 'Password minimal 8 karakter' })
+  @IsString()
+  // Aturan lengkap (daftar password umum, byte bcrypt) dicek di AuthService lewat checkPassword
+  @MinLength(PASSWORD_MIN_LENGTH, {
+    message: `Password minimal ${PASSWORD_MIN_LENGTH} karakter`,
+  })
+  @MaxLength(PASSWORD_MAX_LENGTH, {
+    message: `Password maksimal ${PASSWORD_MAX_LENGTH} karakter`,
+  })
   password: string;
 
   // Data Kriptografi Passkey & Smart Account (Opsional pada Tahap 1 Progressive Onboarding)

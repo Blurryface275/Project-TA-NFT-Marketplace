@@ -13,7 +13,7 @@ export function PasswordInput({
   id,
   name,
   className = "",
-  placeholder = "Minimal 8 karakter",
+  placeholder = "Minimal 15 karakter",
   autoComplete = "current-password",
   required = true,
   ...props
