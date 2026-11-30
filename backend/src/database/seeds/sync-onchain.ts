@@ -191,7 +191,7 @@ async function syncEventsToBlockchain() {
     // 2.5. Sinkronkan identitas NIK (registerIdentity) untuk customer yang sudah punya wallet
     console.log('\n🪪 Memeriksa customer dengan wallet aktif untuk registerIdentity...');
     const [customerRows] = await dbConnection.query(
-      "SELECT id, wallet_address, nik_hash FROM customers WHERE wallet_address IS NOT NULL AND wallet_address <> '' AND nik_hash IS NOT NULL AND nik_hash <> '' ORDER BY id ASC",
+      "SELECT c.id, c.wallet_address, k.nik_hash FROM customers c JOIN kyc_records k ON k.customers_id = c.id WHERE c.wallet_address IS NOT NULL AND c.wallet_address <> '' ORDER BY c.id ASC",
     );
     const customers = customerRows as Array<{
       id: number;

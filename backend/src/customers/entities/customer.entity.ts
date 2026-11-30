@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { PasskeyCredential } from '../../auth/entities/passkey-credential.entity';
+import { KycRecord } from './kyc-record.entity';
 
 export enum IdentityStatus {
   PENDING = 'PENDING', // wallet & passkey tersimpan di MySQL, registerIdentity sedang dikirim
@@ -28,15 +29,6 @@ export class Customer {
     unique: true,
   })
   walletAddress: string | null; // Alamat smart account ERC-4337 (bisa null sebelum aktivasi)
-
-  @Column({
-    type: 'varchar',
-    name: 'nik_hash',
-    length: 66,
-    nullable: true,
-    unique: true,
-  })
-  nikHash: string | null; // Hash HMAC256 NIK KTP (UU PDP Compliance, tanpa simpan NIK mentah)
 
   // Status pendaftaran hash NIK on-chain (registerIdentity). null = belum aktivasi dompet
   @Column({
@@ -61,4 +53,8 @@ export class Customer {
     (credential: PasskeyCredential) => credential.customer,
   )
   passkeyCredentials: PasskeyCredential[];
+
+  // Hash NIK ada di tabel kyc_records (1 customer = 1 data KYC)
+  @OneToOne(() => KycRecord, (kyc) => kyc.customer)
+  kycRecord: KycRecord | null;
 }

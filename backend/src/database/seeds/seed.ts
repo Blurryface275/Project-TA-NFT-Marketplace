@@ -115,8 +115,13 @@ async function runSeed() {
                 updated_at = NOW();
         `);
     await connection.query(
-      `INSERT INTO customers (users_id, nik_hash)
-       SELECT 20, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM customers WHERE users_id = 20)`,
+      `INSERT INTO customers (users_id)
+       SELECT 20 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM customers WHERE users_id = 20)`,
+    );
+    await connection.query(
+      `INSERT INTO kyc_records (full_name, nik_hash, customers_id)
+       SELECT 'Pembeli Demo', ?, c.id FROM customers c
+       WHERE c.users_id = 20 AND NOT EXISTS (SELECT 1 FROM kyc_records k WHERE k.customers_id = c.id)`,
       [demoNikHash],
     );
     console.log('✅ Customer demo seeded successfully (pembeli@nftix.com)');

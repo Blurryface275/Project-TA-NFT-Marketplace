@@ -16,6 +16,7 @@ import {
   IdentityStatus,
 } from '../customers/entities/customer.entity';
 import { PasskeyCredential } from './entities/passkey-credential.entity';
+import { KycRecord } from '../customers/entities/kyc-record.entity';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { SetupWalletDto } from './dto/setup-wallet.dto';
@@ -98,7 +99,7 @@ export class AuthService {
 
       // Cegah 1 NIK didaftarkan untuk banyak akun (Anti-Sybil 1 NIK == 1 Akun)
       const existingCustomerNik = await this.dataSource.query(
-        'SELECT id FROM customers WHERE nik_hash = ? LIMIT 1',
+        'SELECT id FROM kyc_records WHERE nik_hash = ? LIMIT 1',
         [computedNikHash],
       );
       if (existingCustomerNik && existingCustomerNik.length > 0) {
@@ -154,10 +155,18 @@ export class AuthService {
       // lanjut insert customer (walletAddress bisa null pada Tahap 1)
       const customer = manager.create(Customer, {
         walletAddress: registerDto.walletAddress || null,
-        nikHash: computedNikHash,
         usersId: savedUser.id,
       });
       const savedCustomer = await manager.save(customer);
+
+      // Data KYC: cuma hash NIK, verified_at diisi setelah registerIdentity on-chain berhasil
+      await manager.save(
+        manager.create(KycRecord, {
+          fullName: registerDto.name,
+          nikHash: computedNikHash,
+          customersId: savedCustomer.id,
+        }),
+      );
 
       // lanjut insert passkey credential jika disertakan
       if (registerDto.pubX && registerDto.pubY && registerDto.credentialId) {
@@ -252,7 +261,7 @@ export class AuthService {
   async setupWallet(setupWalletDto: SetupWalletDto) {
     const user = await this.userRepository.findOne({
       where: { id: setupWalletDto.userId },
-      relations: { customer: true },
+      relations: { customer: { kycRecord: true } },
     });
 
     if (!user || !user.customer) {
@@ -266,7 +275,7 @@ export class AuthService {
         { id: user.customer.id },
         {
           walletAddress: setupWalletDto.walletAddress,
-          ...(user.customer.nikHash
+          ...(user.customer.kycRecord
             ? { identityStatus: IdentityStatus.PENDING }
             : {}),
         },
@@ -283,12 +292,12 @@ export class AuthService {
     });
 
     // 2. Baru kirim registerIdentity ke Sepolia, lalu set ACTIVE (atau batalkan aktivasi jika gagal)
-    const identityTxHash = user.customer.nikHash
+    const identityTxHash = user.customer.kycRecord
       ? await this.registerIdentityOnChain(
           user.customer.id,
           savedPasskey.id,
           setupWalletDto.walletAddress,
-          user.customer.nikHash,
+          user.customer.kycRecord.nikHash,
         )
       : null;
 
@@ -365,11 +374,18 @@ export class AuthService {
       );
     }
 
-    await this.dataSource.manager.update(
-      Customer,
-      { id: customerId },
-      { identityStatus: IdentityStatus.ACTIVE },
-    );
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(
+        Customer,
+        { id: customerId },
+        { identityStatus: IdentityStatus.ACTIVE },
+      );
+      await manager.update(
+        KycRecord,
+        { customersId: customerId },
+        { verifiedAt: new Date() },
+      );
+    });
     console.log(
       `✅ [AuthService] registerIdentity aktif on-chain untuk ${walletAddress} (tx: ${identityTxHash})`,
     );

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, LogOut, ShieldCheck } from "lucide-react";
+import { Building2, KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/login/actions";
 
 const NAV = [
   { href: "/admin/organizers", label: "Organizer", icon: Building2 },
+  { href: "/admin/recovery", label: "Pemulihan akun", icon: KeyRound },
   { href: "/admin/admins", label: "Administrator", icon: ShieldCheck },
 ];
 

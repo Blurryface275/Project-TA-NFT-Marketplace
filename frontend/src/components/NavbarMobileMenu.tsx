@@ -12,6 +12,7 @@ import {
   Ticket,
   History,
   Repeat,
+  KeyRound,
   Zap,
 } from "lucide-react";
 
@@ -119,6 +120,14 @@ export default function NavbarMobileMenu({
                 >
                   <Repeat className="h-4 w-4 text-[#736E65]" />
                   <span>Jual kembali</span>
+                </Link>
+                <Link
+                  href="/dashboard/recovery"
+                  onClick={closeMenu}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[#171717] hover:bg-black/[0.04] whitespace-nowrap transition"
+                >
+                  <KeyRound className="h-4 w-4 text-[#736E65]" />
+                  <span>Kehilangan passkey?</span>
                 </Link>
               </>
             )}

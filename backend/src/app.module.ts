@@ -9,6 +9,7 @@ import { EventsModule } from './events/events.module';
 import { OrganizersModule } from './organizers/organizers.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AdminsModule } from './admins/admins.module';
+import { AccountRecoveryModule } from './account-recovery/account-recovery.module';
 
 @Module({
   imports: [
@@ -46,6 +47,9 @@ import { AdminsModule } from './admins/admins.module';
 
     // Kelola administrator (tambah / nonaktifkan admin)
     AdminsModule,
+
+    // Hubungi admin saat kehilangan passkey
+    AccountRecoveryModule,
   ],
   controllers: [AppController],
   providers: [AppService],

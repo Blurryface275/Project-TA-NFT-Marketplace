@@ -12,6 +12,7 @@ import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { hashNik } from '../common/nik-hash';
 import { Customer, IdentityStatus } from '../customers/entities/customer.entity';
+import { KycRecord } from '../customers/entities/kyc-record.entity';
 import { User } from '../users/entities/user.entity';
 import { AuthService, LOGIN_LOCK_MS, MAX_FAILED_LOGINS } from './auth.service';
 import { PasskeyCredential } from './entities/passkey-credential.entity';
@@ -54,7 +55,7 @@ describe('AuthService', () => {
         if ('email' in entity && !entity.id) {
           return { id: 10, ...entity };
         }
-        if ('nikHash' in entity && !entity.id) {
+        if ('usersId' in entity && !entity.id) {
           return { id: 20, ...entity };
         }
         return { id: 30, ...entity };
@@ -119,7 +120,7 @@ describe('AuthService', () => {
       });
 
       expect(dataSource.query).toHaveBeenCalledWith(
-        'SELECT id FROM customers WHERE nik_hash = ? LIMIT 1',
+        'SELECT id FROM kyc_records WHERE nik_hash = ? LIMIT 1',
         [expectedNikHash],
       );
       expect(manager.create).toHaveBeenCalledWith(
@@ -135,10 +136,14 @@ describe('AuthService', () => {
         Customer,
         expect.objectContaining({
           walletAddress: null,
-          nikHash: expectedNikHash,
           usersId: 10,
         }),
       );
+      expect(manager.create).toHaveBeenCalledWith(KycRecord, {
+        fullName: 'Budi Santoso',
+        nikHash: expectedNikHash,
+        customersId: 20,
+      });
       expect(manager.create).not.toHaveBeenCalledWith(
         PasskeyCredential,
         expect.anything(),
@@ -582,7 +587,7 @@ describe('AuthService', () => {
       };
       userRepository.findOne.mockResolvedValue({
         id: 1,
-        customer: { id: 22, nikHash: expectedNikHash },
+        customer: { id: 22, kycRecord: { nikHash: expectedNikHash } },
       });
 
       await expect(

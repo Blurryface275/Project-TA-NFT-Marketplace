@@ -22,6 +22,8 @@ export enum NotificationType {
   TICKET_USED = 'TICKET_USED', // tiket dipindai di gerbang (markUsed)
   ORGANIZER_APPROVED = 'ORGANIZER_APPROVED',
   ORGANIZER_REJECTED = 'ORGANIZER_REJECTED',
+  ACCOUNT_RECOVERY_APPROVED = 'ACCOUNT_RECOVERY_APPROVED', // passkey lama dicabut, daftar passkey baru
+  ACCOUNT_RECOVERY_REJECTED = 'ACCOUNT_RECOVERY_REJECTED',
 }
 
 @Entity('notifications')

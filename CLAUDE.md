@@ -214,7 +214,9 @@ Tiga komponen:
 | Listing resale | On-chain (`MarketplaceContract`) | `listings[tokenId]`: penjual, harga, aktif |
 | Metadata tiket | IPFS (Pinata) | JSON event + gambar, dirujuk lewat URI event |
 | Akun | MySQL | `users`: email, hash password, status verifikasi email |
-| Profil pembeli | MySQL | `customers`: alamat dompet, hash NIK, `identity_status` |
+| Profil pembeli | MySQL | `customers`: alamat dompet, `identity_status` |
+| Data KYC | MySQL | `kyc_records`: nama, hash NIK, `verified_at` (tanpa foto KTP) |
+| Pemulihan passkey | MySQL | `account_recovery_requests`: diajukan pengguna, diputus admin |
 | Passkey | MySQL | `passkey_credentials`: `credential_id`, `public_key_x`, `public_key_y`, counter |
 | Organizer | MySQL | `organizers`: nama, status |
 | Event dan kategori | MySQL | `events` (+ `chain_status`, `metadata_uri`, `sale_start_time`), `ticket_categories` |
