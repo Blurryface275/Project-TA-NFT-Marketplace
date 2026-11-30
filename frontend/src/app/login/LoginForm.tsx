@@ -113,6 +113,7 @@ export function LoginForm() {
           <PasswordInput
             id="login-password"
             name="password"
+            placeholder="Masukkan kata sandi"
             aria-required="true"
             aria-invalid={!!loginState?.errors?.password}
             aria-describedby={loginState?.errors?.password ? "login-password-error" : undefined}

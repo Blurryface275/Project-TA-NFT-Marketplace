@@ -21,16 +21,12 @@ export const SignUpFormSchema = z.object({
     .regex(/^\d+$/, { message: "NIK hanya boleh berisi karakter angka" })
     .trim(),
 
-  // Validasi Password: Wajib minimal 8 karakter dengan kombinasi huruf, angka, dan simbol
+  // Validasi Password (NIST SP 800-63B-4): 15–64 karakter, tanpa aturan campuran huruf/angka/simbol,
+  // spasi boleh dan tidak di-trim. Cek daftar password umum dilakukan di backend.
   password: z
     .string()
-    .min(8, { message: "Be at least 8 characters long" })
-    .regex(/[a-zA-Z]/, { message: "Contain at least one letter." }) // Minimal 1 huruf
-    .regex(/[0-9]/, { message: "Contain at least one number." }) // Minimal 1 angka
-    .regex(/[^a-zA-Z0-9]/, {
-      message: "Contain at least one special character.",
-    }) // Minimal 1 simbol
-    .trim(),
+    .min(15, { message: "Password minimal 15 karakter" })
+    .max(64, { message: "Password maksimal 64 karakter" }),
 });
 
 // Tipe data state kembalian dari Server Action ke UI (useActionState)

@@ -1,18 +1,18 @@
 # Akun Dummy dan Alamat Kontrak
 
 > Catatan kerja buat nyoba aplikasi di lokal / demo sidang. Semua akun di bawah dibuat `npm run db:seed` (`backend/src/database/seeds/seed.ts`).
-> Password semua akun = nilai `ORGANIZER_SEED_PASSWORD` di `backend/.env`. Kalau variabel itu ga diisi (kondisi sekarang), password default-nya **`Password123!`**.
+> Password semua akun = nilai `ORGANIZER_SEED_PASSWORD` di `backend/.env`. Kalau variabel itu ga diisi (kondisi sekarang), password default-nya **`KonserDemoSurabaya2026`**.
 > Ini akun uji, jangan dipakai di server publik.
 
 ## Akun per role
 
 | Role | Email | Password | Masuk ke | Catatan |
 |---|---|---|---|---|
-| Admin | `admin@nftix.com` | `Password123!` | `/admin/organizers` | Verifikasi pengajuan organizer (setujui / tolak / tangguhkan) |
-| Organizer | `admin@eventmaster.com` | `Password123!` | `/dashboard` | Event Master Pro, status `ACTIVE` |
-| Organizer | `admin@konserindo.com` | `Password123!` | `/dashboard` | Konserindo, status `ACTIVE` |
-| Organizer | `admin@jakartalive.com` | `Password123!` | `/dashboard` | Jakarta Live Entertainment, status `ACTIVE` |
-| Pembeli (customer) | `pembeli@nftix.com` | `Password123!` | `/dashboard` | NIK fiktif `3578010101900001` (yang disimpan cuma hash-nya). Dompet belum aktif |
+| Admin | `admin@nftix.com` | `KonserDemoSurabaya2026` | `/admin/organizers` | Verifikasi pengajuan organizer (setujui / tolak / tangguhkan) |
+| Organizer | `admin@eventmaster.com` | `KonserDemoSurabaya2026` | `/dashboard` | Event Master Pro, status `ACTIVE` |
+| Organizer | `admin@konserindo.com` | `KonserDemoSurabaya2026` | `/dashboard` | Konserindo, status `ACTIVE` |
+| Organizer | `admin@jakartalive.com` | `KonserDemoSurabaya2026` | `/dashboard` | Jakarta Live Entertainment, status `ACTIVE` |
+| Pembeli (customer) | `pembeli@nftix.com` | `KonserDemoSurabaya2026` | `/dashboard` | NIK fiktif `3578010101900001` (yang disimpan cuma hash-nya). Dompet belum aktif |
 
 ### Catatan pembeli demo
 

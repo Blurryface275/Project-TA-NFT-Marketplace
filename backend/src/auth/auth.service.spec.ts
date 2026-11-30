@@ -13,7 +13,7 @@ import { ConfigService } from '@nestjs/config';
 import { hashNik } from '../common/nik-hash';
 import { Customer, IdentityStatus } from '../customers/entities/customer.entity';
 import { User } from '../users/entities/user.entity';
-import { AuthService } from './auth.service';
+import { AuthService, LOGIN_LOCK_MS, MAX_FAILED_LOGINS } from './auth.service';
 import { PasskeyCredential } from './entities/passkey-credential.entity';
 import { MailService } from './mail.service';
 
@@ -114,7 +114,7 @@ describe('AuthService', () => {
       const res = await service.register({
         name: 'Budi Santoso',
         email: 'budi@example.com',
-        password: 'password123',
+        password: 'kopi susu gula aren 2026',
         nik: validNik,
       });
 
@@ -159,7 +159,7 @@ describe('AuthService', () => {
       const res = await service.register({
         name: 'Ani',
         email: 'ani@example.com',
-        password: 'password123',
+        password: 'kopi susu gula aren 2026',
         nik: validNik,
         walletAddress: '0x1111111111111111111111111111111111111111',
         pubX: '12345',
@@ -189,7 +189,7 @@ describe('AuthService', () => {
         service.register({
           name: 'Dup',
           email: 'dup@example.com',
-          password: 'password123',
+          password: 'kopi susu gula aren 2026',
           nik: validNik,
         }),
       ).rejects.toThrow(ConflictException);
@@ -203,7 +203,7 @@ describe('AuthService', () => {
         service.register({
           name: 'Bad Nik',
           email: 'badnik@example.com',
-          password: 'password123',
+          password: 'kopi susu gula aren 2026',
           nik: '12345abc',
         }),
       ).rejects.toThrow(BadRequestException);
@@ -218,15 +218,65 @@ describe('AuthService', () => {
         service.register({
           name: 'Second Account',
           email: 'second@example.com',
-          password: 'password123',
+          password: 'kopi susu gula aren 2026',
           nik: validNik,
         }),
       ).rejects.toThrow(ConflictException);
       expect(dataSource.transaction).not.toHaveBeenCalled();
     });
+
+    it('rejects common passwords and passwords containing the user name with BadRequestException', async () => {
+      userRepository.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.register({
+          name: 'Budi Santoso',
+          email: 'budi@example.com',
+          password: '123456789012345',
+          nik: validNik,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.register({
+          name: 'Budi Santoso',
+          email: 'budi@example.com',
+          password: 'santoso keren sekali',
+          nik: validNik,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
   });
 
   describe('login', () => {
+    it('locks the email after MAX_FAILED_LOGINS consecutive failures, even for the correct password', async () => {
+      const hashedPassword = await bcrypt.hash('correct horse battery', 4);
+      userRepository.findOne.mockResolvedValue({
+        id: 3,
+        email: 'lock@example.com',
+        password: hashedPassword,
+        isEmailVerified: true,
+        customer: null,
+      });
+      dataSource.query.mockResolvedValue([]);
+
+      for (let i = 0; i < MAX_FAILED_LOGINS; i++) {
+        await expect(
+          service.login({ email: 'lock@example.com', password: 'wrong' }),
+        ).rejects.toThrow('Email atau password salah');
+      }
+      await expect(
+        service.login({ email: 'LOCK@example.com', password: 'correct horse battery' }),
+      ).rejects.toThrow(/Terlalu banyak percobaan/);
+
+      // Setelah masa kunci lewat, password benar diterima lagi
+      const realNow = Date.now();
+      jest.spyOn(Date, 'now').mockReturnValue(realNow + LOGIN_LOCK_MS + 1);
+      await expect(
+        service.login({ email: 'lock@example.com', password: 'correct horse battery' }),
+      ).resolves.toMatchObject({ role: 'CUSTOMER' });
+    });
+
     it('logs in verified CUSTOMER without returning password', async () => {
       const hashedPassword = await bcrypt.hash('secret123', 4);
       userRepository.findOne.mockResolvedValue({

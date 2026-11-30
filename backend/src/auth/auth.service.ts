@@ -37,9 +37,20 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
 import { TICKET_CONTRACT_ABI } from '../tickets/ticket-abi';
 import { hashNik } from '../common/nik-hash';
+import { checkPassword } from '../common/password-policy';
+
+// Batas login gagal berturut-turut per email (NIST SP 800-63B-4 bagian 3.2.2: maksimal 100, boleh lebih ketat)
+export const MAX_FAILED_LOGINS = 10;
+export const LOGIN_LOCK_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
+  // shortcut: hitungan login gagal disimpan di memori, hilang kalau server restart; pindah ke kolom tabel users kalau backend dijalankan lebih dari satu instance
+  private readonly failedLogins = new Map<
+    string,
+    { count: number; lockedUntil: number }
+  >();
+
   constructor(
     @InjectRepository(User) // digunakan untuk memberikan akses ke repository tabel users
     private readonly userRepository: Repository<User>, // hasil tabel users dipetakan ke variabel userRepository
@@ -60,6 +71,16 @@ export class AuthService {
         'Anda sudah terdaftar menggunakan email ini. Silahkan login.',
       );
     } // kalau gaada lanjut step berikutnya
+
+    // Cek password ke daftar password umum dan kata yang terkait pengguna (NIST SP 800-63B-4)
+    const passwordProblem = checkPassword(registerDto.password, [
+      registerDto.name,
+      ...registerDto.name.split(/\s+/),
+      registerDto.email.split('@')[0],
+    ]);
+    if (passwordProblem) {
+      throw new BadRequestException(passwordProblem);
+    }
 
     // Validasi & Hashing NIK KTP (UU PDP Compliance: NIK mentah di-hash lalu dibuang dari RAM)
     const cleanNik = (registerDto.nik || '').trim();
@@ -142,25 +163,35 @@ export class AuthService {
   }
 
   async login(loginDto: LoginDto) {
+    // Tolak dulu kalau email ini sedang dikunci karena terlalu banyak login gagal
+    const emailKey = String(loginDto.email).toLowerCase();
+    const failed = this.failedLogins.get(emailKey);
+    if (failed && failed.lockedUntil > Date.now()) {
+      throw new UnauthorizedException(
+        'Terlalu banyak percobaan login gagal. Coba lagi dalam 15 menit.',
+      );
+    }
+
     // Cari user dari email dan sertakan relasi customernya
     const user = await this.userRepository.findOne({
       where: { email: loginDto.email },
       relations: { customer: true },
     });
 
-    // Kalau user ga ditemukan -> throw error 401
-    if (!user) {
+    // bandingkan passowrd input dengan hashedPassowrd pada DB
+    const isPasswordValid =
+      !!user && (await bcrypt.compare(loginDto.password, user.password));
+
+    // Email tidak ditemukan atau password salah -> catat gagal, lalu throw error 401
+    if (!user || !isPasswordValid) {
+      const count = (failed && failed.lockedUntil === 0 ? failed.count : 0) + 1;
+      this.failedLogins.set(emailKey, {
+        count: count >= MAX_FAILED_LOGINS ? 0 : count,
+        lockedUntil: count >= MAX_FAILED_LOGINS ? Date.now() + LOGIN_LOCK_MS : 0,
+      });
       throw new UnauthorizedException('Email atau password salah');
     }
-
-    // bandingkan passowrd input dengan hashedPassowrd pada DB
-    const isPasswordValid = await bcrypt.compare(
-      loginDto.password,
-      user.password,
-    );
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Email atau password salah!');
-    }
+    this.failedLogins.delete(emailKey);
     // pengecekan tambahan setelah password -> email terverifikasi
     if (user.isEmailVerified === false){
       throw new UnauthorizedException('Email belum terverifikasi. Silahkan cek email dan masukkan kode OTP verifikasi anda');

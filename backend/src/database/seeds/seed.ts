@@ -2,6 +2,7 @@ import * as dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import * as bcrypt from 'bcryptjs';
 import { hashNik } from '../../common/nik-hash';
+import { checkPassword } from '../../common/password-policy';
 
 // Muat variabel dari file .env (DB_HOST, DB_PORT, DB_USERNAME, dll)
 dotenv.config();
@@ -42,8 +43,13 @@ async function runSeed() {
       console.log(`✅ [db:fresh] ${tables.length} tabel berhasil dikosongkan.`);
     }
 
-    // Ambil password dari .env dan hash menggunakan bcrypt dgn salt round : 10
-    const rawPassword = process.env.ORGANIZER_SEED_PASSWORD || 'Password123!';
+    // Ambil password dari .env, cek aturan NIST yang sama dengan pendaftaran, lalu hash pakai bcrypt dgn salt round : 10
+    const rawPassword =
+      process.env.ORGANIZER_SEED_PASSWORD || 'KonserDemoSurabaya2026';
+    const passwordProblem = checkPassword(rawPassword);
+    if (passwordProblem) {
+      throw new Error(`ORGANIZER_SEED_PASSWORD ditolak: ${passwordProblem}`);
+    }
     const hashedPassword = await bcrypt.hash(rawPassword, 10);
 
     //  Seed table users (Akun login untuk masing-masing Organizer)

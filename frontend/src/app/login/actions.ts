@@ -8,10 +8,8 @@ import { redirect } from "next/navigation";
 // Zod Schema for Login Form
 const loginSchema = z.object({
   email: z.string().email({ message: "Format email tidak valid" }).trim(),
-  password: z
-    .string()
-    .min(8, { message: "Password minimal harus 8 karakter" })
-    .trim(),
+  // Login tidak mengecek panjang minimal supaya akun lama tetap bisa masuk; aturan panjang hanya saat daftar
+  password: z.string().min(1, { message: "Password tidak boleh kosong" }),
 });
 
 // state returned to UI
