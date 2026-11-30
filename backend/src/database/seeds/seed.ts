@@ -1,6 +1,7 @@
 import * as dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import * as bcrypt from 'bcryptjs';
+import { hashNik } from '../../common/nik-hash';
 
 // Muat variabel dari file .env (DB_HOST, DB_PORT, DB_USERNAME, dll)
 dotenv.config();
@@ -93,6 +94,26 @@ async function runSeed() {
             ON DUPLICATE KEY UPDATE users_id = VALUES(users_id);
         `);
     console.log('✅ Admin seeded successfully (admin@nftix.com)');
+
+    // Seed akun pembeli demo. NIK fiktif, yang disimpan cuma hash-nya.
+    // Dompet belum aktif: passkey dibuat sendiri di browser waktu beli tiket pertama.
+    console.log('Seeding customer demo...');
+    const demoNikHash = hashNik('3578010101900001', process.env.NIK_HASH_PEPPER);
+    await connection.query(`
+            INSERT INTO users (id, name, email, password, is_email_verified, created_at, updated_at)
+            VALUES (20, 'Pembeli Demo', 'pembeli@nftix.com', '${hashedPassword}', 1, NOW(), NOW())
+            ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
+                password = VALUES(password),
+                is_email_verified = 1,
+                updated_at = NOW();
+        `);
+    await connection.query(
+      `INSERT INTO customers (users_id, nik_hash)
+       SELECT 20, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM customers WHERE users_id = 20)`,
+      [demoNikHash],
+    );
+    console.log('✅ Customer demo seeded successfully (pembeli@nftix.com)');
 
     // Seed table events
     // chain_status PENDING: event seed belum ada on-chain. Daftarkan lewat POST /api/events/:id/retry-chain
