@@ -300,12 +300,14 @@ contract TicketContractTest is Test {
 
         uint256 tokenId = ticket.mintTicket(buyer, EVENT_ID, CATEGORY_ID, nonce, signature);
 
-        assertEq(tokenId, 1);
-        assertEq(ticket.ownerOf(1), buyer);
-        assertEq(ticket.tokenURI(1), "ipfs://QmTestEvent");
+        // tokenId acak 9 digit (100.000.000 - 999.999.999), bukan urutan 1, 2, 3
+        assertGe(tokenId, 100_000_000);
+        assertLt(tokenId, 1_000_000_000);
+        assertEq(ticket.ownerOf(tokenId), buyer);
+        assertEq(ticket.tokenURI(tokenId), "ipfs://QmTestEvent");
         assertTrue(ticket.isNonceUsed(nonce));
 
-        TicketContract.TicketInfo memory info = ticket.getTicket(1);
+        TicketContract.TicketInfo memory info = ticket.getTicket(tokenId);
         assertEq(info.eventId, EVENT_ID);
         assertEq(info.categoryId, CATEGORY_ID);
         assertEq(info.originalPrice, PRICE);

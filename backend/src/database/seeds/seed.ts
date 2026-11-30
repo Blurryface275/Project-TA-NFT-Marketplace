@@ -95,16 +95,17 @@ async function runSeed() {
     console.log('✅ Admin seeded successfully (admin@nftix.com)');
 
     // Seed table events
+    // chain_status PENDING: event seed belum ada on-chain. Daftarkan lewat POST /api/events/:id/retry-chain
     console.log('🌱 Seeding events...');
     await connection.query(`
-            INSERT INTO events (id, on_chain_event_id, event_name, start_date, venue_location, category, capacity, image_ipfs_cid, organizers_id, max_per_wallet)
+            INSERT INTO events (id, on_chain_event_id, event_name, start_date, venue_location, category, capacity, image_ipfs_cid, organizers_id, max_per_wallet, chain_status)
             VALUES
-            (1, 1, 'UBAYA Music Fest 2026', '2026-12-25 18:00:00', 'Lapangan Parkir Kampus II Tenggilis UBAYA', 'festival musik', 300, 'https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?auto=format&fit=crop&w=1200&q=80', 1, 1),
-            (2, 2, 'Rock in Indonesia 2026', '2026-12-10 19:00:00', 'Gelora Bung Karno Jakarta', 'konser musik', 1000, 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=1200&q=80', 2, 1),
-            (3, 3, 'Art & Tech Expo 2026', '2026-12-15 10:00:00', 'Museum Nasional Indonesia', 'pameran berbayar', 500, 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=80', 3, 1),
-            (4, 4, 'Indonesia Web3 & Security Summit 2026', '2026-12-18 09:00:00', 'Dyandra Convention Center Surabaya', 'seminar', 400, 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=80', 1, 2),
-            (5, 5, 'Tawa Merdeka Comedy Night 2026', '2026-12-20 19:30:00', 'Balai Sarbini Jakarta', 'stand up comedy', 350, 'https://images.unsplash.com/photo-1585699324551-f6c309eedeca?auto=format&fit=crop&w=1200&q=80', 2, 2),
-            (6, 6, 'Garuda Champions Badminton Open 2026', '2026-12-28 13:00:00', 'Istora Senayan Jakarta', 'olahraga', 800, 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=1200&q=80', 3, 2)
+            (1, 1, 'UBAYA Music Fest 2026', '2026-12-25 18:00:00', 'Lapangan Parkir Kampus II Tenggilis UBAYA', 'festival musik', 300, 'https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?auto=format&fit=crop&w=1200&q=80', 1, 1, 'PENDING'),
+            (2, 2, 'Rock in Indonesia 2026', '2026-12-10 19:00:00', 'Gelora Bung Karno Jakarta', 'konser musik', 1000, 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=1200&q=80', 2, 1, 'PENDING'),
+            (3, 3, 'Art & Tech Expo 2026', '2026-12-15 10:00:00', 'Museum Nasional Indonesia', 'pameran berbayar', 500, 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=80', 3, 1, 'PENDING'),
+            (4, 4, 'Indonesia Web3 & Security Summit 2026', '2026-12-18 09:00:00', 'Dyandra Convention Center Surabaya', 'seminar', 400, 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1200&q=80', 1, 2, 'PENDING'),
+            (5, 5, 'Tawa Merdeka Comedy Night 2026', '2026-12-20 19:30:00', 'Balai Sarbini Jakarta', 'stand up comedy', 350, 'https://images.unsplash.com/photo-1585699324551-f6c309eedeca?auto=format&fit=crop&w=1200&q=80', 2, 2, 'PENDING'),
+            (6, 6, 'Garuda Champions Badminton Open 2026', '2026-12-28 13:00:00', 'Istora Senayan Jakarta', 'olahraga', 800, 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=1200&q=80', 3, 2, 'PENDING')
             ON DUPLICATE KEY UPDATE 
                 on_chain_event_id = VALUES(on_chain_event_id),
                 event_name = VALUES(event_name),
