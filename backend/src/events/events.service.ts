@@ -53,7 +53,7 @@ export class EventsService {
       chain: sepolia,
       transport: http(RPC_URL),
     });
-       this.walletClient = createWalletClient({
+    this.walletClient = createWalletClient({
       account: this.account,
       chain: sepolia,
       transport: http(RPC_URL),
@@ -94,7 +94,9 @@ export class EventsService {
     const json = (await res.json()) as { data?: { id?: string; cid?: string } };
     const cid = json?.data?.cid;
     if (!cid) {
-      throw new InternalServerErrorException('Response Pinata tidak menyertakan CID');
+      throw new InternalServerErrorException(
+        'Response Pinata tidak menyertakan CID',
+      );
     }
 
     const pinataGateway = this.configService.get<string>('PINATA_GATEWAY');
@@ -149,7 +151,8 @@ export class EventsService {
           totalQuota: totalQuota || evt.capacity || 0,
           soldTickets,
           usedTickets,
-          checkInRate: soldTickets > 0 ? Math.round((usedTickets / soldTickets) * 100) : 0,
+          checkInRate:
+            soldTickets > 0 ? Math.round((usedTickets / soldTickets) * 100) : 0,
         };
       }),
     );
@@ -201,7 +204,11 @@ export class EventsService {
         'SELECT id FROM organizers WHERE users_id = ? LIMIT 1',
         [userId],
       );
-      if (!organizer || organizer.length === 0 || Number(event.organizersId) !== Number(organizer[0].id)) {
+      if (
+        !organizer ||
+        organizer.length === 0 ||
+        Number(event.organizersId) !== Number(organizer[0].id)
+      ) {
         throw new ForbiddenException('Anda tidak memiliki akses ke event ini');
       }
     }
@@ -222,13 +229,17 @@ export class EventsService {
       totalQuota: totalQuota || event.capacity || 0,
       soldTickets,
       usedTickets,
-      checkInRate: soldTickets > 0 ? Math.round((usedTickets / soldTickets) * 100) : 0,
+      checkInRate:
+        soldTickets > 0 ? Math.round((usedTickets / soldTickets) * 100) : 0,
     };
   }
 
   // Method untuk membuat event baru dan mendaftarkannya ke database serta smart contract Sepolia
   async create(dto: CreateEventDto, file?: Express.Multer.File) {
-    console.log('🎪 [EventsService] Memulai pembuatan event baru:', dto.eventName);
+    console.log(
+      '🎪 [EventsService] Memulai pembuatan event baru:',
+      dto.eventName,
+    );
 
     const orgId = Number(dto.organizersId);
     if (!orgId || Number.isNaN(orgId)) {
@@ -239,11 +250,15 @@ export class EventsService {
       [orgId],
     );
     if (!organizerRows || organizerRows.length === 0) {
-      throw new BadRequestException(`Organizer dengan ID ${orgId} tidak ditemukan`);
+      throw new BadRequestException(
+        `Organizer dengan ID ${orgId} tidak ditemukan`,
+      );
     }
     // Hanya organizer yang sudah disetujui admin (dan tidak ditangguhkan) yang boleh membuat event
     if (organizerRows[0].status !== 'ACTIVE') {
-      throw new ForbiddenException('Organizer belum disetujui admin atau sedang ditangguhkan.');
+      throw new ForbiddenException(
+        'Organizer belum disetujui admin atau sedang ditangguhkan.',
+      );
     }
 
     // 1. Parsing & validasi kategori tiket sebelum upload Pinata / transaksi on-chain / DB
@@ -252,19 +267,28 @@ export class EventsService {
       try {
         const decoded: unknown = JSON.parse(dto.ticketCategories);
         if (!Array.isArray(decoded)) {
-          throw new BadRequestException('Format ticketCategories JSON harus berupa array');
+          throw new BadRequestException(
+            'Format ticketCategories JSON harus berupa array',
+          );
         }
         parsedCategories = decoded as TicketCategoryDto[];
       } catch (err: unknown) {
         if (err instanceof BadRequestException) {
           throw err;
         }
-        throw new BadRequestException('Format ticketCategories JSON tidak valid');
+        throw new BadRequestException(
+          'Format ticketCategories JSON tidak valid',
+        );
       }
     } else if (Array.isArray(dto.ticketCategories)) {
       parsedCategories = dto.ticketCategories;
-    } else if (dto.ticketCategories !== undefined && dto.ticketCategories !== null) {
-      throw new BadRequestException('Format ticketCategories harus berupa array atau JSON string array');
+    } else if (
+      dto.ticketCategories !== undefined &&
+      dto.ticketCategories !== null
+    ) {
+      throw new BadRequestException(
+        'Format ticketCategories harus berupa array atau JSON string array',
+      );
     }
 
     if (parsedCategories.length === 0) {
@@ -286,10 +310,14 @@ export class EventsService {
         throw new BadRequestException('Nama kategori tiket wajib diisi');
       }
       if (!Number.isFinite(catPrice) || Math.round(catPrice) < 1) {
-        throw new BadRequestException(`Harga tiket kategori "${catName}" minimal 1`);
+        throw new BadRequestException(
+          `Harga tiket kategori "${catName}" minimal 1`,
+        );
       }
       if (!Number.isInteger(catQuota) || catQuota < 1) {
-        throw new BadRequestException(`Kuota tiket kategori "${catName}" minimal 1`);
+        throw new BadRequestException(
+          `Kuota tiket kategori "${catName}" minimal 1`,
+        );
       }
     }
 
@@ -305,6 +333,15 @@ export class EventsService {
         'Waktu mulai event harus berada di masa depan agar memenuhi aturan konsistensi on-chain.',
       );
     }
+
+    // validasi event sebelum disimpan
+    if (
+      dto.saleStartTime &&
+      new Date(dto.saleStartTime) >= new Date(dto.startDate)
+    )
+      throw new BadRequestException(
+        'Jam buka penjualan harus sebelum event dimulai',
+      );
 
     const rawMaxPerWallet = dto.maxPerWallet as unknown;
     const maxPerWallet =
@@ -330,7 +367,10 @@ export class EventsService {
       );
       imageIpfsCid = imgPin.uri;
       if (imgPin.id) pinIdsToCleanup.push(imgPin.id);
-      console.log('📸 [EventsService] Banner terunggah ke IPFS Pinata:', imageIpfsCid);
+      console.log(
+        '📸 [EventsService] Banner terunggah ke IPFS Pinata:',
+        imageIpfsCid,
+      );
     } else if (!imageIpfsCid) {
       imageIpfsCid =
         'https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?auto=format&fit=crop&w=1200&q=80';
@@ -368,7 +408,9 @@ export class EventsService {
       .select('MAX(CAST(e.onChainEventId AS UNSIGNED))', 'max')
       .getRawOne();
     const nextOnChainEventId = (Number(maxOnChainQuery?.max) || 0) + 1;
-    console.log(`🔢 [EventsService] on_chain_event_id baru yang dialokasikan: #${nextOnChainEventId}`);
+    console.log(
+      `🔢 [EventsService] on_chain_event_id baru yang dialokasikan: #${nextOnChainEventId}`,
+    );
 
     const maxCatQuery = await this.ticketCategoryRepository
       .createQueryBuilder('c')
@@ -378,8 +420,8 @@ export class EventsService {
 
     // 5. Simpan Event (status PENDING) & TicketCategory ke MySQL TERLEBIH DAHULU (aturan: MySQL dulu, baru chain)
     //    Pin Pinata hanya dibersihkan bila DB gagal; bila chain gagal, metadata tetap dipakai retry.
-    const { savedEvent, savedCategories } = await this.dataSource.transaction(
-      async (manager) => {
+    const { savedEvent, savedCategories } = await this.dataSource
+      .transaction(async (manager) => {
         const newEvent = this.eventRepository.create({
           onChainEventId: String(nextOnChainEventId),
           eventName: dto.eventName,
@@ -397,7 +439,9 @@ export class EventsService {
         });
 
         const persistedEvent = await manager.save(newEvent);
-        console.log(`💾 [EventsService] Event PENDING tersimpan di MySQL ID #${persistedEvent.id}`);
+        console.log(
+          `💾 [EventsService] Event PENDING tersimpan di MySQL ID #${persistedEvent.id}`,
+        );
 
         const persistedCategories: TicketCategory[] = [];
         for (const cat of parsedCategories) {
@@ -419,11 +463,13 @@ export class EventsService {
           savedEvent: persistedEvent,
           savedCategories: persistedCategories,
         };
-      },
-    ).catch(async (dbErr: unknown) => {
-      await Promise.all(pinIdsToCleanup.map((id) => this.unpinFromPinata(id)));
-      throw dbErr;
-    });
+      })
+      .catch(async (dbErr: unknown) => {
+        await Promise.all(
+          pinIdsToCleanup.map((id) => this.unpinFromPinata(id)),
+        );
+        throw dbErr;
+      });
 
     // 6. Daftarkan Event & Kategori ke Smart Contract Sepolia, lalu finalisasi status di MySQL
     const blockchain = await this.syncEventToChain(savedEvent, savedCategories);
@@ -431,7 +477,8 @@ export class EventsService {
 
     return {
       success: true,
-      message: 'Event dan seluruh kategori berhasil terdaftar di database MySQL dan blockchain Sepolia!',
+      message:
+        'Event dan seluruh kategori berhasil terdaftar di database MySQL dan blockchain Sepolia!',
       event: savedEvent,
       categories: savedCategories,
       blockchain,
@@ -482,7 +529,9 @@ export class EventsService {
     }[] = [];
 
     try {
-      console.log(`⛓️ [EventsService] Mengirim createEvent #${onChainEventId} ke Sepolia (${this.contractAddress})...`);
+      console.log(
+        `⛓️ [EventsService] Mengirim createEvent #${onChainEventId} ke Sepolia (${this.contractAddress})...`,
+      );
       try {
         createEventTx = await this.walletClient.writeContract({
           address: this.contractAddress,
@@ -499,15 +548,21 @@ export class EventsService {
       } catch (err) {
         // Event sudah ada dari percobaan sebelumnya -> lanjut ke kategori
         if (!this.isContractRevert(err, 'EventAlreadyExists')) throw err;
-        console.log(`↩️ [EventsService] Event #${onChainEventId} sudah ada on-chain, lanjut ke kategori`);
+        console.log(
+          `↩️ [EventsService] Event #${onChainEventId} sudah ada on-chain, lanjut ke kategori`,
+        );
       }
 
       if (createEventTx) {
-        const createReceipt = await this.publicClient.waitForTransactionReceipt({
-          hash: createEventTx,
-        });
+        const createReceipt = await this.publicClient.waitForTransactionReceipt(
+          {
+            hash: createEventTx,
+          },
+        );
         if (createReceipt.status !== 'success') {
-          throw new Error(`Transaksi createEvent reverted di Sepolia (tx: ${createEventTx})`);
+          throw new Error(
+            `Transaksi createEvent reverted di Sepolia (tx: ${createEventTx})`,
+          );
         }
         createBlockNumber = createReceipt.blockNumber.toString();
       }
@@ -542,16 +597,44 @@ export class EventsService {
           }
           blockNumber = catReceipt.blockNumber.toString();
         }
-        categoriesTx.push({ categoryId: cat.id, name: cat.name, txHash: catTxHash, blockNumber });
+        categoriesTx.push({
+          categoryId: cat.id,
+          name: cat.name,
+          txHash: catTxHash,
+          blockNumber,
+        });
+      }
+      if (event.saleStartTime) {
+        const saleTx = await this.walletClient.writeContract({
+          address: this.contractAddress,
+          abi: TICKET_CONTRACT_ABI,
+          functionName: 'setSaleStartTime',
+          args: [
+            onChainEventId,
+            BigInt(Math.floor(new Date(event.saleStartTime).getTime() / 1000)),
+          ],
+        });
+        const saleReceipt = await this.publicClient.waitForTransactionReceipt({
+          hash: saleTx,
+        });
+        if (saleReceipt.status !== 'success') {
+          throw new Error(
+            `Transaksi setSaleStartTime ${onChainEventId} error. Cek lagi! (tx: ${saleTx})`,
+          );
+        }
       }
     } catch (chainErr: unknown) {
       await this.eventRepository.update(event.id, {
         chainStatus: EventChainStatus.FAILED,
       });
       const errMsg =
-        (chainErr as { shortMessage?: string; message?: string })?.shortMessage ||
+        (chainErr as { shortMessage?: string; message?: string })
+          ?.shortMessage ||
         (chainErr instanceof Error ? chainErr.message : String(chainErr));
-      console.error(`❌ [EventsService] Sinkronisasi Sepolia event #${event.id} gagal:`, errMsg);
+      console.error(
+        `❌ [EventsService] Sinkronisasi Sepolia event #${event.id} gagal:`,
+        errMsg,
+      );
       throw new InternalServerErrorException(
         `Event #${event.id} tersimpan dengan status FAILED karena pendaftaran ke blockchain Sepolia gagal: ${errMsg}. Ulangi lewat POST /api/events/${event.id}/retry-chain.`,
       );
@@ -560,7 +643,9 @@ export class EventsService {
     await this.eventRepository.update(event.id, {
       chainStatus: EventChainStatus.ACTIVE,
     });
-    console.log(`✅ [EventsService] Event #${event.id} ACTIVE on-chain (event on-chain #${onChainEventId})`);
+    console.log(
+      `✅ [EventsService] Event #${event.id} ACTIVE on-chain (event on-chain #${onChainEventId})`,
+    );
 
     return {
       onChainEventId: Number(onChainEventId),

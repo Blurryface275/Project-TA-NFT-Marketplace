@@ -309,7 +309,7 @@ contract TicketContract is ERC721, Ownable, EIP712 {
             revert TicketAlreadyUsed(tokenId);
         }
 
-        // hanya pemilik tiekt, organizer dan system signer yang boleh redeem ticket (update status markUsed)
+        // hanya pemilik tiket, organizer event, dan owner kontrak yang boleh redeem ticket (update status markUsed)
         uint256 eventId = _tickets[tokenId].eventId;
         if (
             msg.sender != tokenOwner &&

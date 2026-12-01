@@ -25,6 +25,16 @@ export const TICKET_CONTRACT_ABI = [
     stateMutability: 'nonpayable',
   },
   {
+    type: 'function',
+    name: 'setSaleStartTime',
+    inputs: [
+      { name: 'eventId', type: 'uint256' },
+      { name: 'startTime', type: 'uint64' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
     // Reference :
     // Ada di function mintTicket pada file TicketContract.sol
     // function mintTicket(address to, uint256 eventId, uint256 categoryId, uint256 nonce, bytes calldata signature) external returns (uint256)
