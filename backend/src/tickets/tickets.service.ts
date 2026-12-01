@@ -2595,19 +2595,6 @@ export class TicketsService {
         listing.buyerMidtransTransactionId = null;
         await this.resaleListingRepository.save(listing);
 
-        if (cancelledBuyer) {
-          this.notificationsService?.notify(
-            { wallet: cancelledBuyer },
-            {
-              type: NotificationType.RESALE_PURCHASE_FAILED,
-              title: 'Pembayaran resale tidak berhasil',
-              message: `Pembelian tiket #${listing.ticketCacheTokenId} dibatalkan karena pembayaran batal atau kedaluwarsa.`,
-              link: '/dashboard/resale',
-              referenceId: midtransOrderId,
-            },
-          );
-        }
-
         return {
           status: 'resale_payment_cancelled',
           orderId: midtransOrderId,

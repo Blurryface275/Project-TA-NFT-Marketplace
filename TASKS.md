@@ -3,7 +3,7 @@
 > Acuan: `dokumen/Proposal TA_160423176.pdf` dan `dokumen/TA_..._160423176.pdf` (Bab 1–3).
 > Kotak cuma boleh dicentang kalau **buktinya udah ada**: kode jalan dan teruji, transaksi kecatat di Sepolia, atau naskah selesai.
 >
-> Terakhir disesuaikan dengan kode: **30 November 2026**.
+> Terakhir disesuaikan dengan kode: **1 Desember 2026**.
 
 ## Ringkasan
 
@@ -31,6 +31,34 @@ Ini hasil konsultasi dan diskusi selama pengerjaan, yang sekarang udah kebawa di
 - **Cek di gerbang dua langkah:** QR dinamis 60 detik + KTP fisik.
 - **Urutan proses:** MySQL dulu dengan status pending, baru transaksi on-chain (arahan dosen, 20 November).
 - **Pemulihan akun:** ga dikerjain, ga ada di Proposal/Laporan.
+
+## Revisi Demo Final #1 (30 November 2026)
+
+Sumber: rekaman demo dan evaluasinya di `explanation/evaluasi-demo-final-1.md`.
+
+### Dari penguji
+
+- [ ] **1.** Backend panggil `setSaleStartTime` setelah `createEvent` + `addCategory` (`events.service.ts`). Sekarang nilainya 0 di Sepolia, jadi jam buka flash sale cuma dijaga backend. Ini syarat jawaban soal pre-mint.
+- [ ] **2.** Bab 6 pakai angka: test berulang (fuzz) untuk transfer langsung, `markUsed` dua kali, `QuotaExceeded`, `maxPerWallet` lewat resale. Laporkan jumlah percobaan dan jumlah yang berhasil (harus 0).
+- [ ] **3.** Layar hasil scan buat petugas: tampilkan valid / tidak, event, kategori, kursi. `tokenId` dan alamat dompet disembunyikan di bagian detail.
+- [ ] **4.** Halaman admin pemulihan akun menampilkan hasil cocok NIK (`nikMatched`). Cek dulu apakah udah tampil.
+- [ ] **5.** Log aksi admin: tangguhkan organizer, ubah peran, tambah / nonaktifkan admin. Keputusan organizer dan pemulihan akun udah nyimpan `reviewed_by`.
+- [ ] **6.** Pre-mint semua tiket waktu event dibuat: **jangan dikerjain dulu**. Bawa perbandingan ke dosbing (harga, kuota, dan jam buka udah on-chain sejak event dibuat; tiket ga bisa dicetak sebelum penjualan dibuka setelah nomor 1 selesai). Kerjain cuma kalau dosbing tetap minta.
+
+### Celah yang ketemu waktu latihan sidang
+
+- [ ] **7.** Refund ganda: mint sukses tapi simpan `ticket_cache` gagal tetap masuk `catch` dan di-refund (`processPaidOrder`). Refund cuma boleh kalau mint-nya yang gagal.
+- [ ] **8.** Email OTP dikirim di dalam transaksi database waktu daftar (`register`). Pindah ke setelah commit. Ini penyebab halaman daftar macet waktu Mailtrap timeout di demo.
+- [ ] **9.** OTP: maksimal 5 kali salah lalu OTP dihanguskan, reset hitungan di `resendOtp`, hapus OTP dari `console.log`.
+- [ ] **10.** `setupWallet` hitung ulang alamat dompet dari `pubX` / `pubY`, jangan percaya `walletAddress` dari browser.
+- [ ] **11.** Cadangan `ticket_cache` di `listTicketForResale` ambil order asal tiket itu, bukan order `PAID` terbaru milik siapa aja.
+- [ ] **12.** Login tetap jalanin `bcrypt.compare` walau email ga ada, biar waktu respons ga bocorin email terdaftar.
+- [ ] **13.** Komentar "Atomic Pessimistic State Update" di `verifyDualScanGate` diganti "conditional update".
+
+### Ga diubah di kode
+
+- Verifikasi NIK ke Dukcapil, pencocokan foto KTP oleh petugas, NFC / OCR KTP: saran pengembangan di Bab 7.
+- Penjelasan allowlist (siapa yang menyetujui: owner lewat `setMarketplace`) dan alur tiap klik: ditulis di Bab 4.
 
 ## Tahap 3 — Desain (Bab 4)
 
@@ -71,7 +99,7 @@ Ini hasil konsultasi dan diskusi selama pengerjaan, yang sekarang udah kebawa di
 - [ ] `getOrderStatus` cek order itu milik yang lagi login.
 - [ ] Order reguler yang dibayar telat (setelah reservasi lepas) di-refund otomatis, kayak resale.
 - [ ] Map `failedResaleOrders` di memori dibatasi atau dipindah ke database.
-- [ ] Panggil `setSaleStartTime` biar jam flash sale juga dijaga on-chain (opsional).
+- [ ] Panggil `setSaleStartTime` biar jam flash sale juga dijaga on-chain. **Bukan opsional lagi**, lihat Revisi Demo Final #1 nomor 1.
 
 ### Frontend
 

@@ -42,7 +42,9 @@ export default function VerifyClient() {
 
   const [activeTab, setActiveTab] = useState<"camera" | "manual">("camera");
 
-  const [scannedData, setScannedData] = useState<ScannedTicketData | null>(null);
+  const [scannedData, setScannedData] = useState<ScannedTicketData | null>(
+    null,
+  );
   const [cameraActive, setCameraActive] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [nikInput, setNikInput] = useState<string>("");
@@ -253,7 +255,9 @@ export default function VerifyClient() {
         setScanError("QR tiket tidak valid.");
       }
     } catch {
-      setScanError("Gambar QR tidak terbaca. Pastikan foto jelas dan tidak buram.");
+      setScanError(
+        "Gambar QR tidak terbaca. Pastikan foto jelas dan tidak buram.",
+      );
     } finally {
       setIsVerifying(false);
       e.target.value = "";
@@ -350,7 +354,8 @@ export default function VerifyClient() {
             Verifikasi masuk dual-scan
           </h1>
           <p className="text-xs text-[#736E65]">
-            Validasi QR dinamis dipadukan dengan pencocokan hash NIK KTP penonton.
+            Validasi QR dinamis dipadukan dengan pencocokan hash NIK KTP
+            penonton.
           </p>
         </div>
 
@@ -504,7 +509,10 @@ export default function VerifyClient() {
                   <div className="flex justify-between">
                     <span>Waktu pembuatan:</span>
                     <span className="text-[#171717]">
-                      {new Date(scannedData.signedAt).toLocaleTimeString("id-ID")} WIB
+                      {new Date(scannedData.signedAt).toLocaleTimeString(
+                        "id-ID",
+                      )}{" "}
+                      WIB
                     </span>
                   </div>
                 </div>
@@ -554,7 +562,9 @@ export default function VerifyClient() {
                     <UserCheck className="w-3.5 h-3.5 text-[#D94520]" />
                     <span>NIK KTP Fisik Pengunjung (16 Digit)</span>
                   </div>
-                  <span className="text-[10px] font-bold text-[#D94520]">Wajib</span>
+                  <span className="text-[10px] font-bold text-[#D94520]">
+                    Wajib
+                  </span>
                 </label>
                 <input
                   ref={nikInputElemRef}
@@ -564,14 +574,13 @@ export default function VerifyClient() {
                   autoComplete="off"
                   maxLength={16}
                   value={nikInput}
-                  onChange={(e) => setNikInput(e.target.value.replace(/\D/g, ""))}
+                  onChange={(e) =>
+                    setNikInput(e.target.value.replace(/\D/g, ""))
+                  }
                   placeholder="Ketik 16 digit NIK dari KTP fisik (contoh: 3578012345670001)"
                   className="w-full bg-[#F0EDE4] border border-black/[0.08] rounded-xl px-4 py-3 text-xs font-mono font-medium text-[#171717] placeholder:text-[#736E65]/60 outline-none focus:border-[#D94520] transition"
                   disabled={isVerifying}
                 />
-                <p className="text-[11px] text-[#736E65]">
-                  UU PDP No. 27/2022: NIK dicocokkan via Keccak256 hash dengan identitas pemilik tiket.
-                </p>
               </div>
 
               <button
@@ -668,7 +677,8 @@ export default function VerifyClient() {
               Cari tiket dengan ID tiket dan NIK
             </h2>
             <p className="text-xs text-[#736E65]">
-              Use this fallback if an attendee&apos;s device battery is depleted or the screen is unreadable.
+              Use this fallback if an attendee&apos;s device battery is depleted
+              or the screen is unreadable.
             </p>
           </div>
 
@@ -687,7 +697,9 @@ export default function VerifyClient() {
                 inputMode="numeric"
                 maxLength={11}
                 value={manualTokenId}
-                onChange={(e) => setManualTokenId(formatTicketId(e.target.value))}
+                onChange={(e) =>
+                  setManualTokenId(formatTicketId(e.target.value))
+                }
                 placeholder="e.g. 123-456-789"
                 className="w-full bg-[#F0EDE4] border border-black/[0.08] rounded-xl px-4 py-3 text-sm font-mono font-bold text-[#171717] placeholder:text-[#736E65]/60 outline-none focus:border-[#D94520] transition"
                 disabled={isVerifying}
@@ -703,7 +715,9 @@ export default function VerifyClient() {
                   <UserCheck className="w-3.5 h-3.5 text-[#D94520]" />
                   <span>NIK KTP Fisik Pengunjung (16 Digit)</span>
                 </div>
-                <span className="text-[10px] font-bold text-[#D94520]">Wajib</span>
+                <span className="text-[10px] font-bold text-[#D94520]">
+                  Wajib
+                </span>
               </label>
               <input
                 id="manual-nik"
@@ -712,7 +726,9 @@ export default function VerifyClient() {
                 autoComplete="off"
                 maxLength={16}
                 value={manualNik}
-                onChange={(e) => setManualNik(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) =>
+                  setManualNik(e.target.value.replace(/\D/g, ""))
+                }
                 placeholder="Ketik 16 digit NIK dari KTP fisik (contoh: 3578012345670001)"
                 className="w-full bg-[#F0EDE4] border border-black/[0.08] rounded-xl px-4 py-3 text-xs font-mono font-medium text-[#171717] placeholder:text-[#736E65]/60 outline-none focus:border-[#D94520] transition"
                 disabled={isVerifying}
@@ -721,7 +737,9 @@ export default function VerifyClient() {
 
             <button
               type="submit"
-              disabled={!manualTokenId || manualNik.length !== 16 || isVerifying}
+              disabled={
+                !manualTokenId || manualNik.length !== 16 || isVerifying
+              }
               className="w-full py-3.5 px-4 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs sm:text-sm font-bold transition shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {isVerifying ? (
