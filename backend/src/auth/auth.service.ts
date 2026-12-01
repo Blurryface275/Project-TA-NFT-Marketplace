@@ -116,7 +116,7 @@ export class AuthService {
     const otpExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 menit dari sekarang
 
     // Insert user baru ke table dalam DB
-    return await this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       // buat dan simpan user baru
       // pakai manager krn lg di dalam transaction
       const user = manager.create(User, {
@@ -128,17 +128,6 @@ export class AuthService {
         emailVerificationExpires: otpExpires,
       });
       const savedUser = await manager.save(user);
-
-      console.log(
-        `📧 [OTP Register] Kode verifikasi untuk ${registerDto.email}: ${otp} (Masa berlaku 10 menit)`,
-      );
-
-      // Kirim email OTP via Mailtrap
-      await this.mailService.sendOtpEmail(
-        registerDto.email,
-        registerDto.name,
-        otp,
-      );
 
       // Password dan kode OTP tidak boleh ikut dikirim balik (OTP cuma lewat email)
       const {
@@ -185,6 +174,19 @@ export class AuthService {
         walletAddress: savedCustomer.walletAddress,
       };
     });
+
+    // Cadangan buat development kalau email gagal terkirim
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(
+        `📧 [OTP Register] Kode verifikasi untuk ${registerDto.email}: ${otp} (Masa berlaku 10 menit)`,
+      );
+    }
+
+    // Email dikirim setelah commit dan tidak ditunggu: kalau Mailtrap error,
+    // pengguna tetap lanjut ke halaman OTP dan bisa pakai "kirim ulang"
+    void this.mailService.sendOtpEmail(registerDto.email, registerDto.name, otp);
+
+    return result;
   }
 
   async login(loginDto: LoginDto) {
@@ -461,14 +463,18 @@ export class AuthService {
     // Simpan kembali perubahan data user
     await this.userRepository.save(user);
 
-    console.log(`✅ [AuthService] OTP baru untuk ${email}: ${newOtp} (Masa berlaku 10 menit)`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`✅ [AuthService] OTP baru untuk ${email}: ${newOtp} (Masa berlaku 10 menit)`);
+    }
 
-    // Pemanggilan pengiriman email di method resendOtp()
-    await this.mailService.sendOtpEmail(email, user.name, newOtp);
+    // Ditunggu (maksimal ~10 detik karena timeout transporter) supaya pesannya jujur
+    const sent = await this.mailService.sendOtpEmail(email, user.name, newOtp);
 
     return {
-      success: true,
-      message: 'Kode OTP baru berhasil dikirim ke email Anda.',
+      success: sent,
+      message: sent
+        ? 'Kode OTP baru berhasil dikirim ke email Anda.'
+        : 'Gagal mengirim email OTP. Coba kirim ulang beberapa saat lagi.',
     }
 
   }

@@ -14,6 +14,10 @@ export class MailService {
         user: process.env.MAIL_USER,
         pass: process.env.MAIL_PASS,
       },
+      // Default nodemailer 120 detik bikin request daftar macet kalau port SMTP diblokir jaringan
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
     });
   }
 
