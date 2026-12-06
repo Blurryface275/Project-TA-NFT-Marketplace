@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0",
     "lint": "eslint",
-    "test": "node --no-warnings=ExperimentalWarning --import ./tests/loader.mjs --test --test-reporter=spec tests/auth-and-backend.test.ts"
+    "test": "node --no-warnings=ExperimentalWarning --import ./tests/loader.mjs --test --test-reporter=spec tests/auth-and-backend.test.ts tests/ktp-ocr.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
@@ -27,6 +27,7 @@
     "server-only": "^0.0.1",
     "shadcn": "^4.21.0",
     "tailwind-merge": "^3.7.0",
+    "tesseract.js": "^7.0.0",
     "tw-animate-css": "^1.4.0",
     "viem": "^2.56.5",
     "zod": "^4.6.5"

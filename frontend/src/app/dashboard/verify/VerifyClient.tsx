@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Html5Qrcode } from "html5-qrcode";
 import { verifyDualScanAction, DualScanState } from "./actions";
+import KtpOcrScanner from "./KtpOcrScanner";
+import { warmupKtpOcrWorker } from "@/lib/ktp-ocr";
 import { formatTicketId } from "@/lib/utils";
 import {
   QrCode,
@@ -51,6 +53,8 @@ export default function VerifyClient() {
 
   const [manualTokenId, setManualTokenId] = useState<string>("");
   const [manualNik, setManualNik] = useState<string>("");
+  const [cameraOcrBadge, setCameraOcrBadge] = useState<string | null>(null);
+  const [manualOcrBadge, setManualOcrBadge] = useState<string | null>(null);
 
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [verifyResult, setVerifyResult] = useState<DualScanState | null>(null);
@@ -65,6 +69,34 @@ export default function VerifyClient() {
   useEffect(() => {
     nikInputRef.current = nikInput;
   }, [nikInput]);
+
+  useEffect(() => {
+    void warmupKtpOcrWorker();
+  }, []);
+
+  const formatOcrDurationBadge = (durationMs: number) => {
+    const secs = (durationMs / 1000).toFixed(1).replace(".", ",");
+    return `NIK terbaca otomatis (${secs} dtk)`;
+  };
+
+  const handleCameraOcrDetected = (nik: string, durationMs: number) => {
+    playBeep(true);
+    setNikInput(nik);
+    setCameraOcrBadge(formatOcrDurationBadge(durationMs));
+    nikInputElemRef.current?.focus();
+  };
+
+  const handleManualOcrDetected = (nik: string, durationMs: number) => {
+    playBeep(true);
+    setManualNik(nik);
+    setManualOcrBadge(formatOcrDurationBadge(durationMs));
+  };
+
+  const stopQrCameraForOcr = () => {
+    if (cameraActive) {
+      setCameraActive(false);
+    }
+  };
 
   const playBeep = (isSuccess: boolean) => {
     try {
@@ -317,6 +349,8 @@ export default function VerifyClient() {
     setNikInput("");
     setManualTokenId("");
     setManualNik("");
+    setCameraOcrBadge(null);
+    setManualOcrBadge(null);
     setVerifyResult(null);
     isVerifyingRef.current = false;
     if (activeTab === "camera") {
@@ -566,6 +600,17 @@ export default function VerifyClient() {
                     Wajib
                   </span>
                 </label>
+                <KtpOcrScanner
+                  onNikDetected={handleCameraOcrDetected}
+                  onCameraOpen={stopQrCameraForOcr}
+                  disabled={isVerifying}
+                />
+                {cameraOcrBadge && (
+                  <p className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>{cameraOcrBadge}</span>
+                  </p>
+                )}
                 <input
                   ref={nikInputElemRef}
                   id="nik"
@@ -574,9 +619,10 @@ export default function VerifyClient() {
                   autoComplete="off"
                   maxLength={16}
                   value={nikInput}
-                  onChange={(e) =>
-                    setNikInput(e.target.value.replace(/\D/g, ""))
-                  }
+                  onChange={(e) => {
+                    setNikInput(e.target.value.replace(/\D/g, ""));
+                    setCameraOcrBadge(null);
+                  }}
                   placeholder="Ketik 16 digit NIK dari KTP fisik (contoh: 3578012345670001)"
                   className="w-full bg-[#F0EDE4] border border-black/[0.08] rounded-xl px-4 py-3 text-xs font-mono font-medium text-[#171717] placeholder:text-[#736E65]/60 outline-none focus:border-[#D94520] transition"
                   disabled={isVerifying}
@@ -719,6 +765,16 @@ export default function VerifyClient() {
                   Wajib
                 </span>
               </label>
+              <KtpOcrScanner
+                onNikDetected={handleManualOcrDetected}
+                disabled={isVerifying}
+              />
+              {manualOcrBadge && (
+                <p className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>{manualOcrBadge}</span>
+                </p>
+              )}
               <input
                 id="manual-nik"
                 type="text"
@@ -726,9 +782,10 @@ export default function VerifyClient() {
                 autoComplete="off"
                 maxLength={16}
                 value={manualNik}
-                onChange={(e) =>
-                  setManualNik(e.target.value.replace(/\D/g, ""))
-                }
+                onChange={(e) => {
+                  setManualNik(e.target.value.replace(/\D/g, ""));
+                  setManualOcrBadge(null);
+                }}
                 placeholder="Ketik 16 digit NIK dari KTP fisik (contoh: 3578012345670001)"
                 className="w-full bg-[#F0EDE4] border border-black/[0.08] rounded-xl px-4 py-3 text-xs font-mono font-medium text-[#171717] placeholder:text-[#736E65]/60 outline-none focus:border-[#D94520] transition"
                 disabled={isVerifying}

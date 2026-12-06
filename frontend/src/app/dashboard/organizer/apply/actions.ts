@@ -26,8 +26,8 @@ export async function applyOrganizerAction(
   formData: FormData,
 ): Promise<ApplyState> {
   const session = await getSession();
-  if (!session?.userId || session.role !== "CUSTOMER") {
-    return { message: "Hanya akun pembeli yang bisa mengajukan diri sebagai organizer." };
+  if (!session?.userId || session.role !== "ORGANIZER_PENDING") {
+    return { message: "Hanya akun penyelenggara yang belum disetujui yang bisa mengajukan diri." };
   }
 
   // Validasi awal supaya pengguna cepat dapat umpan balik. Backend tetap wajib memvalidasi ulang.
