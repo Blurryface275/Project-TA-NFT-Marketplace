@@ -1,0 +1,1747 @@
+[02:57-03:27] Ini untuk pendaftarannya, saya bagi jadualis ini dari yang terakhir, jadi orang itu bisa daftar sebagai pembeli sama bisa daftar sebagai penyelenggara event, seperti itu, terus ini misal bagi saya sih sebagai pembeli dulu.
+[03:40-03:41] Bisa ditekan sesuara atau enggak?
+[03:41-03:42] Gak.
+[03:42-03:43] Jadi pokoknya ikut nambah sedikit saja?
+[03:43-03:44] Iya, yang penting nambah sedikit saja.
+[03:44-03:49] Kalau tidak ada penjejakan, bahwa NFT ini ternyata tidak ada?
+[03:49-03:50] Tidak ada.
+[03:50-03:56] Bisa, lagi kita cek, ada apa ini yang kita buka?
+[03:56-03:58] Ada.
+[03:58-04:01] Ada, misalnya ada API, memang tidak ada apa-apa.
+[04:01-04:03] Ya, supaya buka, ambil, ambil.
+[04:03-04:06] Karena kan, kalau tidak seperti itu, kan, oh cuma gimana?
+[04:06-04:08] Masuk nolong, ayo buka.
+[04:08-04:14] Tapi isu nanti dari ini, nyatakan sama aku, mengetek NFC.
+[04:14-04:17] Ngescan QR code-nya itu nanti?
+[04:17-04:22] Oh iya, sama yang itu Pak, kalau NFC, KTP, di sini enggak ada alatnya ternyata.
+[04:22-04:23] Oh?
+[04:23-04:26] Iya, saya nyari di online jutaan harganya, Pak.
+[04:26-04:29] Tapi adanya QR-nya jangka?
+[04:29-04:31] Ya, pakai QR sama input manual sih, Pak.
+[04:31-04:33] Iya, memang ada QR-nya, KTP-nya.
+[04:33-04:34] Ada, ada.
+[04:35-04:36] Iya.
+[04:44-04:48] Iya, harapannya nanti yang di-check KTP fisiknya, Pak.
+[04:52-04:53] Iya.
+[04:53-05:02] Terus untuk password-nya, saya tambahkan pengecekannya, saya ngambil dari standar-nya anystate.
+[05:10-05:12] Rencananya nanti nambah sih, Pak.
+[05:12-05:13] Iya.
+[05:13-05:24] Iya, barusan saya klik.
+[05:24-05:27] Ya, apa yang terjadi waktu kamu klik ini?
+[05:27-05:29] Prosesnya dari ceritakan?
+[05:29-05:38] Adanya dikirim masuk dulu, terus habis itu password-nya itu diproses hashing,
+[05:38-05:41] pakai decrypt, sama ada salt-nya.
+[05:41-05:46] Salt-nya itu pakai algoritma random bawaan JavaScript.
+[05:46-05:54] Tapi maksudnya, dari waktu klik ini, cuma masuk ke daerah buset atau ada suatu yang lain?
+[05:54-05:56] Masuk ke daerah buset saja, Pak.
+[05:56-05:58] Oh, kok lama?
+[05:58-06:02] Oh, ini Pak, enika-nya di-hazard dimasukkan ke blockchain-nya itu.
+[06:02-06:04] Oh, lewat itu.
+[06:04-06:07] Jadi, hal-halnya begitu.
+[06:07-06:09] Seperti yang saya bilang dulu, Pak.
+[06:09-06:13] Buat kita itu, karena kamu itu t-a-n-c-s, kan?
+[06:13-06:17] T-a-n-c-s itu saya cari prosesnya dari ayah.
+[06:17-06:20] Sehingga kamu menjelaskannya itu.
+[06:20-06:23] Kayak kamu langsung balik itu biasa kamu menjelaskan,
+[06:23-06:25] terus pokoknya yang klik di telefon dia,
+[06:25-06:27] dianggapnya yang telah masuk ke daerah buset.
+[06:27-06:29] Padahal ternyata kamu udah nyanyi-nyanyi blockchain.
+[06:29-06:30] Ya.
+[06:30-06:32] Terus lain, kalau jelaskan, nggak pernah selesai.
+[06:32-06:35] Dengan data A-B, selalu ke blockchain.
+[06:35-06:39] Jadi, yang ini di-hazard, terus dimasukkan ke blockchain tadi,
+[06:39-06:41] terus dimasukkan ke mapping-nya.
+[06:41-06:42] Dimasukkan apa, Pak?
+[06:42-06:43] Mapping.
+[06:43-06:45] Mapping-nya antara blockchain dan blockchain.
+[06:45-06:51] Ya, eh, di blockchain itu ada mapping untuk nyimpan data enika yang sudah di-hazard, Pak.
+[06:51-06:55] Oh, ada imatnya dari data skills-nya, Pak.
+[06:55-06:57] Betul.
+[06:57-07:02] Jadi, nanti kan harapannya satu enika, satu akun, satu ikat.
+[07:02-07:03] Kayak gitu.
+[07:03-07:07] Hmm, berarti artinya kalau itu masuk ke daerah blockchain,
+[07:07-07:11] untuk masuk, dia langsung, nanti akan terdiri-diri,
+[07:11-07:12] terus di-hazard.
+[07:12-07:15] Ya, langsung di-hazard, jadi satu block.
+[07:15-07:16] Oke.
+[07:16-07:17] Dari itu menilai berapa lama?
+[07:17-07:18] Ya.
+[07:18-07:23] Kalau ini, kalau sekarang namanya?
+[07:23-07:40] Aku juga bisa aja, apa namanya,
+[07:40-07:47] mana dilihatannya?
+[07:47-07:50] Hmm, pendoknya kayak feel gitu sih, Pak.
+[07:50-07:51] Hmm.
+[07:51-07:56] Jadi, ada, nanti kalau kita masukkan parameternya,
+[07:56-07:58] dia akan menambilkan hasil gitu.
+[07:58-08:02] Hmm, terus ini juga ngirim email, ya?
+[08:02-08:06] Ya, ini emailnya saat ini saya masih pakai...
+[08:06-08:08] Kayaknya ini bukan perlu memperjelaskan, Pak.
+[08:08-08:09] Oke.
+[08:09-08:11] Bahwa waktu ini, ya itu,
+[08:11-08:13] minta apa namanya, data base,
+[08:13-08:16] email, blockchain,
+[08:16-08:17] karena kalau itu aneh banget,
+[08:17-08:19] tolong lihat apa-apa,
+[08:19-08:21] prosesnya registrasi.
+[08:21-08:22] Tapi itu lama, Pak.
+[08:22-08:23] Iya.
+[08:23-08:26] Dugaan saya itu, ntar projectnya sama emailnya, ya?
+[08:26-08:27] Ya, saya ngirim emailnya.
+[08:27-08:33] Tapi tadi, emang ada error sih, Pak.
+[08:33-09:02] Se bentar ini saya buka prosesnya.
+[09:03-09:04] Sekarang?
+[09:04-09:05] Dugaan.
+[09:05-11:18] Saya izin, meskip bagian registrasinya, Pak.
+[11:18-11:31] Ternyata biar terpartinya seperti error, meltrap untuk kirim e-mail
+[11:31-11:34] Ini koneksi timepop ternyata
+[11:34-11:41] Cuma kalau di proses saya sudah muncul OTP nya disini
+[11:41-11:50] Nah ini OTP nya tadi sudah muncul
+[11:50-11:55] Cuma karena belum meltrap ke biar terpartinya
+[11:55-11:58] Jadi tampilannya stuck disini masih
+[11:58-12:09] Terus kita e-mail pas
+[12:09-12:22] Oke, ini misal saya mau pesan tiket
+[12:22-12:29] Dia bisa memilih berbagai jenis tiket disini
+[12:29-12:32] Terus abis itu disini ada kata nya
+[12:32-12:36] Disini pakai klopfaire dari klopfaire turnstile
+[12:36-12:40] Jadi untuk mengecek apakah dia ini beneran orang atau kot seperti itu
+[12:41-12:45] Nah untuk detail pengecekannya memang dari klopfaire nya tidak memberikan detailnya
+[12:45-12:47] Mungkin supaya tidak bisa di bypass orang
+[12:47-12:53] Terus disini dia bisa memilih jenis kategori kursinya seperti itu
+[12:53-12:58] Lalu untuk penomorannya dia langsung dapat otomatis seri tiket yang terakhir dipesan
+[12:58-13:06] Nah untuk disini, karena kita menggunakan jenis kursi dimana ada biaya gasnya
+[13:06-13:08] Jadi jenis tiket yang terakhir dipesan maksudnya apa?
+[13:08-13:10] Penomorannya di dapat jenis tiket yang terakhir dipesan
+[13:10-13:14] Ya jadi urut dari kak, kak ini kan dia masih nomor satu
+[13:14-13:17] Berarti dia orang pertama yang membeli tiket ini seperti itu
+[13:17-13:23] Kalau pas di bayangkan, ringgo nya kaya apa?
+[13:23-13:25] Ringgo nya kaya apa?
+[13:25-13:28] Kalau sisa satu skot, dapung ini terjadi ya?
+[13:28-13:31] Kalau memang sisa satu skot, disiap?
+[13:31-13:33] Dipetan dari banyak orang gitu kan?
+[13:33-13:35] Dapung ini terjadi ya?
+[13:35-13:41] Kapan nomor kursi itu akan termasa? Setelah pembayaran?
+[13:41-13:47] Setelah pembayaran, jadi ketika dipesan nanti ada statusnya itu berubah di tabisnya
+[13:47-13:52] Jadi waktu ngerti itu nanti ada wear ID dan status sama dengan apa
+[13:52-13:53] Ya setelah pembayaran ya?
+[13:53-13:54] Iya
+[13:54-13:57] Karena pilih pas keluar, total bayar terus dibayarkan
+[13:57-14:01] Maya melakukan ini, Yonda melakukan ini, sama-sama keluar
+[14:01-14:04] Soalnya nih kursi ini masih accurate dulu
+[14:04-14:08] Satu kursi affiliate dulu buat Maya dan buat Yonda
+[14:08-14:10] Terus keluar kan?
+[14:10-14:14] Terus aku bayar, Maya bayar, Yonda bayar
+[14:14-14:17] Sedangkan ini bagaimana pemenangan yang masuk sini?
+[14:17-14:18] Kalau
+[14:18-14:25] Kalau misalnya, jadi akan tercancel, pembayarannya akan tercancel di Maya atau di Yonda?
+[14:25-14:31] Harusnya dari yang bayar duluan sih ibu, itu akan diberitaskan
+[14:32-14:36] Kan keluar tagiannya barang-barang
+[14:36-14:40] Keluar tagian buat Maya, keluar tagian buat Yonda, barang-barang
+[14:40-14:41] Kayak gitu
+[14:41-14:44] Maya bayar, Yonda bayar
+[14:44-14:47] Bedanya satu detik, Yonda harus bayar duluan
+[14:47-14:49] Maka kursi ini buat Yonda
+[14:49-14:52] Padahal Maya sudah bayar juga, wah ini kembali kan?
+[14:52-14:53] Iya, auto-refund nanti ibu
+[14:53-14:56] Dari MiTrans, ini kan saya pakai MiTrans ibu
+[14:56-14:57] Oh auto-refund ya?
+[14:57-15:03] Nanti ada tri-catch-nya seperti itu
+[15:03-15:07] Cuma memang saya nggak net-up, kalau MiTrans sudah namanya MiTrans Iris
+[15:07-15:16] Jadi itu untuk beneran transfer uang ke rekening pengguna
+[15:16-15:21] Jadi langsung ada perkecahkan bahwa kursi sudah buat si Maya, dari uangnya langsung auto-refund?
+[15:21-15:24] Iya, ada fungsi auto-refundnya ibu
+[15:24-15:28] Auto-refund atau fungsi auto-refund yang dikecahkan oleh manusia?
+[15:28-15:59] Dari MiTrans-nya sih ibu, otomatis sebenarnya
+[15:59-16:04] Jadi akan ngeri-fund dari order ID sama totalnya berapa?
+[16:04-16:08] Nggak usah, memang ianya bahwa sudah ada auto-refund yang dikecahkan
+[16:08-16:13] Itu berarti di BaBenam lebih bagus kalau di buktikan tesnya langsung gitu ya?
+[16:13-16:18] BaBenam itu memang akan bagus kalau tesnya nantang
+[16:18-16:20] Terus dengan angka-angkanya
+[16:20-16:25] Jadi bukan cuma juga ngomong kayak, baik, nggak baik, lancar, nggak kayak gitu
+[16:25-16:27] Berhasil, tidak berhasil
+[16:27-16:29] Iya, nggak ada angka-angkanya
+[16:29-16:31] Berarti saya buatkan semacam unit testing gitu nanti?
+[16:31-16:35] Tapi gini, ada beberapa hal yang boleh saya uji
+[16:35-16:41] Ada yang uji terkait unit testing itu kan memang unik juga
+[16:41-16:45] Karena itu kan terkait dengan ujian teknis sistemnya
+[16:45-16:52] Tapi kan kamu juga perlu melakukan functional testing terhadap berbagai macam hal
+[16:52-16:56] Yang kita janjikan di sistem kamu akan memberikan manfaat
+[16:56-16:58] Nah itu yang kita ubah
+[16:59-17:03] Saya ingat ya, kan kamu tuh mencetak calo itu
+[17:03-17:07] Di mana calo itu, harga remah ini kan kayak beli
+[17:07-17:10] Terus nanti kembali dua lagi
+[17:10-17:12] Nah gitu, ditopahkan
+[17:12-17:15] Terus dek, harga remah ini
+[17:15-17:17] Kamu beli kembali dua lagi
+[17:17-17:20] Terus dek, beli, harus pakai identitasnya
+[17:20-17:23] Terus misalkan memperdaratannya nggak bisa, ya gitu-gitu
+[17:23-17:25] Nah memperdaratanya itu
+[17:25-17:29] Kamu perbukti kan, kan kamu buat situ sederhana
+[17:29-17:36] Untuk melakukan semacam perulangan perlamaannya untuk termusahamu berdaratannya
+[17:36-17:38] Kayak gitu-gitu
+[17:39-17:43] Setelah itu harus keluar bahwa hasilnya selalu ikhalin
+[17:43-17:46] Nah, jadi itu kamu lakukan
+[17:46-17:49] Jadi kamu bilang bahwa, habisnya kan banyak percobaan
+[17:49-17:52] Tidak ada yang pernah bisa
+[17:53-17:55] Atau mungkin banyak yang bisa
+[17:55-17:58] Tapi tidak akan pernah bisa paling
+[17:58-18:02] Jadi ilu testing, ya oke
+[18:02-18:04] Karena kalau selalu testing, perlu banget
+[18:04-18:06] Kamu janjikan apa di rumah paknya
+[18:06-18:08] Terus kamu sisim
+[18:08-18:09] Oke
+[18:14-18:17] Ini setelah itu proses pembayaran nitransnya
+[18:18-18:21] Di sini bayarnya masih pakai simulator seperti ini
+[18:21-18:34] Nah ini kalau sudah sukses, dia akan mencoba untuk
+[18:34-18:39] Untuk mengambil data dari nitransnya langsung
+[18:39-18:41] Tapi maksimal 30 detik
+[18:41-18:45] Jadi supaya tesunya nggak gantung seperti itu
+[18:45-18:50] Ini kalau pembayarannya sudah terverifikasi
+[18:50-18:58] Nah, baru akan diproses untuk dicatakan tiket dalam blockchain-nya
+[18:58-19:08] Kalau sudah, nanti tiketnya akan tampil di halaman tiket saya
+[19:09-19:14] Terus untuk melihat di seri pesanannya, ada tab-nya sendiri
+[19:14-19:17] Nah ini nanti bisa terlihat di blockchain
+[19:17-19:30] Ini buktinya kalau pesananya masih standing process
+[19:30-19:35] Nah, ini di blockchain-nya kelihatan transaksinya
+[19:35-19:38] Dilaksanakan 3 bulan ke detik yang lalu
+[19:38-19:40] Terus sisinya ada token ID
+[19:40-19:43] Untuk token ID ini, saya mengambil dari
+[19:44-19:49] ID event, terus dari nomor sekensialnya
+[19:49-19:53] Habis itu dihasing dan diambil 9 digit saja
+[20:01-20:04] Terus supaya tetap bisa dibaca manusia
+[20:04-20:08] Tapi bukan yang gampang ditebak seperti itu
+[20:08-20:14] Soalnya salah satu kekurangannya blockchain yang ini kan
+[20:14-20:17] Dia datanya publik, bisa dilihat semua orang
+[20:17-20:22] Nah, jadi ada kemungkinan nanti di sini itu orang bisa
+[20:22-20:26] Nge-bruteforce dengan mengasekusi fungsi-fungsi ini
+[20:26-20:27] Seperti itu
+[20:27-20:33] Cuma fungsinya juga sudah saya tambahkan sama EIP-712 ini
+[20:33-20:42] Jadi setiap fungsinya itu nanti harus ada tanda tangannya terlebih dulu
+[20:42-20:48] Terus bisa untuk token ID yang ini
+[20:48-20:54] Itu bisa dicet di smart contract-nya yang ada di blockchain
+[20:54-20:57] Nah, kalau kita masukkan token ID-nya nanti akan terlihat
+[20:57-21:01] Bahwa ini menandakan di event ID nomor 8
+[21:01-21:05] Kategori ID ini berarti dia itu kategori kursi yang mana
+[21:05-21:07] Di event berapa, terus ini harga aslinya
+[21:07-21:10] Ini nanti akan jadi bunci untuk harga itu
+[21:10-21:12] Nggak bisa dimaral sama calon
+[21:12-21:15] Terus ada status use dari tiketnya
+[21:15-21:19] Ini menandakan kalau tiketnya belum pernah dipakai seperti itu
+[21:19-21:25] Dan ini ada di blockchain, jadi nggak bisa diubah
+[21:25-21:27] Nggak bisa diubah sama sementara orang
+[21:27-21:28] Seperti itu
+[21:28-21:35] Oke, terus berikutnya dalangan tiket
+[21:35-21:38] Kalau di sini tampilkan QR
+[21:38-21:43] Nah, maka akan muncul prompt untuk memasukkan pin dari device-nya
+[21:43-21:47] Kalau di HP itu nanti munculnya berbentuk sidik jari
+[21:48-21:52] Kalau di sini bisa diatur semua
+[21:52-21:55] Biasanya pin laptop seperti itu
+[21:55-22:01] Karena sistemnya itu mengambil dari device hardware di sini
+[22:01-22:03] Secure Enclave namanya
+[22:03-22:06] Jadi di dalam situ memang ada private key yang nggak bisa dibaca
+[22:06-22:08] Termasuk dari device-nya sendiri
+[22:08-22:10] Kayaknya kayaknya kayaknya
+[22:10-22:11] Ya, kurang lebih
+[22:11-22:14] Jadi patent di device-nya langsung
+[22:14-22:17] Jadi ini sebenarnya QR apa?
+[22:17-22:21] QR untuk penugaran tiketnya nanti
+[22:21-22:23] Penugaran tiketnya, waktu ponselnya
+[22:23-22:25] Betul
+[22:25-22:26] Nah, ini kalau
+[22:26-22:29] Kalau disini istilahnya dia akan ditukar
+[22:29-22:30] Betul
+[22:30-22:32] Dan setelah itu disiket
+[22:32-22:33] Betul
+[22:33-22:35] Nanti tiket ini sama tiket KTP atau apa?
+[22:35-22:38] KTP-nya dimasukkan NNK-nya Pak, manual
+[22:38-22:40] Oh
+[22:40-22:42] Tapi
+[22:42-22:44] Iya, itu juga salah satu pertimbangan
+[22:44-22:46] Tapi kalau misal memang mau pakai alat
+[22:46-22:49] Kayak scanner gitu, juga bisa
+[22:49-22:50] Ya, Pak Angka
+[22:50-22:51] Walaupun nggak scanner
+[22:51-22:52] Kalau yang NFC nggak bisa
+[22:52-22:54] Kalau ngomong dengan QR-nya di kartu
+[22:54-22:55] Bisa dibilang ya?
+[22:55-22:56] Nggak ada
+[22:56-22:58] Atau OCR mungkin Pak, opsinya
+[22:58-23:02] Jadi mengenali angkanya
+[23:02-23:04] Dengan yang dibilang dihir itu nggak punya NFC
+[23:04-23:06] Tidak, kalau NFC-nya nggak bisa untuk KTP
+[23:06-23:10] Nggak punya alat untuk nge-scan KTP-nya itu Pak
+[23:10-23:12] Jadi memang nggak ada alatnya?
+[23:12-23:15] Tuh, maksudnya itu alat nge-scan KTP itu beda
+[23:15-23:17] Bukan NFC biasa
+[23:17-23:19] Saya nanya alat NFC nggak ada
+[23:19-23:21] NFC KTP juga nggak ada, Pak
+[23:21-23:35] Coba
+[23:35-23:37] Oke
+[23:37-23:39] Oke, Pak
+[23:45-23:46] Oh iya
+[23:46-23:48] Aku sampe tadi
+[23:48-23:50] Kalo nggak bisa beli itu
+[23:50-23:52] Kalau nggak bisa beli itu
+[23:52-23:53] Nggak bisa beli
+[23:58-23:59] Terus?
+[23:59-24:01] Ini malah crypto kan
+[24:01-24:02] Terus?
+[24:02-24:04] Nah, makanya itu kan ini saja
+[24:04-24:05] Itu pasti kita harus baca
+[24:05-24:07] Mereka nge-tikin gitu kan
+[24:07-24:09] Tapi langsung tajam
+[24:09-24:11] Jadi kalau mau orang-orang misalnya
+[24:11-24:12] Pak
+[24:12-24:14] Iya
+[24:14-24:16] Nah, tapi ini memang nggak penting
+[24:16-24:23] Perlu sampe jujur
+[24:23-24:25] Terus dari itu
+[24:25-24:26] Putih, garis-garis
+[24:26-24:27] Terus ini
+[24:27-24:28] Kalau orang-orang ingat ngomong
+[24:28-24:29] Ingat ngomong
+[24:29-24:30] Ingat ngomong dulu
+[24:30-24:31] Soalnya waktu itu jalan-jalan
+[24:31-24:32] Dan juga sini aku
+[24:32-24:33] Karena
+[24:33-24:35] Saya ingat dulu kan di berapa
+[24:35-24:36] Terus ingat dulu itu dulu
+[24:36-24:38] Kesempatan aku tuh menakjain juga
+[24:38-24:39] Aku nggak tau
+[24:39-24:40] Apakah masih ada di aku
+[24:40-24:41] Atau
+[24:41-24:43] Semuanya sudah balik
+[24:43-24:44] Nah, misalnya kita ada di aku
+[24:44-24:45] Anak-anak yang ngomong-ngomong
+[24:45-24:46] Aku sampe lalu
+[24:46-24:47] Lalu ngomong-ngomong
+[24:47-24:48] Lalu ngasih topo
+[24:48-24:49] Kan kurang dulu
+[24:49-24:50] Lalu
+[24:50-24:52] Ingat dulu itu pas pagi ini
+[24:52-24:53] Pagi itu
+[24:53-24:54] Kayak
+[24:54-24:55] Dandainya juga besar
+[24:55-24:56] Jadi
+[24:56-24:57] Bahkan aku
+[24:57-24:59] Yoi, kita pake TG
+[24:59-25:00] RSI TG
+[25:00-25:01] Bukan
+[25:01-25:02] Dengan TG
+[25:02-25:03] Terus kartu
+[25:03-25:04] Kita punya
+[25:04-25:05] Kartu itu
+[25:05-25:06] Di smartcard
+[25:06-25:10] Jadi misalnya di tulis
+[25:10-25:11] Ingat-ingat
+[25:11-25:12] Iya
+[25:12-25:13] Malam-malam
+[25:13-25:14] Ya
+[25:14-25:15] Oke
+[25:15-25:16] Ya
+[25:16-25:17] Maksudnya
+[25:17-25:18] Kalau ngomong-ngomong
+[25:18-25:19] Ingat-ngomong
+[25:19-25:20] Lalu ngomong-ngomong
+[25:20-25:23] Lalu ngomong-ngomong
+[25:23-25:24] Lalu ngomong-ngomong
+[25:24-25:25] Lalu ngomong-ngomong
+[25:26-25:27] Kalau misalnya nggak ada
+[25:27-25:28] Nanti gimana pak?
+[25:29-25:35] Apakah?
+[25:35-25:36] Nanti baru di pikir
+[25:36-25:37] Oke
+[25:37-25:38] Kalau nggak ada
+[25:38-25:42] Oke, siap
+[25:42-25:43] Ya
+[25:43-25:55] Kok jawabnya gila jadinya?
+[25:55-26:01] Sebenernya nggak adil
+[26:03-26:12] Ini lumayan sih
+[26:12-26:13] Iya
+[26:13-26:16] Tapi susah sih
+[26:18-26:19] Oke, baik
+[26:19-26:21] Pasti jawabannya
+[26:21-26:50] Ntar nih saya mau
+[26:50-26:52] Menunjukkan hasil
+[26:52-26:53] Kalau nge-scan
+[26:53-27:57] Oke, saya tunjukkan sistem
+[27:57-27:58] Resenya dulu
+[27:58-27:59] Jadi kalau
+[27:59-28:01] Deri tiket yang sudah dimiliki
+[28:01-28:03] Itu bisa dijual kembali
+[28:03-28:05] Nah, ketika menjual kembali
+[28:05-28:06] Itu
+[28:06-28:07] Harganya
+[28:07-28:10] Nggak diambil dari input user
+[28:10-28:12] Atau dari API
+[28:12-28:14] Jadi nggak ada jalur untuk mengubah
+[28:14-28:15] Harganya tadi
+[28:15-28:17] Harganya itu diambil langsung dari
+[28:17-28:20] Original price yang ada di blockchain tadi
+[28:20-28:21] Yang di sini
+[28:21-28:22] Nah
+[28:22-28:25] Jadi di sini harganya tiketnya tadi 150 ribu
+[28:25-28:27] Lalu yang di sini juga 150 ribu
+[28:27-28:28] Nah
+[28:28-28:29] Setelah itu
+[28:29-28:31] Harga tiketnya itu akan digurangi dengan
+[28:31-28:32] Harga biaya admin
+[28:32-28:34] Harga biaya adminnya itu 5000
+[28:34-28:35] Ditambah dengan
+[28:35-28:37] 2,5% dari harga tiket
+[28:37-28:39] Untuk perhitungannya itu
+[28:39-28:41] Menghitung dari harga
+[28:41-28:42] Gas fee
+[28:42-28:44] Atau biaya gas transaksinya
+[28:44-28:45] Nah, kayak di sini
+[28:46-28:48] Ini ada 0,000 sekian
+[28:48-28:50] Token Ethereum
+[28:50-28:52] Terus sebenarnya kalau dihitung harganya
+[28:52-28:54] Ratusan rupiah masih
+[28:54-28:56] Jadi secara biaya admin masih
+[28:56-28:58] Menguntungkan bagi pihak penyelenggara
+[28:58-29:00] Seperti itu
+[29:00-29:02] Nah, jadi
+[29:02-29:04] Karena harga tiketnya nggak bisa
+[29:04-29:06] Diubah
+[29:06-29:10] Harapannya motif ekonomi pelaku itu bakal
+[29:10-29:11] Hilang
+[29:11-29:12] Karena pelaku nggak
+[29:12-29:14] Nggak bisa mencari keuntungan dari sini
+[29:14-29:15] Jadi
+[29:15-29:16] Karena jualnya dari sini
+[29:16-29:17] Betul
+[29:17-29:18] Untuk melakukan kepercayaan
+[29:18-29:19] Dapet
+[29:19-29:20] Betul
+[29:20-29:21] Dari sini
+[29:21-29:22] Kalau kepercayaannya
+[29:22-29:24] Kayak kepercayaan dapetnya
+[29:24-29:25] Ya
+[29:25-29:26] Sekarang
+[29:27-29:28] Ya
+[29:29-29:31] Untuk mekanisme penjualannya
+[29:31-29:32] Mayan bisa di marketplace ini
+[29:32-29:33] Karena
+[29:33-29:34] Ada namanya
+[29:34-29:36] Allow list dari smart contractnya
+[29:36-29:37] Jadi
+[29:37-29:39] Di sini ada 2 smart contract
+[29:39-29:56] Nah, di sini ada 2 smart contract
+[29:56-29:58] Ada marketplace sama tiket contract
+[29:58-29:59] Nah
+[29:59-30:01] Dari sini
+[30:01-30:02] Tiket contract itu
+[30:02-30:03] Hanya mau
+[30:03-30:05] Menjual tiketnya
+[30:05-30:07] Ke smart contract mirip marketplace
+[30:07-30:08] Jadi kalau misalnya ada orang
+[30:08-30:10] Buat smart contract sendiri
+[30:10-30:11] Dia juga nggak akan bisa
+[30:11-30:13] Karena nggak terdaftar di
+[30:13-30:15] Daftar yang di
+[30:15-30:16] Setuju oleh tiket contract
+[30:16-30:18] Seperti itu
+[30:18-30:20] Yang ada di list apa?
+[30:20-30:22] Mekanisme di tiket contractnya sendiri
+[30:22-30:24] Secara otomatis pak
+[30:24-30:25] Jadi smart contract
+[30:25-30:26] Yang udah di upload ke blockchain
+[30:26-30:28] Juga kan nggak bisa diubah
+[30:28-30:30] Karena sudah
+[30:30-30:32] Terdistribusi ke semua note-nya
+[30:32-30:33] Betul
+[30:33-30:34] Iya
+[30:34-30:36] Karena tadi kita tanya di list ya?
+[30:36-30:37] Oke
+[30:37-30:38] Ya
+[30:38-30:39] Kami sudah setujui
+[30:39-30:40] Siapa yang setujui?
+[30:40-30:43] Gitu
+[30:43-30:44] Jadi
+[30:44-30:45] Gimana caranya
+[30:45-30:46] Setujui?
+[30:46-30:48] Who and how?
+[30:48-30:49] Iya
+[30:49-30:50] Maksudnya kayak
+[30:50-30:51] Apa namanya
+[30:51-30:52] Antara
+[30:52-30:54] Teknis yang dibangun
+[30:54-30:56] Di dalam blockchainnya
+[30:56-30:57] Orang kan
+[30:57-30:58] Tetap
+[30:58-30:59] Kamu kan
+[30:59-31:00] Kamu juga bisa menjelaskan
+[31:00-31:02] Orang-orang itu
+[31:02-31:03] Tentang itu
+[31:03-31:04] Dengan cara ya
+[31:04-31:05] Udah-udah
+[31:05-31:06] Mereka aja
+[31:06-31:07] Setujui dulu
+[31:07-31:08] Kalau sudah setujui
+[31:08-31:09] Yang yang lebih bekan
+[31:09-31:10] Semua sistem
+[31:10-31:11] Itu lebih
+[31:11-31:12] Oke
+[31:13-31:14] Jadi cari cara
+[31:14-31:16] Kalau pilihan bahasa
+[31:16-31:19] Mudah dipahami
+[31:19-31:25] Oke
+[31:25-31:27] Jadi dari
+[31:28-31:30] Tadi setelah menjual tiketnya
+[31:30-31:32] Terus di sini
+[31:32-31:34] Terlihat di
+[31:34-31:37] Daftar fungsi yang disekusi oleh smart contractnya
+[31:37-31:38] Terlihat bahwa
+[31:38-31:41] Ada penambahan event dan juga kategori
+[31:41-31:42] Yang mana berarti
+[31:42-31:44] Terus jadi penerbitan tiket baru
+[31:45-31:48] Hasil dari penjualan kembali tiket yang sebelumnya
+[33:06-33:08] Oke
+[33:08-33:19] Nah ini saya mau menunjukkan mekanisme
+[33:20-33:22] Ketika
+[33:22-33:24] Biar penyelenggara mau melakukan
+[33:24-33:33] Scan QR-nya
+[33:33-33:34] Jadi
+[33:34-33:35] Untuk
+[33:35-33:36] Untuk
+[33:36-33:37] Untuk
+[33:37-33:38] Untuk
+[33:38-33:39] Untuk
+[33:39-33:40] Untuk
+[33:40-33:41] Untuk
+[33:41-33:42] Untuk
+[33:42-33:43] Untuk
+[33:43-33:44] Untuk
+[33:44-33:45] Untuk
+[33:45-33:46] Untuk
+[33:46-33:48] Untuk
+[33:48-33:49] Untuk
+[33:49-33:58] Untuk
+[33:58-33:59] Untuk
+[33:59-34:00] Untuk
+[34:00-34:01] Untuk
+[34:01-34:02] Untuk
+[34:02-34:03] Untuk
+[34:03-34:04] Untuk
+[34:04-34:20] di tablet atau dimanapun, karena basisnya web juga, nah ini di sini ketika ukuran QR code nya, oh bukan, ini masa berlaku
+[34:20-34:30] tiketnya puh, jadi rapanya kalau misalnya orang calon kan biasa nge-share QR code tiketnya, ya kalau ini karena ada
+[34:30-34:39] waktunya juga di dalam sini, jadi nanti tiketnya bakal berubah berubah terus gitu, nah ini kalau di, yang saya
+[35:14-35:33] ini kalau misalnya sudah di scan nanti, disini muncul data tentang tiketnya,
+[35:34-35:45] angka-angka itu apa itu, ini sama ini, yang ini sama, jadi kalau yang di pas ini itu menunjukkan tomen ID nya, jadi ID tiketnya
+[35:45-35:55] ada 9 digit, itu dari ID event, terus dari tomen penggunaannya, terus abis itu di hashing seperti itu, enggak, ini dua itu bidanya
+[35:56-36:12] sama saja sih, kalau yang sama enggak, terus ini dompet pengguna nya, jadi alamat unik milik pengguna nya, terus ini di pihak penyelenggaran nya, yang nanti akan
+[36:12-36:27] memverifikasi tiketnya yang saya juali, oke, alamat dompet, terus ini pas ini, itu bagi si penyelenggaran yang lagi nyekan itu, ini kan
+[36:28-36:30] gunanya apa begitu yang melihat itu?
+[36:30-36:32] ya enggak terlalu nyekan sih mbak
+[36:43-36:53] kalau secara teknis itu memang oke, tunjukkan, tapi kalau secara nanti ini untuk pemakaian di orang awam,
+[36:53-37:05] maka kita sepertinya juga harus menghindari informasi-informasi yang membuat orang memenuhi, tetapi secara teknis sepertinya dijelaskan,
+[37:05-37:21] bahwa ini disini seperti data ini, ini nggak sepertinya, potong, na kecuali kalau alamat dompet tadi bisa menjadi sesuatu yang manfaatnya
+[37:21-37:35] Sama juga kayak sebenernya, kalau saya itu men Mobile Legends, itu ada ID aku, ada akal-akal puan-puan yang mungkin kita ingat, gitu kan.
+[37:35-37:43] Nah, muncul deh, tapi ada maksudnya, karena bukan hanya akal-akal biasa atau apa, bukan.
+[37:43-37:49] Karena ternyata waktu di Game Max atau apa, kadang-kadang itu kita perlu itu untuk invite gitu loh.
+[37:49-37:53] Kadang-kadang perlu benar-benar lihat, terus ketik gitu.
+[37:53-37:57] Nah, aku nggak tahu yang menyamuk apakah ada keputusan-keputusan itu.
+[37:57-38:04] Tapi intinya maksudku itu jangan menunjukkan sesuatu yang membuat orang benar bingung.
+[38:04-38:07] Apakah itu bisa menjadi sesuatu yang kelihatan sangat canggih?
+[38:07-38:11] Ya bisa ya, tergantung dengan cara penyakit. Ini sebenernya ya.
+[38:11-38:16] Nah, misalkan kalau manfaatnya kalau orang mau kelihatan sangat canggih, itu orang yang lihat benar-benar.
+[38:17-38:22] Tapi kalau orang lihat itu, jadi mereka hilang arah, kok bahaya ini maksudnya.
+[38:22-38:24] Itu agak bahaya.
+[38:24-38:29] Tapi secara teknis wajib, wajib ditunjukkan dengan jelas-jelas.
+[38:29-38:35] Kalau saya mikirnya untuk jadi mekanisme verifikasi tambahan, Pak.
+[38:35-38:41] Jadi kalau user nanti, dia kan pasti membawa HP yang ada akun marketplace-nya.
+[38:41-38:48] User itu juga ada tampilan dompet itu tadi, alamat dompetnya.
+[38:48-38:53] Oh, berarti artinya, soal dompet itu menunjukkan ke orang yang mata.
+[38:53-38:56] Antara benar-benar user-nya sama yang nggak seriske.
+[38:56-39:01] Ya, atau sebenarnya nggak usah, Pak. Karena malah menunjukkan kekurangannya nanti.
+[39:01-39:07] Kalau misal masih butuh diverifikasi tambahan, berarti diarahnya nggak bisa dipercaya.
+[39:11-39:14] Sepertinya kayak gitu, jelaskan secara teknis, Pak.
+[39:14-39:21] Tapi jangan buat user-nya bingung kalau dari si user kita ngomong.
+[39:21-39:26] Terus, ya, jadi sementara ini enikahnya masih diketek di sini, Pak.
+[39:26-39:28] Jadi misal kalau enikahnya...
+[39:28-39:30] Itu roda-roda dia.
+[39:32-39:34] Ya, kok belum kebumbangnya?
+[39:35-39:36] Udah.
+[39:37-39:42] Jadi kalau enikahnya salah, dia nggak akan bisa seperti itu.
+[39:42-40:04] Terus kalau berhasil, semoga saya ingat enikahnya yang ini.
+[40:04-40:06] Ada yang mau dicari, ya?
+[40:09-40:28] Berarti nanti setelah itu, kalau habis di-scan itu apa langkahnya sudah?
+[40:28-40:35] Habis itu akan terupdate di jarinya blockchain-nya kalau status tiketnya sudah...
+[40:35-40:36] Terpaka?
+[40:36-40:39] Ya, seperti ini contohnya.
+[40:59-41:03] Nah, ini contoh tiket yang sudah di-scan.
+[41:03-41:08] Jadi status terpakainya di sini sudah berubah menjadi sudah.
+[41:08-41:09] Jadi true.
+[41:09-41:15] Nah, kalau sudah true, nanti nggak akan bisa di-scan lagi seperti itu.
+[41:20-41:21] Oh, iya, di blockchain, Pak.
+[41:21-41:25] Terus seandainya untuk ini, tadi waktu dia menjual kembali,
+[41:25-41:29] sumber arganya itu ngambil dari blockchain langsung.
+[41:30-41:34] Jadi nggak ada pintu untuk orang bisa mengubah arganya.
+[41:40-41:43] Jadi ngambil langsung dari blockchain-nya nanti, ya udah.
+[41:44-41:45] Seperti itu.
+[41:46-41:47] Terus...
+[41:48-41:53] Nah, ini tiket yang ada di pasar resale di sini, bilangnya.
+[41:53-41:58] Jadi pasar sekundernya ini, kalau kita beli tiket,
+[41:58-42:02] itu mekanismanya sama seperti membeli tiket biasanya.
+[42:03-42:09] Yang yang saja kalau di sini kita nggak bisa memilih kategori tiketnya, kursinya yang seperti apa.
+[42:11-42:19] Nah, tujuan adanya pasar sekunder di sini itu kalau misal nanti ada orang yang sudah membeli tiket,
+[42:19-42:22] tapi memang tidak bisa datang pada saat hari-hari.
+[42:22-42:26] Nah, daripada uangnya hilang semua, jadi disediakan fitur pasar sekunder ini.
+[42:26-42:29] Jadi setidaknya sebagian uangnya itu masih kembali.
+[42:32-42:39] Nah, ini tiket yang sudah dibeli akan masuk ke halaman tiket saya.
+[43:04-43:07] Nah, terus sekarang ini yang baru Pak, ada laman admin.
+[43:08-43:09] Oh, maaf.
+[43:24-43:25] Oke, maaf, Pak.
+[43:26-43:27] Ini kurang sih.
+[43:28-43:30] Kurang, kurang, kurang.
+[43:37-43:38] Terima kasih banyak.
+[43:40-43:41] Ya, jadi ini.
+[43:41-43:42] Ya, tapi maksudnya kaki.
+[43:42-43:44] Jika nggak bisa dikit, nggak apa-apa.
+[43:51-43:52] Nah.
+[43:52-43:53] Oke.
+[43:53-43:54] Terus ini kaki.
+[43:54-43:55] Iya.
+[43:56-44:05] Oke.
+[44:10-44:12] Ya, jadi ini halaman baru Pak.
+[44:12-44:15] Terakhir saya jujur lupa membuat halaman adminnya.
+[44:16-44:18] Jadi ada tiga brand, Pak.
+[44:18-44:23] Customer itu orang yang membeli tiket dan bisa menjual kembali tiketnya.
+[44:23-44:28] Terus ada organizer atau penyelenggara itu sebagai orang yang membuat event atau membuat acara.
+[44:28-44:31] Dan dia nanti yang memverifikasi tiketnya.
+[44:31-44:36] Nah, terus ada satu lagi admin itu yang menerima pendaftaran penyelenggara baru seperti itu.
+[44:37-44:40] Lalu dia juga bisa menonaktifkan penyelenggara.
+[44:43-44:44] Betul.
+[44:50-44:52] Ya, misalnya kayak yang ini ditangguhkan.
+[44:53-44:59] Nah, nanti dia itu tidak bisa membuat divan lagi.
+[45:01-45:03] Disuspen seperti itu lakukan.
+[45:08-45:12] Karena biasanya mekanisme marketplace ada pihak.
+[45:12-45:17] Jadi pertanyaan mungkin gini, apakah pihak, ini kan berarti EO-nya ya?
+[45:18-45:21] Ini anggapannya owner systemnya sih, Pak.
+[45:21-45:24] Yang yang tanggung kan EO-nya.
+[45:25-45:31] Adakah potensi EO itu bisa berbeda curang?
+[45:31-45:36] Atau apa yang kamu lihat dari EO sehingga EO ini memjaga juga?
+[45:37-45:43] Terus, sangat mungkin kalau EO itu membuat event yang melanggar hukum juga, Pak.
+[45:44-45:53] Misal menyalanggarakan perkumpulan sekte tertentu atau mengadakan persekutuan agama yang di luar undang-undang seperti itu.
+[45:54-46:03] Jadi kalau misal memang terbukti nanti ya sudah, solusinya dari pihak owner systemnya itu bisa melakukan suspend.
+[46:03-46:07] Harapannya itu akan sedikit merepotkan mereka kalau misal mau membuat kembali.
+[46:08-46:15] Salah satu mekanisme nya juga, disini ada anyband, PWP, telepon alamat juga.
+[46:15-46:18] Nah ini nanti sebenarnya diverifikasi manual oleh manusia.
+[46:19-46:23] Nomor izin bisnis kalau begitu.
+[46:26-46:30] Itu nanti harapannya juga mengganggu mereka.
+[46:31-46:36] Curang kalau mau mencurangi kaya harga, itu nggak bisa, Pak.
+[46:37-46:44] Saya tahu kompari sama calon.
+[46:45-46:48] Bisa nggak? Jadi saya itu benar-benar nggak bisa.
+[46:48-46:57] Biasanya dong justru EO-nya yang mencubakan calon sengaja.
+[46:57-47:02] Jadi kaya bukan calon yang mencubakan calon.
+[47:02-47:07] Tapi EO dan DINI itu juga sengaja dua dikatnya ke calon.
+[47:07-47:11] Jadi dikatnya ada yang diambil dulu sebagai dikatnya ke calon.
+[47:11-47:20] Sehingga akhirnya acaranya, dikatnya sudah habis.
+[47:20-47:21] Terbatas seperti itu.
+[47:21-47:23] Iya, terbatas sekarang memang dikatnya ke calon.
+[47:24-47:31] Nah pertanyaannya adalah kalau misalnya karismanya kayak gitu, apakah bisa dihendal oleh punyamu?
+[47:32-47:35] Di ruang lingkup saya masukkan ini sih, Pak.
+[47:35-47:39] Hanya mencakup Jolian ada di sini dan tidak mencakup transaksi di luar sistem.
+[47:40-47:44] Oh iya, tapi maksudnya nanti ini transaksi juga.
+[47:45-47:48] Tapi maksudnya IUN-nya secara sistemmu ya?
+[47:49-47:51] Bisa tak IUN-nya di luar sistem?
+[47:52-47:55] Kalau sebelum masuk ke sistem bisa, Pak.
+[47:55-48:01] Tapi itu berarti untuk orang bisa lebih tahu dan lebih muda.
+[48:01-48:04] Tapi dikatnya di sistem?
+[48:04-48:05] Kalau sudah di sistem, nggak bisa.
+[48:05-48:07] Kalau dikatnya bisa di luar sistem?
+[48:07-48:12] Kalau dari owner, mungkin bisa aja dia punya 1000 dikat, Pak.
+[48:12-48:17] Dia 500 jual di marketplace ini, 500 lagi jual offline atau di marketplace lain.
+[48:17-48:23] Tapi maksudnya, apakah ini bisa dihendal bukan?
+[48:23-48:25] Saat kamu itu memasukkan data dari produksi.
+[48:25-48:31] Masih dalam kita itu waktu itu ada bahwa pikat ini.
+[48:31-48:38] Pikat ini itu bukan dijaga dari orang luar, tapi dari orang lain sendiri.
+[48:38-48:43] Oh berarti skenario-nya ketika orang itu sudah membuat sistem di sini,
+[48:43-48:47] terus nanti dia mau mengambil sebagian untuk dikasihkan ke calon, gitu Pak?
+[48:47-48:49] Bisa nggak?
+[48:51-48:56] Nggak bisa, karena ada mekanisme namanya di sini...
+[48:56-49:03] Pikat itu saat sebuah event mau mengadakan...
+[49:03-49:07] ...pikatnya tidak tahu berapa dikatnya tahu, kan?
+[49:07-49:11] Misalkan, dia mau jual sepuluh di bloket.
+[49:11-49:16] Nah, untuk dikat ini, apakah kamu dihalus untuk dijadikan semua di blokci?
+[49:16-49:18] Belum, Pak.
+[49:18-49:21] Nah, itu ada mekanisme minting di sini namanya.
+[49:21-49:28] Jadi untuk menjalankan mint ikat ini, itu harus ada prosesnya webbook yang dikirim dari Netransadi.
+[49:28-49:34] Jadi dimulai dari order itu dibuat dulu, ketika ada orang mencet buy,
+[49:34-49:36] ketika order itu dibuat, nanti dia akan...
+[49:36-49:38] Oh, ikatnya sudah dibuat?
+[49:38-49:42] Iya, dengan syarat dari order harus dibuat, dipayarkan,
+[49:42-49:46] dan saya biarkan nanti ada webbook yang ada tanda tangannya sudah,
+[49:46-49:48] setelah itu terpenuhi, baru ikatnya.
+[49:48-49:50] Ini akhirnya dia, sama mencet.
+[49:50-49:52] Jadi akhirnya itu ada jalan lalu.
+[49:52-49:54] Kalau misalnya umurnya.
+[49:54-49:56] Om An Jendarekodi.
+[49:56-49:58] Umurnya itu ya.
+[49:58-50:07] Jadi waktu dia mau jual ke capur, jadi bisa,
+[50:08-50:11] tapi itu belum ada.
+[50:11-50:13] Ya.
+[50:13-50:15] Sebenarnya seakti itu nggak ada pembayaran.
+[50:15-50:16] Betul.
+[50:16-50:18] Maka juga misalnya,
+[50:18-50:23] kayak itu jual ke capur, kayak kita jual 200.000 dari jual ke capur itu,
+[50:23-50:25] harganya beda,
+[50:25-50:28] bisa lho.
+[50:28-50:32] Tapi ikat itu datang, baru terlihat saat nilainya,
+[50:32-50:33] waktu dibayar.
+[50:33-50:34] Waktu dibayar.
+[50:34-50:35] Iya, kan?
+[50:35-50:37] Waktu dibayar.
+[50:37-50:38] Iya.
+[50:38-50:42] Tapi harus ada user-nya juga, Pak.
+[50:42-50:45] User-nya juga harus ada emika-nya juga tadi.
+[50:45-50:46] Ya.
+[50:46-50:48] Tapi talonnya itu bisa memperkorekannya ikal.
+[50:48-50:49] Iya sih.
+[50:49-50:50] Data kita banyak buat talon.
+[50:50-50:51] Iya.
+[50:51-50:52] Makan-makan.
+[50:52-50:53] Intinya gini,
+[50:53-50:55] CEO-nya bisa tidak mau buka,
+[50:55-50:57] tapi jual ke wang.
+[50:57-51:00] Jadi jual ke talon dulu.
+[51:00-51:02] Tapi nggak dapat.
+[51:02-51:03] Buat order.
+[51:03-51:04] Dan kemudian yang lainnya,
+[51:04-51:06] mungkin juga di datal deteksi.
+[51:06-51:13] Karena memang ikatnya dibuat saat orang memilih.
+[51:13-51:14] Iya.
+[51:14-51:16] Saya pikir gini,
+[51:16-51:18] bisa kalau misalnya gini ya?
+[51:18-51:20] Jadi memang akan sedikit nambah ya.
+[51:20-51:22] Tapi kalau itu iya.
+[51:22-51:23] Ya.
+[51:23-51:26] Kan kan itu event bikin.
+[51:26-51:28] Nanti bikin apa aja gini?
+[51:28-51:30] Bikin event apa aja?
+[51:30-51:31] Ada-ada.
+[51:31-51:32] Bikin event bisa di EO.
+[51:32-51:33] Iya, EO.
+[51:33-51:34] EO.
+[51:35-52:15] Sebentar, Pak.
+[52:15-52:18] Ini kalau salah satu yang dibuka buat publik sih, Pak.
+[52:50-52:53] Kalau yang di...
+[52:53-52:55] ...lokjin.
+[52:55-52:57] Kita yang dibuka kayak gini, Pak.
+[52:57-53:00] Kalau yang di database.
+[53:06-53:07] Oh.
+[53:09-53:11] Sebentar.
+[53:11-53:12] Berarti...
+[53:12-53:14] ...demonstrasikan kalau EO yang sudah disuspend gitu ya, Pak?
+[53:14-53:15] Oh nggak.
+[53:15-53:16] EO yang mati.
+[53:16-53:17] Oke.
+[53:17-53:19] EO yang mati.
+[53:19-53:21] Dan itu bisa dilihatkan.
+[53:21-53:22] Oh, bisa?
+[53:22-53:23] Bisa.
+[53:23-53:24] Oh.
+[53:24-53:25] Sudah.
+[53:25-53:26] Belum.
+[53:53-53:54] Belum.
+[53:54-53:56] Masih belum, Bu.
+[53:56-53:58] Ada satu celah.
+[53:58-54:00] Oh, bagus ya, Dad.
+[54:00-54:02] Jacket kalian.
+[54:02-54:03] Berapa?
+[54:03-54:05] Maksudnya masih saja, Dad?
+[54:05-54:06] Enggak.
+[54:06-54:08] Cuma itu jadi pandian, ya.
+[54:08-54:11] Bersen.
+[54:11-54:13] Kita mau mahal sih, Pak.
+[54:13-54:14] Iya dong.
+[54:14-54:15] 100an.
+[54:15-54:16] Lebih.
+[54:16-54:17] 200.
+[54:17-54:18] Nggak sampai?
+[54:18-54:19] Hampir.
+[54:19-54:20] Nggak.
+[54:20-54:22] 100, 90, 80, 80.
+[54:22-54:29] Sebentar ya.
+[54:29-55:11] Ya.
+[55:11-55:13] Ya.
+[55:13-55:15] Tau, jangan ngebutin suatu, jadi...
+[55:15-55:18] ...kalau ada di kota, kapasitas total V ini...
+[55:18-55:20] ...berasai artinya sama dengan jumlah dekat, ya?
+[55:20-55:22] Ya, jumlah dekat total dari...
+[55:22-55:23] Dari...
+[55:23-55:24] Dari...
+[55:24-55:25] Dari...
+[55:25-55:27] Kamu juga juga break down ini, kan?
+[55:27-55:30] Nah, saya minta, gimana kalau gini?
+[55:30-55:32] Kamu nampaknya saya melakukannya gitu, jadi itu...
+[55:32-55:34] ...waktu mulai menjualnya, kan?
+[55:34-55:35] Oke.
+[55:35-55:36] Sama waktu akhir.
+[55:36-55:38] Waktu akhir menjualnya udah diisi, udah nggak.
+[55:38-55:40] Kalau nggak, tadi saya lihat bis.
+[55:40-55:42] Kalau diisi, berarti saya melakukannya gitu.
+[55:42-55:44] Nah, terus...
+[55:44-55:46] ...disini saya kan langsung ada agar.
+[55:46-55:48] Nah, Mata, kata-kata tadi...
+[55:49-55:52] ...kamu langsung nggak ada kapasitas total V ini...
+[55:52-55:54] ...atau kampanye itu cuma dekat, ya?
+[55:54-55:55] Total.
+[55:55-55:56] Total dekat, ya?
+[55:56-55:59] Nah, saat dia ujianin event ini...
+[55:59-56:01] ...maka dekat itu sudah dijemberi.
+[56:01-56:03] Semuanya.
+[56:03-56:05] 300 udah dijemberi semua.
+[56:05-56:06] Oke.
+[56:06-56:07] Gimana orang udah dijemberi itu?
+[56:07-56:08] Kan dia masuk.
+[56:08-56:09] Ada, ada, ada.
+[56:09-56:10] Jelas dekatnya, gitu.
+[56:10-56:11] Atau nggak.
+[56:11-56:12] Ada, ada, ada.
+[56:12-56:13] Maksudnya semua.
+[56:13-56:14] Nah, cuma...
+[56:14-56:16] ...ownernya adalah...
+[56:16-56:17] ...Io.
+[56:17-56:19] Nah, nanti...
+[56:19-56:20] ...jadinya...
+[56:20-56:21] ...apa namanya...
+[56:21-56:22] ...menjual.
+[56:22-56:23] Maka orang yang akan jual itu...
+[56:23-56:25] ...pemakainan manusia itu.
+[56:25-56:26] Mekanisme ini sama kayak...
+[56:26-56:28] ...orang berhasil diketati berdipak?
+[56:28-56:29] Iya, tapi itu bukan...
+[56:29-56:30] ...bukan diketatnya...
+[56:30-56:31] ...bukan dikerjain waktu orang...
+[56:31-56:32] ...membayar.
+[56:33-56:34] Oke.
+[56:34-56:35] Dari awal...
+[56:35-56:36] ...sehingga...
+[56:36-56:37] ...kenapa kok...
+[56:37-56:38] ...sign apa...
+[56:38-56:39] ...amu itu...
+[56:39-56:40] ...sehingga...
+[56:40-56:41] ...harga diket itu...
+[56:41-56:43] ...menurutku juga dari awal.
+[56:43-56:45] Tidak benar apa-apa.
+[56:46-56:47] Itulah ada...
+[56:47-56:48] ...VIP...
+[56:48-56:49] ...dari awal itu.
+[56:49-56:50] Ya kan?
+[56:50-56:51] Kami tidak sudah...
+[56:51-56:52] ...diberi awal.
+[56:52-56:53] Jadinya...
+[56:53-56:54] ...150 ribu itu...
+[56:54-56:55] ...jadinya dari blockchain.
+[56:55-56:56] Iya.
+[56:56-56:57] Nah, tidak apa-apa.
+[56:57-56:58] Nah, mungkin...
+[56:58-56:59] ...kalau misalnya...
+[56:59-57:00] ...kamu itu...
+[57:00-57:01] ...sangat gini...
+[57:01-57:02] ...tidak jadi...
+[57:02-57:03] ...sangat gini.
+[57:03-57:04] Maka bisa jadi...
+[57:04-57:05] ...misalkan kayak...
+[57:05-57:06] ...GA sebenarnya juga...
+[57:06-57:07] ...90 ribu.
+[57:07-57:08] Tapi sebenarnya...
+[57:08-57:09] ...diberi...
+[57:09-57:14] ...150 ribu.
+[57:14-57:15] Kalau balikin sama Io-nya...
+[57:15-57:16] Oke.
+[57:16-57:17] Nah, Io-nya...
+[57:17-57:18] ...berarti kayak...
+[57:18-57:19] ...masih ada jalan lagi...
+[57:19-57:20] ...Io...
+[57:20-57:21] ...opun Io-nya...
+[57:21-57:22] ...andainya kami...
+[57:22-57:23] ...pada saat...
+[57:23-57:25] ...itu di-create.
+[57:25-57:26] Itu kayaknya...
+[57:26-57:28] ...ada saat itu di-reduk di luar.
+[57:28-57:30] Karena tidak ada.
+[57:30-57:31] Nah, kemudian...
+[57:31-57:32] ...karena ini sudah buat...
+[57:32-57:33] ...sebenarnya ada kebutuhan...
+[57:33-57:34] ...siapa sih yang mau...
+[57:34-57:35] ...check itu blockchain itu...
+[57:35-57:36] ...bahwa...
+[57:36-57:37] ...harga itu ada dengan beda.
+[57:37-57:38] Maksudnya...
+[57:38-57:39] ...tapi sama confi IP...
+[57:39-57:40] ...karena ada dari...
+[57:40-57:41] ...180 ribu...
+[57:41-57:42] ...karena ada dari 180 ribu...
+[57:42-57:43] ...180 ribu...
+[57:43-57:44] ...karena ada yang bisa check.
+[57:44-57:45] Karena tidak...
+[57:45-57:46] ...tidak mutut, tentunya.
+[57:46-57:47] Tapi nanti...
+[57:47-57:48] ...lalu di...
+[57:48-57:49] ...difahigasi...
+[57:49-57:50] ...karena itu paling...
+[57:50-57:51] ...karena blockchain sih...
+[57:51-57:52] ...keluargan.
+[57:52-57:53] Untuk tiketnya...
+[57:53-57:54] ...segitu.
+[57:54-57:55] Nah, itu yang...
+[57:55-57:56] ...pahami.
+[57:56-57:57] Tapi kalau kita sendiri...
+[57:57-57:58] ...dari awal...
+[57:58-57:59] ...mungkin kan dari awal...
+[57:59-58:00] ...semua tiket...
+[58:00-58:01] ...dikatak.
+[58:01-58:02] Jadi semua...
+[58:02-58:03] ...dikatak.
+[58:03-58:04] Sehingga kalau ada berubah...
+[58:04-58:05] ...karena itu...
+[58:05-58:06] ...bawa lalu.
+[58:06-58:07] Ini kok ada berubah.
+[58:07-58:08] Ada yang segini kok.
+[58:08-58:09] Terus...
+[58:09-58:10] ...apa...
+[58:10-58:11] ...kanan dibuka...
+[58:11-58:15] ...jadi segini.
+[58:15-58:16] Ya, dari awal...
+[58:16-58:17] ...sebenarnya...
+[58:17-58:18] ...tiketnya...
+[58:18-58:19] ...perlahankan semua.
+[58:19-58:20] Ya, apa-apa.
+[58:20-58:21] Nanti kan...
+[58:21-58:22] ...tiketnya yang tidak laku...
+[58:22-58:23] ...kan onurnya...
+[58:24-58:25] ...kalau yang tidak laku...
+[58:25-58:26] ...yang tidak di-transfer.
+[58:27-58:28] Tapi kan...
+[58:28-58:29] ...berarti kalau sudah bisa...
+[58:29-58:30] ...mecek bahwa...
+[58:30-58:31] ...ada kan tiket yang...
+[58:31-58:32] ...apa namanya...
+[58:32-58:33] ...berapa tiket...
+[58:33-58:34] ...di resale.
+[58:34-58:35] Kalau misalnya...
+[58:35-58:36] ...tiket dari...
+[58:36-58:37] ...yang itu...
+[58:37-58:38] ...sudah...
+[58:38-58:39] ...perbindakan lebih dari dua kali.
+[58:39-58:40] Ya.
+[58:40-58:41] Karena kalau ada dua kali...
+[58:41-58:42] ...karena EU...
+[58:42-58:43] ...dua orang lain...
+[58:43-58:44] ...itu nanti tiket...
+[58:44-58:45] ...private.
+[58:45-58:46] Ya.
+[58:46-58:47] Dua.
+[58:47-58:48] Kalau misalnya tiga kali...
+[58:48-58:49] ...itu...
+[58:49-58:50] ...yang dijual kembali.
+[58:50-58:53] Ya.
+[58:53-58:54] Oke, oke.
+[58:54-58:55] Jadi tiketnya memang dari...
+[58:55-58:56] ...awal dari generasi.
+[58:56-58:57] Dari awal...
+[58:57-58:58] ...dari generasi.
+[58:58-58:59] Kemudian juga...
+[58:59-59:00] ...kenapa kalau ada tanda awal...
+[59:00-59:01] ...membuat tiket...
+[59:01-59:02] ...supaya...
+[59:02-59:03] ...awu juga tahu...
+[59:03-59:04] ...perbebanan...
+[59:04-59:05] ...kepemikiran aset...
+[59:05-59:07] ...warnership dari aset...
+[59:07-59:08] ...itu...
+[59:08-59:09] ...setara timestamp...
+[59:09-59:10] ...harus...
+[59:10-59:11] ...sudah bisa sampai jam itu.
+[59:11-59:12] Ya.
+[59:12-59:13] Tanpa jualan.
+[59:13-59:14] Karena...
+[59:14-59:15] ...warnership dari...
+[59:15-59:16] ...apa...
+[59:16-59:17] ...aset itu...
+[59:17-59:18] ...kurang dari...
+[59:18-59:19] ...tanda...
+[59:19-59:20] ...awal jualan...
+[59:20-59:21] ...maka...
+[59:21-59:22] ...ada sesuatu...
+[59:22-59:23] ...yang janggal.
+[59:23-59:24] Kalau...
+[59:24-59:25] ...juga...
+[59:25-59:26] ...mungkin...
+[59:26-59:27] ...tanda awal diseksi...
+[59:27-59:28] ...itu juga dimasukkan...
+[59:28-59:29] ...dalam setiap tiketnya.
+[59:29-59:30] Oke.
+[59:30-59:31] Masuk tonjin juga...
+[59:31-59:32] ...kala-kala jualan.
+[59:32-59:33] Jika ada yang...
+[59:33-59:34] ...dua-dua itu...
+[59:34-59:35] ...yang sudah setiap hari.
+[59:35-59:36] Hmm, oke.
+[59:36-59:37] Berarti...
+[59:37-59:38] ...tanda awalnya...
+[59:38-59:39] ...nempel ke...
+[59:39-59:40] ...event-nya berarti apa?
+[59:40-59:41] Event-nya...
+[59:41-59:42] ...event itu masih ada tonjin beda.
+[59:42-59:43] Masuk juga?
+[59:43-59:44] Nah, iya.
+[59:44-59:45] Masuk event-nya.
+[59:45-59:46] Jadi...
+[59:46-59:47] ...tikat ini...
+[59:47-59:48] ...event ini...
+[59:48-59:49] ...maka dia...
+[59:49-59:50] ...tak mungkin...
+[59:50-59:51] ...kala tanda jualan itu...
+[59:53-59:54] ...kala tanda jualan itu...
+[59:54-59:55] ...bukan jualan...
+[59:55-59:56] ...kala jualan jualan.
+[59:56-59:57] Per-order itu gitu...
+[59:57-59:58] ...tapi awal juga.
+[59:58-59:59] Oke.
+[59:59-60:00] Kalau jualan jualan...
+[60:00-60:07] ...awal juga.
+[60:07-60:08] Nah, berarti...
+[60:08-60:09] ...kalau yang di...
+[60:09-60:12] ...blockchain, Pak.
+[60:12-60:13] Nah, ini kan...
+[60:13-60:14] ...untuk...
+[60:14-60:15] ...event-infonya...
+[60:15-60:16] ...cuma...
+[60:16-60:17] ...saya kaya gini, Pak.
+[60:17-60:18] Eh...
+[60:18-60:19] ...adapanya nanti...
+[60:19-60:20] ...ngeliatnya...
+[60:20-60:21] ...bisa di...
+[60:21-60:22] ...database-nya.
+[60:22-61:11] Eh...
+[61:11-61:12] Ya, jadi...
+[61:13-61:14] ...ada...
+[61:14-61:15] ...maskulannya...
+[61:15-61:16] ...diilangin aja nanti ya, Pak.
+[61:16-61:17] Berarti?
+[61:17-61:18] Tapi itu masker...
+[61:18-61:19] ...karena...
+[61:19-61:20] ...sudah satu...
+[61:20-61:21] Ya, iya.
+[61:21-61:23] Berarti ini nanti untuk...
+[61:23-61:24] ...time-stamp-nya...
+[61:24-61:25] ...ditaruh aja di sini, ya, Pak.
+[61:25-61:26] Oke.
+[61:26-61:27] Ya.
+[61:27-61:28] Jadi kadang-kadang saya...
+[61:28-61:29] ...mengingat soalnya...
+[61:29-61:30] ...aku akhirnya nanti...
+[61:30-61:31] ...kalau...
+[61:31-61:32] ...blockchain itu di sederik...
+[61:32-61:33] ...pada saat itu itu jual...
+[61:33-61:35] ...mengingat, apa ini harga tiket itu...
+[61:35-61:36] ...itu bisa di...
+[61:36-61:38] ...di...
+[61:38-61:39] ...di sesuai setting yang itu...
+[61:39-61:40] ...karena kan ada tiket...
+[61:40-61:41] ...masih di dalam...
+[61:41-61:42] ...di dalam blockchain, ya.
+[61:42-61:43] Iya.
+[61:43-61:44] Tapi harga tiket...
+[61:44-61:45] ...masih di dalam tiket juga.
+[61:45-61:46] Ya.
+[61:46-61:47] Perkategori tiketnya.
+[61:47-61:48] Iya.
+[61:48-61:50] Kalau di Timper, tiketnya ada di...
+[61:50-61:51] ...tiket di Timper, ya.
+[61:51-61:52] Oh, ada, Pak.
+[61:52-61:53] Nah, itu...
+[61:53-61:55] ...harga itu jadi kan bahaya...
+[61:55-61:56] ...dari dulu.
+[61:56-61:57] Ya.
+[61:57-61:58] Karena harga itu baru masuk...
+[61:58-61:59] ...saat...
+[61:59-62:00] ...tiketnya dijual.
+[62:00-62:01] Nah, ini.
+[62:01-62:02] Nah, itu, ya kan?
+[62:02-62:03] Iya.
+[62:03-62:04] Dari original price itu harganya.
+[62:04-62:05] Iya, harganya.
+[62:05-62:06] Nah...
+[62:06-62:07] ...dan ini lah...
+[62:07-62:08] ...pada saat itu 2020 itu...
+[62:08-62:09] ...tapi dimaksudkan...
+[62:09-62:10] ...1990...
+[62:10-62:11] ...dah...
+[62:11-62:12] ...dijual lagi...
+[62:12-62:13] ...mengingat di blockchain...
+[62:13-62:14] ...1990...
+[62:14-62:15] ...adalah...
+[62:15-62:16] ...1990.
+[62:16-62:17] Kenapa?
+[62:17-62:19] Karena harganya nggak masuk dari awal.
+[62:19-62:21] Nah, harganya nggak masuk dari awal...
+[62:21-62:22] ...1990...
+[62:22-62:23] ...jika awalnya jemputin semua...
+[62:23-62:25] ...tiket 1990 ribu...
+[62:25-62:27] ...kayaknya baru 1990 ribu, ya.
+[62:27-62:28] Kayaknya...
+[62:28-62:29] ...ya...
+[62:29-62:30] Rugi.
+[62:30-62:33] Ya.
+[62:33-62:34] Oke.
+[62:34-62:35] Dan akan...
+[62:35-62:36] ...ini juga kan akan...
+[62:36-62:41] ...yang akan keluar dari...
+[62:41-62:43] ...yang nggak bisa jadi 1990 ribu.
+[62:43-62:44] Nggak bisa.
+[62:44-62:45] Smart.
+[62:45-62:46] Ya, bahkan nanti cuma...
+[62:46-62:47] ...dikurangin...
+[62:47-62:48] ...adit tambah admin dari pembeli.
+[62:48-62:49] Terus kalau jual lagi ya...
+[62:49-62:50] ...dikurangin admin tadi.
+[62:50-62:51] Ya.
+[63:05-63:06] Terus...
+[63:06-63:07] ...ya ini...
+[63:07-63:08] ...bagian...
+[63:09-63:11] ...admin untuk memverifikasi tiket, Bu.
+[63:12-63:13] Terus...
+[63:13-63:14] ...di sini bisa...
+[63:15-63:16] ...suspend EO-nya...
+[63:16-63:17] ...kalau misal...
+[63:17-63:18] ...memang...
+[63:18-63:20] ...terindikasi ada tindak kriminal...
+[63:20-63:21] ...seperti itu.
+[63:21-63:22] Ya.
+[63:23-63:24] Oke.
+[63:24-63:25] Terus di sini...
+[63:26-63:28] ...ini saya buat mekanisme pemulihan akun.
+[63:28-63:29] Jadi kalau misal...
+[63:30-63:31] ...ada...
+[63:31-63:32] ...pengguna...
+[63:32-63:34] ...yang dia masih ingat e-mail-nya...
+[63:34-63:35] ...ENIKA-nya masih ada...
+[63:35-63:36] ...tapi dia kehilangan device-nya.
+[63:37-63:38] Karena...
+[63:38-63:39] ...satu pengguna itu terikat...
+[63:39-63:41] ...dengan satu alamat wallet.
+[63:41-63:42] Alamat wallet ini...
+[63:42-63:43] ...desentera dari...
+[63:44-63:45] ...salah satunya private key...
+[63:45-63:47] ...dari hardware device...
+[63:47-63:48] ...tempat dia membuatnya.
+[63:49-63:51] Nah, kalau dia kehilangan itu...
+[63:51-63:52] ...sini saya membuat mekanismenya...
+[63:52-63:53] ...kalau...
+[63:53-63:55] ...diverifikasi manual sama admin...
+[63:55-63:56] ...seperti itu.
+[63:56-63:57] Caranya apa?
+[64:00-64:01] Nanti...
+[64:01-64:02] ...adanya akan mencocokkan...
+[64:03-64:04] ...ENIKA has-nya...
+[64:04-64:05] ...sama...
+[64:05-64:06] ...e-mail-nya.
+[64:06-64:07] Itu ada di database.
+[64:12-64:14] Jadi adanya akan buka database...
+[64:14-64:16] ...mencocokkan manual?
+[64:16-64:17] Ya.
+[64:18-64:19] Atau kurang?
+[64:19-64:20] Bukan bisa dibuat.
+[64:20-64:21] Oke.
+[64:22-64:23] Mendingan kalau bisa dibuat...
+[64:23-64:25] ...kalau memang harus seperti ini.
+[64:25-64:26] Oke.
+[64:26-64:27] Kalau nggak menyediakan UI...
+[64:27-64:28] ...untuk dia nyari...
+[64:29-64:30] ...kan logikannya...
+[64:30-64:31] ...berarti kalau boleh akun...
+[64:31-64:32] ...ada yang nge-e-mail...
+[64:33-64:34] ...ke admin-nya.
+[64:34-64:35] Amin.
+[64:35-64:36] Kayak gitu memberikan bukti...
+[64:36-64:37] ...atau apapun.
+[64:37-64:38] Kan seperti ini.
+[64:40-64:41] Ya kalau kamu ngulangnya...
+[64:41-64:42] ...di Anna UI-nya...
+[64:42-64:43] ...mungkin nggak usah.
+[64:43-64:44] Oke.
+[64:44-64:45] Itu dari aku ya.
+[64:45-64:46] Oke.
+[64:46-64:47] Daripada dibuka database...
+[64:47-64:49] ...nyari GW, gitu kan.
+[64:50-64:51] Oke. Terus...
+[64:51-64:52] ...yaudah di sini cuma...
+[64:52-64:54] ...menambahkan admin yang lainnya...
+[64:54-64:55] ...seperti itu.
+[64:55-64:56] Oke.
+[64:56-64:57] Standard terus lagi.
+[64:58-64:59] Terus...
+[65:09-65:11] Ketika dia register...
+[65:11-65:12] ...data dia dapat...
+[65:12-65:13] ...akun admin, kan.
+[65:13-65:14] Ya.
+[65:14-65:15] Terus dia nggak ada admin yang lain.
+[65:15-65:16] Admin yang lain ini...
+[65:16-65:17] ...akan punya...
+[65:17-65:19] ...akses yang sama dengan dia.
+[65:19-65:20] Iya. Sama aksesnya.
+[65:20-65:21] Semua.
+[65:21-65:22] Kamu nggak ada berjilul apapun.
+[65:22-65:23] Nggak.
+[65:23-65:24] Nggak ada.
+[65:24-65:25] Kamu ada contoh...
+[65:25-65:27] ...bubahan-bubahan ini dilakukan...
+[65:27-65:28] ...oleh admin...
+[65:28-65:29] ...bubahannya ini...
+[65:29-65:30] ...bubahannya ini...
+[65:30-65:31] ...biasanya apa?
+[65:31-65:32] Oke. Belum ada tadi.
+[65:32-65:33] Tanya.
+[65:33-65:34] Belum.
+[65:34-65:35] Belum ada.
+[65:35-65:36] Ya karena...
+[65:36-65:37] ...berarti kan mengijinkan...
+[65:37-65:38] ...diri satu admin.
+[65:38-65:39] Ya.
+[65:39-65:40] Sehingga kalau ada...
+[65:40-65:41] ...kesalahan setting...
+[65:41-65:42] ...keperbuatan apapun...
+[65:42-65:43] ...kita berbicara ya.
+[65:43-65:44] Oke.
+[65:44-65:46] Beri ideanya ditambah ya, pu.
+[65:46-65:57] Sepertinya...
+[65:57-65:58] ...itu...
+[65:58-65:59] ...ya.
+[65:59-66:03] Jadi kalau disini tiket...
+[66:03-66:04] ...yang...
+[66:04-66:05] ...sudah di...
+[66:05-66:07] ...pernah dibeli sebelumnya...
+[66:08-66:09] ...seperti ini...
+[66:09-66:15] ...itu dia nggak bisa dibeli lagi.
+[66:15-66:59] Sudah, pu.
+[66:59-67:00] Jadi kalau tiket yang bisa...
+[67:00-67:01] ...pernah dibeli...
+[67:01-67:02] ...itu...
+[67:02-67:03] ...disini batan...
+[67:03-67:04] ...bayunya...
+[67:04-67:05] ...sudah nonaktif.
+[67:05-67:06] Sudah nonaktif.
+[67:06-67:07] Ya nggak bisa diapa-apakan.
+[67:07-67:08] Ya nggak bisa diapa-apakan.
+[67:08-67:09] Jadi...
+[67:09-67:10] ...dia cuma bisa melihat tiketnya sendiri.
+[67:11-67:12] Sudah seperti itu.
+[67:12-67:23] Sudah?
+[67:23-67:24] Sudah.
+[67:29-67:30] Jam 3 aku mingkat.
+[67:30-67:31] Luh...
+[67:31-67:32] ...beneran ya...
+[67:32-67:33] ...seperti jam 3...
+[67:33-67:34] ...kalau 3 gak di makanya...
+[67:34-67:35] ...seperti sekarang gak ada serenanya.
+[67:35-67:36] Oke.
+[67:36-67:37] Serti itu.
+[67:38-67:39] Wah...
+[67:39-67:40] ...serti 4.
+[67:40-67:41] Tidak, pu.
+[67:41-67:42] Serti 2.
+[67:42-67:43] Tidak ada niat.
+[67:43-67:44] Tidak ada niat.
+[67:44-67:45] Tidak ada niat.
+[67:45-67:46] Tidak ada niat.
+[67:46-67:47] Tidak ada niat.
+[67:47-68:24] Berarti serenya...
+[68:24-68:28] ...harus sama 3.
+[68:29-68:30] асafter 5...
+[68:30-68:35] ... present 9.
+[68:35-68:36] Aku serenya...
+[68:36-68:37] ...3 mingkat.
+[68:37-68:38] 3 mingkat.
+[68:38-68:39] Ya.
+[68:39-68:40] Sampe tak akan ke WAA.
+[68:41-68:42] Kan...
+[68:42-68:43] ...beneran aja juga ya...
+[68:43-68:44] ...di INBO ini.
+[68:44-68:45] Padahal...
+[68:45-68:46] ...belum sampai...
+[68:46-68:47] ...sini ya.
+[68:47-68:48] Belum sampai siapa...
+[68:48-68:50] ...mulai dari paset ASI BPD.
+[68:50-68:51] Kenapa?
+[68:51-68:52] PAN.
+[68:52-68:54] Soalnya ihnam hipnis kita selalu giotoh.
+[68:55-68:56] Namanya ini...
+[68:56-68:57] ...ini...
+[68:57-68:58] ...kara gimana.
+[68:58-68:59] Jadi kita...
+[68:59-69:00] ...kita silahkan.
+[69:00-69:01] Mengerituh.
+[69:02-69:07] Nah, sering dapet yang ini pak.
+[69:07-69:09] Seketar Parkour.
+[69:09-69:12] Oh, tanya-tanya kamu.
+[69:12-69:18] Kamu pinjam?
+[69:18-69:24] Iya, saya nge-scat ya.
+[69:24-69:26] Tidak ada, karena sering pakai itu.
+[69:26-69:28] Iya, ini kok beneran ya.
+[69:28-69:30] Oke pak.
+[69:30-69:32] Soalnya aku kan ngeselin juga.
+[69:32-69:34] Apakah siang tempatku atau enggak.
+[69:34-69:36] Jadi disini, nanti kalau misalnya
+[69:36-69:38] perusahaannya belum tepat-tepat.
+[69:38-69:40] Mereka bisa dekat
+[69:40-69:42] berhubung-hubung.
+[69:42-69:51] Ini sama Adi.
+[69:51-70:20] Memainkan beneran Parkour-nya.
+[70:20-70:24] Beda-beda.
+[70:24-70:26] Soalnya saya bisa.
+[70:26-70:28] Oke, itu berat.
+[70:39-70:41] Harus itu menerima
+[70:41-70:43] kemarin-kemarin, enggak-enggak.
+[70:43-70:45] Tapi yang penting itu jangan
+[70:45-70:47] anak-anak BB dan percobaan.
+[70:47-70:55] Bisa pilih
+[70:55-70:57] kan. Bisa, oh ini
+[70:57-70:59] atau
+[70:59-71:01] atau
+[71:01-71:03] disimputer. Bisa disimputer.
+[71:03-71:05] Terus nanti masukin
+[71:05-71:19] rekomen. Setiap
+[71:19-71:21] perusahaan juga boleh nambahin rekomennya.
+[71:21-71:23] Tapi itu opsiual.
+[71:23-71:34] Terus
+[71:34-71:36] kalau yang aku mau
+[71:36-71:38] pilih.
+[71:38-71:40] Lalu kalau sudah rapu-rapu
+[71:40-71:42] itu nanti diadmin
+[71:42-71:54] sistem.
+[71:54-71:56] Terus nanti.
+[72:02-72:04] Ketika admin sistem
+[72:04-72:06] mau verifikasi
+[72:06-72:08] bisa diadmin.
+[72:08-72:10] Bisa juga nge-rubah roll-nya.
+[72:10-72:12] Kalau misalkan.
+[72:12-72:14] Kalau nge-rubah roll, verifikasi nggak?
+[72:14-72:16] Lihat kemudian
+[72:16-72:18] kemudian bisa nge-rubah roll-nya.
+[72:18-72:20] Oh, ada yang nge-verifikasi.
+[72:20-72:23] Nge-rubah roll itu
+[72:23-72:25] nanti saya nge-rubah, saya nge-admin.
+[72:25-72:27] Oh, nge-admin.
+[72:27-72:29] Kita ingin bisa nge-rubah roll-nya.
+[72:29-72:31] Oh, nge-adminnya.
+[72:31-72:33] Jadi, kalau misalkan
+[72:33-72:35] adminnya belum buka data dokumennya
+[72:35-72:37] dia nggak bisa
+[72:37-72:39] kesetujuin. Dia harus
+[72:39-72:41] dibuka dulu.
+[72:41-72:43] Harus buka ya?
+[72:43-72:45] Ya, harus kecek. Oh, dokumennya benar apa?
+[72:45-72:47] Satu-satu? Ya, satu-satu.
+[72:47-72:49] Jadi,
+[72:49-72:51] biar oh, udah dibuka.
+[72:51-72:55] Lalu dia bisa
+[72:55-72:57] kesetujuin kebola.
+[72:57-72:59] Atau dia bisa kembali ke dokumennya
+[72:59-73:01] nggak sesuai sama roll-nya
+[73:01-73:03] perusahaan itu pilih.
+[73:03-73:05] Setuju.
+[73:05-73:23] Setuju nanti
+[73:23-73:25] apa,
+[73:25-73:27] emailnya bakal
+[73:27-73:29] dapat email untuk
+[73:29-73:31] nge-rubah password. Karena
+[73:31-73:33] dari awal kan memang perusahaan itu
+[73:33-73:35] nggak punya password.
+[73:35-73:37] Default passwordnya dikasih dulu? Iya, default dulu.
+[73:37-73:39] Terus nanti kalau emang sudah terima,
+[73:39-73:41] dapat email untuk nge-rubah password.
+[73:41-73:43] Nanti kan ada proses prosesnya
+[73:43-73:45] untuk blockchain kemana ngomong lho ya?
+[73:45-73:59] Oh, iya, iya.
+[73:59-74:01] Ini dia masuk ke dashboardnya.
+[74:01-74:03] Karena ini baru,
+[74:03-74:05] jadi produk,
+[74:05-74:07] batch, dan lain-lainnya juga
+[74:07-74:09] belum terserah.
+[74:09-74:11] Lalu, admin perusahaan
+[74:11-74:13] juga bisa mengedit
+[74:13-74:15] informasi perusahaan
+[74:15-74:17] yang tersebut.
+[74:17-74:19] Lalu juga dia bisa nambahin
+[74:19-74:21] botanya lagi.
+[74:21-74:23] Tapi role yang pasti amat besar bukan aku.
+[74:23-74:57] Biasanya.
+[74:57-74:59] Produk dari batchnya.
+[74:59-75:06] Oh, oh.
+[75:06-75:08] Oh, karena ini distributor,
+[75:08-75:10] produk itu tidak bisa dibikin
+[75:10-75:12] sama distributor.
+[75:12-75:14] Jadi karena distributor di sini hanya untuk
+[75:14-75:16] pesan. Karena dia juga
+[75:16-75:18] bikin produk.
+[75:18-75:29] Kalau bisa pakai akun lain,
+[75:29-75:31] itu nanti dia nggak bakal
+[75:31-75:33] otomatis masuk ke akun tersebut.
+[75:33-75:35] Apa ya?
+[75:35-75:37] Login sebelumnya.
+[75:37-75:39] Pasti redirectnya ke login.
+[75:59-76:01] Produce
+[76:01-76:03] bisa dia
+[76:03-76:05] nambah produk.
+[76:09-76:11] Kodok-kodok ini sudah
+[76:11-76:13] sebenarnya langsung dari sistem.
+[76:13-76:15] Jadi kita nggak perlu bikin kodok-kodok
+[76:15-76:17] di situ saja.
+[76:17-76:19] Terus
+[76:19-76:29] kodok-kodok ini bisa
+[76:29-76:31] kategorinya snack.
+[76:31-76:33] Terus harus pilih foto.
+[76:33-76:39] Terus sudah
+[76:39-76:41] disini.
+[76:41-76:43] Jadi ketika produk dibikin itu
+[76:43-76:45] prosesnya lama. Karena
+[76:45-76:47] prosesnya selain dia masuk ke data,
+[76:47-76:49] dia juga masuk ke blockchain.
+[76:49-76:51] Oh, waktu nambah, pasal produknya
+[76:51-76:53] dia masuk ke blockchain?
+[76:53-76:55] Iya, sudah masuk ke blockchain.
+[76:55-76:57] Jadi kayak misal
+[76:57-76:59] sebenarnya
+[76:59-77:01] idea pun bisa kalau produk.
+[77:01-77:03] Tapi nanti pertanyaannya
+[77:03-77:05] apa pertimbangannya?
+[77:05-77:07] Kenapa pasal produk masuk ke blockchain?
+[77:07-77:09] Apa yang mau diamankan
+[77:09-77:11] di situ?
+[77:11-77:13] Karena sebenarnya produk ini
+[77:13-77:15] dia kan dukungannya
+[77:15-77:17] sama batch.
+[77:17-77:19] Karena kalau bikin produknya
+[77:19-77:21] emang hanya produknya saja sih
+[77:21-77:23] sebenarnya. Cuma
+[77:23-77:25] pas kuatnya adalah di batch.
+[77:25-77:27] Batch itu kan
+[77:27-77:29] bisa oh bikin 500 gitu.
+[77:29-77:31] Siapa tahu ada orang
+[77:31-77:33] yang emang iseng kayak ah ganti ah jadi
+[77:33-77:35] 300 gitu. Apa dia
+[77:35-77:37] kayak ah ngambil 200 deh.
+[77:37-77:39] Tadi itu kan produk itu
+[77:39-77:41] masukkan batch? Atau tambah batch dari itu?
+[77:41-77:43] Produknya saya masukin sendiri, Pak.
+[77:45-77:47] Jadi selain...
+[77:47-77:49] Tidak, maksud saya, tambah
+[77:49-77:51] produk itu
+[77:51-77:53] sama tambah batch beden.
+[77:53-77:55] Nah,
+[77:55-77:57] pertanyaannya
+[77:57-77:59] dari tambah batch.
+[77:59-78:01] Kan kanannya masuk ke blockchain.
+[78:01-78:03] Nah, barunya kenapa kalau masuk ke blockchain?
+[78:03-78:05] Kenapa data dari
+[78:05-78:07] produk yang
+[78:07-78:09] disimpan ke blockchain itu apa saja?
+[78:09-78:11] Dan kenapa data-data itu
+[78:11-78:13] lebih awas? Karena intinya kan itu kan.
+[78:13-78:15] Intinya bahwa masuk ke blockchain.
+[78:15-78:17] Makan data itu, kalau ada yang
+[78:17-78:19] ubah, bisa diawal.
+[78:19-78:24] Yang penting sih sebenarnya
+[78:24-78:26] produk-produk masuk ke blockchain?
+[78:26-78:28] Kalau gak penting,
+[78:28-78:30] nanti ya aku jadi masalah.
+[78:30-78:32] Jadi kan ada sih gak masuk.
+[78:32-78:34] Iya, kalau memang gak ada apa-apa
+[78:34-78:36] loh ya. Soalnya kalau memang di produk itu
+[78:36-78:38] kan ada sesuatu yang
+[78:38-78:40] ajar, tidak menubah.
+[78:40-78:42] Misalnya nih,
+[78:42-78:44] tapi kamu pikirkan
+[78:44-78:46] BW juga ya tadi.
+[78:46-78:48] Misalnya nih, kenapa produk gak masuk ke blockchain?
+[78:48-78:50] Karena yang masuk ke blockchain itu bukan hanya
+[78:50-78:52] produknya, tapi sama dasar
+[78:52-78:54] produknya, di mana dasar di produk itu sangat
+[78:54-78:56] kursial. Kenapa sebuah produk
+[78:56-78:58] gak masuk ke blockchain?
+[78:58-79:00] Kalau di tulis, ada orang yang mungkin mengandung BW.
+[79:00-79:02] Terus masuk di mana-mana
+[79:02-79:04] parah dengan
+[79:04-79:06] maka kita kan
+[79:06-79:08] dasar di produk harus diamankan
+[79:08-79:10] karena itu hal yang sering kali
+[79:10-79:12] kita itu miss.
+[79:12-79:14] Kita mungkin dasar di produk itu
+[79:14-79:16] hanya sekedar tambahan data
+[79:16-79:18] yang disebarangan.
+[79:18-79:20] Atau bahkan gak isi atau terserah.
+[79:20-79:22] Ternyata, kita menemukan bahwa
+[79:22-79:24] dasar di produk ini penting banget.
+[79:24-79:26] Karena dia ini
+[79:26-79:28] menggabarkan produknya
+[79:28-79:30] ke orang.
+[79:30-79:32] Dasar di produk yang benar akan
+[79:32-79:34] buat orang juga tenang.
+[79:34-79:36] Gak tau parahnya itu
+[79:36-79:40] atau gak.
+[79:40-80:01] Kalau disimpan kan prosesnya langsung
+[80:01-80:03] karena ya memang dia juga
+[80:03-80:05] masuk ke blockchain.
+[80:05-80:07] Jadi data yang masuk ke blockchain
+[80:07-80:09] itu data
+[80:09-80:11] kalau yang dipensi itu
+[80:11-80:13] hampir semuanya masuk
+[80:13-80:15] kayak
+[80:15-80:17] Ya, beth tadi
+[80:17-80:19] Mas Bakar ya, yang bilang supaya
+[80:19-80:21] data ini turani, ini kan
+[80:21-80:23] sudah masuk pada supply chain-nya ya.
+[80:23-80:27] Ya.
+[80:27-80:29] Lalu, sebelumnya kan
+[80:29-80:31] saya pernah dengan baik edit.
+[80:31-80:33] Tapi, itu saya
+[80:33-80:35] berpikir, kalau misalkan bisa edit
+[80:35-80:37] kayak orang juga bisa turani, misalkan
+[80:37-80:39] dari ini dia produksi 500, tapi ternyata
+[80:39-80:41] misalkan masukin 400, kayak gitu.
+[80:41-80:43] Jadi kan angkutannya kayak
+[80:43-80:45] ya, dia bisa modulasi data.
+[80:45-80:47] Nah, kemarin saya coba test
+[80:47-80:50] ketika edit,
+[80:50-80:52] ini misalkan data-nya kan sudah terverifikasi
+[80:52-80:54] sama blockchain-nya.
+[80:54-80:56] Basisnya penting sama
+[80:56-80:58] hasil yang ada di lokal data play
+[80:58-81:00] sama yang ada di blockchain.
+[81:00-81:02] Tapi gak ada beresannya sama ya?
+[81:02-81:04] Sampai hampir kan 200 baru ya?
+[81:04-81:06] Ini kan terverifikasi.
+[81:06-81:08] Oh, iya.
+[81:08-81:10] Aku ngadoin.
+[81:10-81:12] Oke.
+[81:12-81:14] Jadi, kalau misalkan edit batch,
+[81:14-81:16] contohnya
+[81:16-81:18] ganti jenisnya 500.
+[81:28-81:36] Oh, itu gak apa-apa.
+[81:36-81:38] Tidak.
+[81:38-81:40] Kenapa itu terverifikasi?
+[81:40-81:46] Kemarin itu terverifikasi, gitu.
+[81:46-81:48] Jadi, pasti yang bedanya.
+[81:48-81:50] Kok ini sama?
+[81:50-81:53] Oke.
+[81:53-81:55] Gak bisa kira-kira sama-sama.
+[81:57-81:59] Berapa beres kamu, kan?
+[81:59-82:21] Betul.
+[82:23-82:25] Bisa ya?
+[82:25-82:27] Tidak.
+[82:27-82:34] Bisa gak?
+[82:34-82:36] Terasa...
+[82:36-82:38] Tentang ya?
+[82:38-83:01] Terasa senang.
+[83:01-83:03] Ya, respect.
+[83:03-83:16] Ya, gak apa-apa.
+[83:16-83:18] Terpengaruhi.
+[83:22-83:24] Gimana? Bisa?
+[83:24-83:26] Iya, menanti seru.
+[83:26-83:28] Tapi gini.
+[83:28-83:30] Sebelum aku sudah...
+[83:30-83:32] Lari ke AI.
+[83:32-83:34] Mau tanya.
+[83:34-83:36] Ini,
+[83:36-83:38] kan tadi kita lihat bahwa
+[83:38-83:40] master produk masih kece.
+[83:40-83:42] Batch.
+[83:42-83:44] Produksi.
+[83:44-83:46] Batch pembelian juga.
+[83:46-83:48] Oh, per...
+[83:48-83:50] Jadi, yang masuk obrol.
+[83:50-83:52] Jadi, itu awalnya dari produk.
+[83:52-83:54] Batch produknya.
+[83:54-83:56] Terus pas tepi ke order.
+[83:56-83:58] Terus sampai dia kirim.
+[83:58-84:00] Sampai diterima.
+[84:00-84:02] Oke.
+[84:02-84:04] Jadi, akan masuk awal batch-nya.
+[84:04-84:06] Terus masuk juga
+[84:06-84:08] barang kode ini.
+[84:08-84:10] Itu ada di mana sekarang?
+[84:10-84:12] Per barang itu per batch-nya?
+[84:12-84:14] Atau gimana tadi?
+[84:14-84:16] Per batch.
+[84:16-84:18] Per batch barang.
+[84:18-84:20] Jadi, masuk sini.
+[84:20-84:22] Dan nanti batch barang ini, masuk sini.
+[84:22-84:24] Terus nanti
+[84:24-84:26] barcode-nya itu
+[84:26-84:28] berarti saat dengan
+[84:28-84:30] batch barang di situ.
+[84:30-84:32] Barcode ini
+[84:32-84:34] pas di batch ada.
+[84:34-84:36] Pas dia pesan itu
+[84:36-84:40] ada barcode-nya seperti itu.
+[84:40-84:42] Pas dia pesan.
+[84:42-84:44] Pas beli.
+[84:44-84:46] Barcode di product-nya.
+[84:48-84:50] Maksud saya,
+[84:50-84:52] pada akhirnya, barcode ini
+[84:52-84:54] digunakan untuk mengkoneksikan
+[84:54-84:56] dunia maya.
+[84:56-84:58] Dengan dunia fisiknya.
+[85:00-85:02] Maka, apa
+[85:02-85:04] di fisiknya ini yang ditempari barcode?
+[85:06-85:08] Dari batch itu,
+[85:08-85:10] kan ada
+[85:10-85:12] dunia itu yang ditempari barcode.
+[85:12-85:14] Berarti, kayak ada
+[85:14-85:16] box-box-nya itu.
+[85:16-85:18] Atau tarp itu?
+[85:18-85:20] Box-nya.
+[85:20-85:22] Box-nya
+[85:22-85:24] dalam satu product-nya.
+[85:24-85:26] Terus ada product-nya.
+[85:26-85:28] Jadi, sebenarnya batch itu dibikin
+[85:28-85:30] bisa lebih dari satu product.
+[85:30-85:32] Oh, di dalam satu batch itu
+[85:32-85:34] ada lebih dari satu product?
+[85:34-85:36] Bisa, Pak.
+[85:36-85:38] Jadi, saya bikinnya itu
+[85:38-85:40] pas product itu dibikin,
+[85:40-85:42] itu batch-nya itu bisa
+[85:42-85:44] digunakan.
+[85:44-85:46] Nah, itu dari product itu, Pak.
+[85:46-85:48] Gak, product-nya dan barcode-nya
+[85:48-85:50] gak bisa.
+[85:52-85:54] Kayak, misalkan kita itu
+[85:54-85:56] eh,
+[85:56-85:58] saya
+[85:58-86:00] gak terlalu
+[86:00-86:02] yakin.
+[86:02-86:04] Misalnya, indomie.
+[86:04-86:08] Bungkus indomie.
+[86:08-86:10] Itu kodanya beda sih.
+[86:10-86:12] Jadi, kan artinya
+[86:12-86:14] dia itu benar-benar tahu satu bungkus
+[86:14-86:16] indomie kemana.
+[86:16-86:18] Nah, yang punya ku nanti apakah
+[86:18-86:20] santik term gitu.
+[86:20-86:22] Nah, itu
+[86:22-86:24] saya itu bingung.
+[86:24-86:26] Sebenarnya, barcode-nya itu kan
+[86:26-86:28] sebenarnya kalau di dunia aslinya
+[86:28-86:30] product itu pasti
+[86:30-86:32] punya kode-nya sendiri-sendiri.
+[86:32-86:34] Nah, kalau misalkan
+[86:34-86:36] di sini, saya itu bingung
+[86:36-86:38] kalau misalkan
+[86:38-86:40] 1 ribu nih, berarti kan anggapannya kodanya itu
+[86:40-86:42] juga 1 ribu.
+[86:42-86:44] Kecederaan dia kayak gitu.
+[86:46-86:48] Masalahnya
+[86:48-86:50] kalau dikantik itu per batch
+[86:50-86:52] berarti kan
+[86:52-86:54] artinya ini adalah karena
+[86:54-86:56] sebatas-sebatasnya bahwa
+[86:56-86:58] batch itu sementara.
+[86:58-87:00] Tapi kita gak bisa tahu
+[87:00-87:02] perbarangnya.
+[87:02-87:04] Bahkan dikantik pun
+[87:04-87:06] gak tahu.
+[87:06-87:24] Kalau itu benar-benar perbarang
+[87:24-87:26] maka
+[87:26-87:28] kayak barcode ini kesimpan
+[87:28-87:30] dia, belum jil.
+[87:36-87:38] Belum repot ya.
+[87:38-87:40] Ya, pokoknya misalkan 1 ribu aja
+[87:40-87:44] sih.
+[87:44-87:46] Tapi yang perlu
+[87:46-87:48] kamu anggap itu semua?
+[87:48-87:50] Yang dari
+[87:50-87:52] perpindahan karangnya sih, Pak.
+[87:52-87:54] Jadi kayak misalkan dari
+[87:54-87:56] produksen di UDHP,
+[87:56-87:58] disimptor. Terus
+[87:58-88:00] semua kan perpindahannya disimptor
+[88:00-88:02] semua ke produksen.
+[88:02-88:04] Jadi kalau misalkan
+[88:04-88:06] orang-orang bilang, oh sebarisnya ini udah tak
+[88:06-88:08] antar, kadangnya itu belum diantar.
+[88:08-88:10] Menurut saya,
+[88:10-88:12] kamu pernah gak aware
+[88:12-88:14] di supermarket?
+[88:14-88:16] Ya.
+[88:16-88:18] Kadang di supermarket itu
+[88:18-88:20] kayaknya dia itu benar-benar
+[88:20-88:22] kan satu-satu perhubungan.
+[88:22-88:24] Tapi ada juga, kamu pernah gak
+[88:24-88:26] lihat supermarket yang kamu beli, Mak?
+[88:26-88:28] Ada ini kayaknya satu.
+[88:28-88:30] Salah satu lebih dari satu.
+[88:30-88:32] Kali lima.
+[88:32-88:34] Nah.
+[88:34-88:36] Itu kayak,
+[88:36-88:38] perlu menarik tahu
+[88:38-88:40] sebenernya.
+[88:40-88:42] Kan ini kayaknya berbeda-beda gitu.
+[88:42-88:44] Terus ya, apa caranya dek stock up nami?
+[88:44-88:46] Apakah dekatannya stock up nami
+[88:46-88:48] benar-benar gak lihat barang-barang
+[88:48-88:50] karena ada ini kali lima gitu?
+[88:50-88:52] Atau
+[88:52-88:54] ya apa ya? Atau
+[88:54-88:56] Sesuatu yang menyebutkan
+[88:56-89:01] walaupun kali lima itu udah diteksi.
+[89:01-89:03] Eh, menurut saya perlu
+[89:03-89:05] dicari tahu. Karena menarik itu.
+[89:05-89:07] Bivirnya gitu.
+[89:07-89:09] Kayak, dekat satu-satu
+[89:09-89:11] bisa. Tapi kadang-kadang dia
+[89:11-89:13] gitu juga. Lalu langsung ada pirong
+[89:13-89:15] gitu.
+[89:15-89:19] Dan ganyanya yoi semua, sering gitu.
+[89:19-89:21] Jadi itu cari tahu dulu. Karena kita harus
+[89:21-89:23] harus
+[89:23-89:28] kita harus benar-benar
+[89:28-89:30] yakin dengan apa yang kita lakukan.
+[89:30-89:34] Yang kita lakukan itu benar.
+[89:34-89:36] Kenapa kalau itu diambilkan?
+[89:36-89:38] Kenapa kalau harus diambilkan?
+[89:38-89:40] Kamu ada gak ini, apapun
+[89:40-89:42] desa teori atau desa teori jil?
+[89:42-89:44] Tapi banyak itu jodohnya.
+[89:44-89:46] Nah, cukup kamu baca lagi.
+[89:46-89:49] Kalau di situ, ya apa deh?
+[89:49-89:51] Mungkin kita bisa ada inspirasi dari situ.
+[89:51-89:53] Gitu.
+[89:53-89:55] Kayak inspirasi itu
+[89:55-89:57] penjawabnya sebenernya. Karena kan kita
+[89:57-89:59] gak bergabung kan. Itu kayak secara
+[89:59-90:10] kita itu beragum kan. Kayak apa?
+[90:14-90:16] Berarti
+[90:16-90:24] paling istirahat banyak
+[90:24-90:26] jendretnya. Jendret di awal kan.
+[90:26-90:28] Terus kalau itu nanti kamu jendret.
+[90:28-90:34] Itu jendretnya apa?
+[90:34-90:38] Iya, jendret kembali.
+[90:38-90:40] Apa jendret kembali? Maksudnya kita kayak
+[90:40-90:42] harus jendret dulu gak?
+[90:42-90:44] Sebagainya. Sebagainya.
+[90:44-90:46] Sebenernya cuma supaya kita paham
+[90:46-90:48] apa sistemnya itu.
+[90:48-90:50] Finalnya kayak apa?
+[90:50-90:52] Kalau ada yang paham, kita
+[90:52-90:56] itu sih sebenernya.
+[90:56-90:58] Sambil kamu kacau-kacau.
+[90:58-91:02] Yang itu kayak
+[91:02-91:04] ya always lingkungan ini.
+[91:04-91:06] Iya, di situ. Itu oke.
+[91:06-91:08] Tapi maksudnya kayak tadi ada
+[91:08-91:10] paham mental.
+[91:10-91:12] Karena kan kita juga gak tau
+[91:12-91:18] susah kita ngapain.
+[91:18-91:20] Produk ini kalau dimasukin
+[91:20-91:22] bisa ngapain?
+[91:24-91:29] Alasan saya itu
+[91:29-91:31] sampai kamu merumuhkan Mas Wathang.
+[91:31-91:33] Kan diskusi produknya.
+[91:33-91:39] Oke.
+[91:43-91:45] Thank you ya.
+[91:45-91:47] Terima kasih.
