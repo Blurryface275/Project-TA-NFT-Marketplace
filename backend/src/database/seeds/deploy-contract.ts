@@ -44,7 +44,7 @@ async function main() {
   const hash = await walletClient.deployContract({
     abi,
     bytecode,
-    gas: 22_000_000n, // Naikkan batas gas agar tidak Out of Gas (aktual ~18.04M)
+    gas: 28_000_000n, // Naikkan batas gas agar tidak Out of Gas di Sepolia
   });
 
   console.log(`🚀 Transaksi Deploy terkirim! TxHash: ${hash}`);

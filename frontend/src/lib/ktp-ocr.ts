@@ -10,6 +10,7 @@ export interface NormalizedCropBox {
 export interface KtpScanResult {
   nik: string | null;
   durationMs: number;
+  rawText?: string;
 }
 
 const OCR_CHAR_MAP: Record<string, string> = {
@@ -56,6 +57,26 @@ function normalizeDigitRun(rawRun: string): string {
   );
 }
 
+function isValidProvinceCode(nik: string): boolean {
+  const prov = Number(nik.slice(0, 2));
+  return prov >= 11 && prov <= 94;
+}
+
+function findBestSlidingNik(normalized: string): string | null {
+  let fallback: string | null = null;
+  for (let i = 0; i <= normalized.length - 16; i++) {
+    const candidate = normalized.slice(i, i + 16);
+    if (!isValidNikCandidate(candidate)) continue;
+    if (isValidProvinceCode(candidate)) {
+      return candidate;
+    }
+    if (!fallback) {
+      fallback = candidate;
+    }
+  }
+  return fallback;
+}
+
 /**
  * Extract a 16-digit Indonesian NIK from raw OCR text.
  * Pure function with zero DOM/Tesseract dependencies so it runs in Node tests.
@@ -73,13 +94,26 @@ export function extractNikFromOcrText(rawText: string): string | null {
       const normalized = normalizeDigitRun(run);
       if (!normalized) continue;
 
-      const matches = normalized.match(/\d{16}/g);
-      if (!matches) continue;
-
-      for (const candidate of matches) {
-        if (isValidNikCandidate(candidate)) {
-          return candidate;
+      if (normalized.length === 16) {
+        if (isValidNikCandidate(normalized)) {
+          return normalized;
         }
+        continue;
+      }
+
+      // If run has > 16 digits (e.g. "1 3578012345670001"), prefer an exact 16-digit token first
+      const tokens = run.trim().split(/\s+/);
+      for (const token of tokens) {
+        const normToken = normalizeDigitRun(token);
+        if (normToken.length === 16 && isValidNikCandidate(normToken)) {
+          return normToken;
+        }
+      }
+
+      // Otherwise check sliding windows, preferring valid Indonesian province codes (11..94)
+      const slidingMatch = findBestSlidingNik(normalized);
+      if (slidingMatch) {
+        return slidingMatch;
       }
     }
   }
@@ -101,8 +135,8 @@ export async function warmupKtpOcrWorker(): Promise<Worker | null> {
       const Tesseract = await import("tesseract.js");
       const worker = await Tesseract.createWorker("eng", 1);
       await worker.setParameters({
-        tessedit_char_whitelist: "0123456789",
-        tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
+        tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
+        user_defined_dpi: "300",
       });
       return worker;
     })().catch((err) => {
@@ -114,42 +148,10 @@ export async function warmupKtpOcrWorker(): Promise<Worker | null> {
   return workerPromise;
 }
 
-function computeOtsuThreshold(histogram: Uint32Array, totalPixels: number): number {
-  let sum = 0;
-  for (let i = 0; i < 256; i++) {
-    sum += i * histogram[i];
-  }
-
-  let sumBackground = 0;
-  let weightBackground = 0;
-  let maxVariance = -1;
-  let threshold = 128;
-
-  for (let i = 0; i < 256; i++) {
-    weightBackground += histogram[i];
-    if (weightBackground === 0) continue;
-
-    const weightForeground = totalPixels - weightBackground;
-    if (weightForeground === 0) break;
-
-    sumBackground += i * histogram[i];
-    const meanBackground = sumBackground / weightBackground;
-    const meanForeground = (sum - sumBackground) / weightForeground;
-    const diff = meanBackground - meanForeground;
-    const betweenVariance = weightBackground * weightForeground * diff * diff;
-
-    if (betweenVariance > maxVariance) {
-      maxVariance = betweenVariance;
-      threshold = i;
-    }
-  }
-
-  return threshold;
-}
-
 /**
- * Crop and binarize a video frame or image element so dark e-KTP NIK digits
- * stand out cleanly against the blue card background.
+ * Crop and apply percentile contrast-enhanced grayscale (p5..p90 linear stretch
+ * with mild contrast boost) so dark e-KTP NIK digits stand out cleanly while
+ * preserving anti-aliased edges for Tesseract's LSTM.
  */
 export function preprocessNikCrop(
   source: HTMLVideoElement | HTMLImageElement,
@@ -192,38 +194,49 @@ export function preprocessNikCrop(
   const data = imageData.data;
   const totalPixels = targetWidth * targetHeight;
   const gray = new Uint8Array(totalPixels);
-
-  let minGray = 255;
-  let maxGray = 0;
+  const histogram = new Uint32Array(256);
 
   for (let i = 0, p = 0; i < data.length; i += 4, p++) {
     const lum = Math.round(
       0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2],
     );
     gray[p] = lum;
-    if (lum < minGray) minGray = lum;
-    if (lum > maxGray) maxGray = lum;
+    histogram[lum]++;
   }
 
-  const range = Math.max(1, maxGray - minGray);
-  const histogram = new Uint32Array(256);
+  const p5Target = totalPixels * 0.05;
+  const p90Target = totalPixels * 0.9;
+  let cumulative = 0;
+  let p5 = 0;
+  let p90 = 255;
+  let foundP5 = false;
 
-  for (let p = 0; p < totalPixels; p++) {
-    const stretched = Math.min(
-      255,
-      Math.max(0, Math.round(((gray[p] - minGray) * 255) / range)),
-    );
-    gray[p] = stretched;
-    histogram[stretched]++;
+  for (let i = 0; i < 256; i++) {
+    cumulative += histogram[i];
+    if (!foundP5 && cumulative >= p5Target) {
+      p5 = i;
+      foundP5 = true;
+    }
+    if (cumulative >= p90Target) {
+      p90 = i;
+      break;
+    }
   }
 
-  const threshold = computeOtsuThreshold(histogram, totalPixels);
+  const range = Math.max(1, p90 - p5);
+  const lut = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const norm = Math.min(1, Math.max(0, (i - p5) / range));
+    // Mild contrast boost around midpoint: dark text -> 0..40, card bg -> 200..255
+    const boosted = Math.min(1, Math.max(0, (norm - 0.5) * 1.35 + 0.5));
+    lut[i] = Math.round(boosted * 255);
+  }
 
   for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-    const bin = gray[p] <= threshold ? 0 : 255;
-    data[i] = bin;
-    data[i + 1] = bin;
-    data[i + 2] = bin;
+    const val = lut[gray[p]];
+    data[i] = val;
+    data[i + 1] = val;
+    data[i + 2] = val;
     data[i + 3] = 255;
   }
 
@@ -244,7 +257,11 @@ export async function scanNikFromVideoFrame(
   const canvas = preprocessNikCrop(video, cropNorm);
   const { data } = await worker.recognize(canvas);
   const nik = extractNikFromOcrText(data.text);
-  return { nik, durationMs: Math.round(performance.now() - start) };
+  return {
+    nik,
+    durationMs: Math.round(performance.now() - start),
+    rawText: data.text,
+  };
 }
 
 function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
@@ -267,34 +284,41 @@ export async function scanNikFromImageFile(file: File): Promise<KtpScanResult> {
   try {
     const img = await loadImageFromUrl(objectUrl);
 
-    // 1. Try top-half NIK band first (fast single-line mode)
+    // 1. Try top-half NIK band first
     const topBandCanvas = preprocessNikCrop(img, {
-      x: 0.08,
-      y: 0.14,
-      w: 0.84,
-      h: 0.28,
+      x: 0.05,
+      y: 0.12,
+      w: 0.9,
+      h: 0.35,
     });
     const topResult = await worker.recognize(topBandCanvas);
     let nik = extractNikFromOcrText(topResult.data.text);
+    let rawText = topResult.data.text;
 
-    // 2. Fallback to full card image in multi-line block mode
+    // 2. Fallback to full card image (contrast-enhanced)
     if (!nik) {
-      const Tesseract = await import("tesseract.js");
-      try {
-        await worker.setParameters({
-          tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
-        });
-        const fullCanvas = preprocessNikCrop(img);
-        const fullResult = await worker.recognize(fullCanvas);
-        nik = extractNikFromOcrText(fullResult.data.text);
-      } finally {
-        await worker.setParameters({
-          tessedit_pageseg_mode: Tesseract.PSM.SINGLE_LINE,
-        });
+      const fullCanvas = preprocessNikCrop(img);
+      const fullResult = await worker.recognize(fullCanvas);
+      nik = extractNikFromOcrText(fullResult.data.text);
+      if (fullResult.data.text.trim()) {
+        rawText = fullResult.data.text;
       }
     }
 
-    return { nik, durationMs: Math.round(performance.now() - start) };
+    // 3. Fallback to raw uncropped image (in case contrast stretch hurt clean/dark photos)
+    if (!nik) {
+      const rawResult = await worker.recognize(img);
+      nik = extractNikFromOcrText(rawResult.data.text);
+      if (rawResult.data.text.trim()) {
+        rawText = rawResult.data.text;
+      }
+    }
+
+    return {
+      nik,
+      durationMs: Math.round(performance.now() - start),
+      rawText,
+    };
   } finally {
     URL.revokeObjectURL(objectUrl);
   }

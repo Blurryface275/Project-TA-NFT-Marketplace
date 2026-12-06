@@ -280,7 +280,7 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
     nonce: nonce,
   };
 
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=1&data=${encodeURIComponent(
+  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=16&ecc=L&data=${encodeURIComponent(
     JSON.stringify(qrPayload),
   )}`;
 
@@ -486,15 +486,16 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
           {/* Dynamic 60-second QR Code Box */}
           {showQR && (
             <div className="p-4 rounded-2xl bg-[#F0EDE4] border border-black/[0.08] flex flex-col items-center justify-center space-y-3 text-center animate-in fade-in">
-              <div className="p-3 bg-white rounded-xl border border-black/[0.08] shadow-xs">
+              <div className="p-4 bg-white rounded-xl border border-black/[0.08] shadow-xs">
                 {timeLeft > 0 ? (
                   <img
                     src={qrImageUrl}
                     alt={`Dynamic QR Ticket #${ticket.tokenId}`}
-                    className="w-56 h-56 object-contain mx-auto rounded-lg"
+                    className="w-64 h-64 sm:w-72 sm:h-72 object-contain mx-auto"
+                    style={{ imageRendering: "pixelated" }}
                   />
                 ) : (
-                  <div className="w-56 h-56 flex flex-col items-center justify-center bg-stone-50 text-[#736E65] rounded-lg p-4 space-y-2">
+                  <div className="w-64 h-64 sm:w-72 sm:h-72 flex flex-col items-center justify-center bg-stone-50 text-[#736E65] rounded-lg p-4 space-y-2">
                     <AlertCircle className="w-8 h-8 text-[#FF5A36]" />
                     <span className="text-xs font-bold text-[#171717]">
                       QR kedaluwarsa

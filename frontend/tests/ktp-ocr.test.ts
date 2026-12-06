@@ -67,3 +67,18 @@ test("extractNikFromOcrText ignores shorter numbers and returns null when absent
   assert.equal(extractNikFromOcrText(""), null);
   assert.equal(extractNikFromOcrText("0000000000000000"), null);
 });
+
+test("extractNikFromOcrText handles NIK label and stray leading digits", () => {
+  assert.equal(
+    extractNikFromOcrText("NIK : 3578012345670001"),
+    "3578012345670001",
+  );
+  assert.equal(
+    extractNikFromOcrText("1 3578012345670001"),
+    "3578012345670001",
+  );
+  assert.equal(
+    extractNikFromOcrText("00003578012345670001"),
+    "3578012345670001",
+  );
+});

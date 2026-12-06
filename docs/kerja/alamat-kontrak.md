@@ -7,11 +7,11 @@
 
 | Apa | Alamat |
 |---|---|
-| `TicketContract` | [`0xF52E81FFb7A3663e4C671642F7C6634d8E5eCB01`](https://sepolia.etherscan.io/address/0xF52E81FFb7A3663e4C671642F7C6634d8E5eCB01) |
-| `MarketplaceContract` | [`0xc37FC4af4E0789D92384DD2D08cB9417a4f58531`](https://sepolia.etherscan.io/address/0xc37FC4af4E0789D92384DD2D08cB9417a4f58531) |
+| `TicketContract` | [`0xe34841337d857185110edad4f2d064b52ac88757`](https://sepolia.etherscan.io/address/0xe34841337d857185110edad4f2d064b52ac88757) |
+| `MarketplaceContract` | [`0x84f888c58215768d425a0a7499de277e3c667889`](https://sepolia.etherscan.io/address/0x84f888c58215768d425a0a7499de277e3c667889) |
 | Wallet admin (pengirim transaksi, `systemSigner`, relayer marketplace, organizer on-chain) | [`0x8C2CF82F28567478eE12d2fDE1bF6E7304D1e0DA`](https://sepolia.etherscan.io/address/0x8C2CF82F28567478eE12d2fDE1bF6E7304D1e0DA) |
 
-Sumbernya `backend/.env` per 30 November 2026 (deploy ulang, source terverifikasi di Etherscan).
+Sumbernya `backend/.env` per 7 Desember 2026 (deploy ulang arsitektur 2 tahap `preMint`, source terverifikasi di Etherscan).
 
 Kontrak lama (`TicketContract` `0x189638720efc19bdb1207bc973060355cf0913f0`, `MarketplaceContract` `0x7ee8a72b86a0a388214d88c83f547fc3e8223de4`) udah ga dipakai. Isinya build lama: event `TicketMinted` belum punya `seatNumber`, jadi beda sama source di repo.
 

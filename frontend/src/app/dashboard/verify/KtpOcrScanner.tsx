@@ -10,10 +10,10 @@ import {
 } from "@/lib/ktp-ocr";
 
 const NIK_CROP_BOX: NormalizedCropBox = {
-  x: 0.12,
-  y: 0.38,
-  w: 0.76,
-  h: 0.22,
+  x: 0.08,
+  y: 0.30,
+  w: 0.84,
+  h: 0.32,
 };
 
 interface KtpOcrScannerProps {
@@ -30,6 +30,9 @@ export default function KtpOcrScanner({
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [isPreparing, setIsPreparing] = useState(false);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
+  const [isScanningFrame, setIsScanningFrame] = useState(false);
+  const [scanCount, setScanCount] = useState(0);
+  const [lastSnippet, setLastSnippet] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -37,6 +40,7 @@ export default function KtpOcrScanner({
   const streamRef = useRef<MediaStream | null>(null);
   const isMountedRef = useRef(true);
   const isCameraOpenRef = useRef(false);
+  const isScanningFrameRef = useRef(false);
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onNikDetectedRef = useRef(onNikDetected);
 
@@ -46,6 +50,7 @@ export default function KtpOcrScanner({
 
   const stopCamera = useCallback(() => {
     isCameraOpenRef.current = false;
+    isScanningFrameRef.current = false;
     if (scanTimerRef.current) {
       clearTimeout(scanTimerRef.current);
       scanTimerRef.current = null;
@@ -62,6 +67,9 @@ export default function KtpOcrScanner({
     if (isMountedRef.current) {
       setIsCameraOpen(false);
       setIsPreparing(false);
+      setIsScanningFrame(false);
+      setScanCount(0);
+      setLastSnippet(null);
     }
   }, []);
 
@@ -73,6 +81,46 @@ export default function KtpOcrScanner({
     };
   }, [stopCamera]);
 
+  const scanSingleVideoFrame = useCallback(async (): Promise<boolean> => {
+    const video = videoRef.current;
+    if (
+      !video ||
+      video.readyState < 2 ||
+      video.videoWidth <= 0 ||
+      isScanningFrameRef.current
+    ) {
+      return false;
+    }
+
+    isScanningFrameRef.current = true;
+    setIsScanningFrame(true);
+    try {
+      const { nik, durationMs, rawText } = await scanNikFromVideoFrame(
+        video,
+        NIK_CROP_BOX,
+      );
+      if (!isMountedRef.current || !isCameraOpenRef.current) return false;
+
+      if (nik) {
+        stopCamera();
+        setStatusMessage(null);
+        setErrorMessage(null);
+        onNikDetectedRef.current(nik, durationMs);
+        return true;
+      }
+
+      setScanCount((prev) => prev + 1);
+      const snippet = (rawText ?? "").replace(/\s+/g, " ").trim().slice(0, 28);
+      setLastSnippet(snippet || null);
+      return false;
+    } finally {
+      isScanningFrameRef.current = false;
+      if (isMountedRef.current) {
+        setIsScanningFrame(false);
+      }
+    }
+  }, [stopCamera]);
+
   const scheduleNextFrame = useCallback(() => {
     const tick = () => {
       if (!isMountedRef.current || !isCameraOpenRef.current) return;
@@ -80,25 +128,21 @@ export default function KtpOcrScanner({
       scanTimerRef.current = setTimeout(async () => {
         if (!isMountedRef.current || !isCameraOpenRef.current) return;
 
-        const video = videoRef.current;
-        if (video && video.readyState >= 2 && video.videoWidth > 0) {
-          try {
-            const { nik, durationMs } = await scanNikFromVideoFrame(
-              video,
-              NIK_CROP_BOX,
-            );
-            if (!isMountedRef.current || !isCameraOpenRef.current) return;
-
-            if (nik) {
-              stopCamera();
-              setStatusMessage(null);
-              setErrorMessage(null);
-              onNikDetectedRef.current(nik, durationMs);
-              return;
-            }
-          } catch {
-            // Continue scanning next frame on transient frame errors
+        try {
+          const detected = await scanSingleVideoFrame();
+          if (detected || !isMountedRef.current || !isCameraOpenRef.current) {
+            return;
           }
+        } catch (err: unknown) {
+          if (!isMountedRef.current) return;
+          stopCamera();
+          setStatusMessage(null);
+          setErrorMessage(
+            err instanceof Error && err.message
+              ? err.message
+              : "Gagal memindai frame KTP",
+          );
+          return;
         }
 
         tick();
@@ -106,7 +150,25 @@ export default function KtpOcrScanner({
     };
 
     tick();
-  }, [stopCamera]);
+  }, [scanSingleVideoFrame, stopCamera]);
+
+  const handleManualScan = async () => {
+    if (!isCameraOpenRef.current || isPreparing || isScanningFrameRef.current) {
+      return;
+    }
+    try {
+      await scanSingleVideoFrame();
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      stopCamera();
+      setStatusMessage(null);
+      setErrorMessage(
+        err instanceof Error && err.message
+          ? err.message
+          : "Gagal memindai frame KTP",
+      );
+    }
+  };
 
   const handleOpenCamera = async () => {
     if (disabled || isProcessingFile) return;
@@ -119,6 +181,8 @@ export default function KtpOcrScanner({
 
     onCameraOpen?.();
     setErrorMessage(null);
+    setScanCount(0);
+    setLastSnippet(null);
     setStatusMessage("Menyiapkan pemindai KTP...");
     setIsPreparing(true);
     setIsCameraOpen(true);
@@ -157,7 +221,9 @@ export default function KtpOcrScanner({
       }
 
       setIsPreparing(false);
-      setStatusMessage("Arahkan baris 16 digit NIK KTP ke dalam kotak");
+      setStatusMessage(
+        "Memindai baris NIK... posisikan angka 16 digit di dalam kotak merah",
+      );
       scheduleNextFrame();
     } catch (err: unknown) {
       stopCamera();
@@ -260,13 +326,13 @@ export default function KtpOcrScanner({
       </div>
 
       {isCameraOpen && (
-        <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-stone-900 border border-black/[0.12]">
+        <div className="relative w-full rounded-xl overflow-hidden bg-stone-900 border border-black/[0.12]">
           <video
             ref={videoRef}
             playsInline
             muted
             autoPlay
-            className="w-full h-full object-cover"
+            className="w-full h-auto block"
           />
 
           {/* Horizontal ROI guide box with outer translucent mask */}
@@ -295,15 +361,49 @@ export default function KtpOcrScanner({
         </div>
       )}
 
-      {statusMessage && !errorMessage && (
-        <p className="text-[11px] font-medium text-[#736E65] flex items-center gap-1.5">
-          {isProcessingFile || isPreparing ? (
-            <Loader2 className="w-3 h-3 animate-spin text-[#D94520] shrink-0" />
-          ) : (
-            <ScanLine className="w-3 h-3 text-[#D94520] shrink-0" />
+      {isCameraOpen && !isPreparing && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleManualScan}
+            disabled={isScanningFrame}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#171717] text-white hover:bg-stone-800 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isScanningFrame ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF5A36]" />
+                <span>Membaca frame...</span>
+              </>
+            ) : (
+              <>
+                <ScanLine className="w-3.5 h-3.5 text-[#FF5A36]" />
+                <span>Baca Frame Sekarang</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      {(statusMessage || (isCameraOpen && !isPreparing)) && !errorMessage && (
+        <div className="space-y-1">
+          <p className="text-[11px] font-medium text-[#736E65] flex items-center gap-1.5">
+            {isProcessingFile || isPreparing ? (
+              <Loader2 className="w-3 h-3 animate-spin text-[#D94520] shrink-0" />
+            ) : (
+              <ScanLine className="w-3 h-3 text-[#D94520] shrink-0" />
+            )}
+            <span>
+              {isCameraOpen && !isPreparing
+                ? `Memindai (percobaan #${scanCount + 1})... posisikan baris NIK di kotak merah`
+                : statusMessage}
+            </span>
+          </p>
+          {isCameraOpen && !isPreparing && lastSnippet && /\d/.test(lastSnippet) && (
+            <p className="text-[11px] font-medium text-[#D94520] pl-4">
+              Terlihat: {lastSnippet} (dekatkan/fokuskan kamera)
+            </p>
           )}
-          <span>{statusMessage}</span>
-        </p>
+        </div>
       )}
 
       {errorMessage && (

@@ -59,6 +59,16 @@ export default function VerifyClient() {
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [verifyResult, setVerifyResult] = useState<DualScanState | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const qrRemainingSeconds =
+    scannedData && !verifyResult?.success
+      ? (() => {
+          const expiresAtMs = Date.parse(scannedData.signedAt) + 60_000;
+          if (isNaN(expiresAtMs)) return 0;
+          return Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000));
+        })()
+      : null;
 
   const nikInputElemRef = useRef<HTMLInputElement>(null);
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
@@ -73,6 +83,15 @@ export default function VerifyClient() {
   useEffect(() => {
     void warmupKtpOcrWorker();
   }, []);
+
+  useEffect(() => {
+    if (!scannedData || verifyResult?.success) return;
+
+    const interval = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [scannedData, verifyResult?.success]);
 
   const formatOcrDurationBadge = (durationMs: number) => {
     const secs = (durationMs / 1000).toFixed(1).replace(".", ",");
@@ -148,19 +167,29 @@ export default function VerifyClient() {
     const startScanner = async () => {
       setCameraError(null);
       try {
-        const { Html5Qrcode } = await import("html5-qrcode");
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import(
+          "html5-qrcode"
+        );
         if (!isMounted) return;
 
         let qrCodeScanner = html5QrCodeRef.current;
         if (!qrCodeScanner) {
-          qrCodeScanner = new Html5Qrcode("qr-reader-container");
+          qrCodeScanner = new Html5Qrcode("qr-reader-container", {
+            formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+            experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+            verbose: false,
+          });
           html5QrCodeRef.current = qrCodeScanner;
         }
 
         const scanConfig = {
-          fps: 15,
-          qrbox: { width: 260, height: 260 },
-          aspectRatio: 1.0,
+          fps: 20,
+          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+            const side = Math.floor(
+              Math.min(viewfinderWidth, viewfinderHeight) * 0.82,
+            );
+            return { width: side, height: side };
+          },
         };
 
         const onScanCallback = async (decodedText: string) => {
@@ -169,6 +198,38 @@ export default function VerifyClient() {
           try {
             const parsed = JSON.parse(decodedText) as ScannedTicketData;
             if (parsed.tokenId && (parsed.walletAddress || parsed.owner)) {
+              const signedMs = parsed.signedAt
+                ? Date.parse(parsed.signedAt)
+                : NaN;
+              const now = Date.now();
+
+              if (
+                isNaN(signedMs) ||
+                now - signedMs > 60_000 ||
+                now - signedMs < -5_000
+              ) {
+                isPausedRef.current = true;
+                try {
+                  if (html5QrCodeRef.current?.isScanning) {
+                    html5QrCodeRef.current.pause();
+                  }
+                } catch {}
+
+                playBeep(false);
+                setScanError(
+                  "QR Code tiket sudah kedaluwarsa (lebih dari 60 detik). Minta pengunjung menekan 'Perbarui QR' di HP-nya, lalu arahkan ulang ke kamera.",
+                );
+
+                setTimeout(() => {
+                  if (!isMounted) return;
+                  isPausedRef.current = false;
+                  try {
+                    html5QrCodeRef.current?.resume();
+                  } catch {}
+                }, 1500);
+                return;
+              }
+
               isPausedRef.current = true;
 
               try {
@@ -181,8 +242,10 @@ export default function VerifyClient() {
                 ...parsed,
                 walletAddress: parsed.walletAddress || parsed.owner || "",
               };
+              setNowMs(now);
               setScannedData(completeData);
               setVerifyResult(null);
+              setScanError(null);
 
               // Beri nada beep bahwa QR berhasil terbaca
               playBeep(true);
@@ -195,8 +258,10 @@ export default function VerifyClient() {
           } catch {}
         };
 
-        const videoConstraint = {
-          facingMode: { exact: "environment" },
+        const videoConstraint: MediaTrackConstraints = {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
         };
 
         try {
@@ -207,21 +272,12 @@ export default function VerifyClient() {
             () => {},
           );
         } catch {
-          try {
-            await qrCodeScanner.start(
-              { facingMode: "environment" },
-              scanConfig,
-              onScanCallback,
-              () => {},
-            );
-          } catch {
-            await qrCodeScanner.start(
-              { facingMode: "user" },
-              scanConfig,
-              onScanCallback,
-              () => {},
-            );
-          }
+          await qrCodeScanner.start(
+            { facingMode: "user" },
+            scanConfig,
+            onScanCallback,
+            () => {},
+          );
         }
       } catch (err: unknown) {
         if (!isMounted) return;
@@ -254,47 +310,6 @@ export default function VerifyClient() {
       }
     };
   }, [cameraActive, activeTab]);
-
-  const handleFileScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setIsVerifying(true);
-      if (html5QrCodeRef.current?.isScanning) {
-        await html5QrCodeRef.current.stop();
-        setCameraActive(false);
-      }
-
-      const { Html5Qrcode } = await import("html5-qrcode");
-      let scanner = html5QrCodeRef.current;
-      if (!scanner) {
-        scanner = new Html5Qrcode("qr-reader-container");
-        html5QrCodeRef.current = scanner;
-      }
-
-      const decodedText = await scanner.scanFile(file, false);
-      const parsed = JSON.parse(decodedText) as ScannedTicketData;
-
-      if (parsed.tokenId && (parsed.walletAddress || parsed.owner)) {
-        setScannedData({
-          ...parsed,
-          walletAddress: parsed.walletAddress || parsed.owner || "",
-        });
-        setVerifyResult(null);
-        setScanError(null);
-      } else {
-        setScanError("QR tiket tidak valid.");
-      }
-    } catch {
-      setScanError(
-        "Gambar QR tidak terbaca. Pastikan foto jelas dan tidak buram.",
-      );
-    } finally {
-      setIsVerifying(false);
-      e.target.value = "";
-    }
-  };
 
   const handleProcessDualScanCamera = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -352,6 +367,7 @@ export default function VerifyClient() {
     setCameraOcrBadge(null);
     setManualOcrBadge(null);
     setVerifyResult(null);
+    setScanError(null);
     isVerifyingRef.current = false;
     if (activeTab === "camera") {
       try {
@@ -359,9 +375,11 @@ export default function VerifyClient() {
           html5QrCodeRef.current.resume();
           isPausedRef.current = false;
         } else if (!cameraActive) {
+          isPausedRef.current = false;
           setCameraActive(true);
         }
       } catch {
+        isPausedRef.current = false;
         setCameraActive(true);
       }
     }
@@ -448,18 +466,6 @@ export default function VerifyClient() {
                 </h2>
               </div>
               <div className="flex items-center gap-2">
-                <label className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#D94520] hover:bg-[#BF3B19] text-white flex items-center gap-1.5 transition cursor-pointer shadow-xs">
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>Unggah foto</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    className="hidden"
-                    onChange={handleFileScan}
-                  />
-                </label>
-
                 <button
                   type="button"
                   onClick={() => setCameraActive((prev) => !prev)}
@@ -553,8 +559,8 @@ export default function VerifyClient() {
 
                 <button
                   type="button"
-                  onClick={() => setCameraActive(true)}
-                  className="w-full text-center text-xs font-semibold text-[#D94520] hover:underline py-1"
+                  onClick={handleReset}
+                  className="w-full text-center text-xs font-semibold text-[#D94520] hover:underline py-1 cursor-pointer"
                 >
                   Pindai tiket berikutnya
                 </button>
@@ -574,10 +580,23 @@ export default function VerifyClient() {
                 </h2>
               </div>
               {scannedData ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
-                  <CheckCircle2 className="w-3 h-3" />
-                  QR Terbaca
-                </span>
+                qrRemainingSeconds === 0 ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">
+                    <XCircle className="w-3 h-3" />
+                    QR Kedaluwarsa
+                  </span>
+                ) : (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${
+                      qrRemainingSeconds !== null && qrRemainingSeconds <= 10
+                        ? "bg-amber-50 border-amber-200 text-amber-700"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3 h-3" />
+                    QR Terbaca • Berlaku {qrRemainingSeconds ?? 60} dtk lagi
+                  </span>
+                )
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold">
                   <AlertCircle className="w-3 h-3" />
@@ -585,6 +604,30 @@ export default function VerifyClient() {
                 </span>
               )}
             </div>
+
+            {scannedData &&
+              qrRemainingSeconds === 0 &&
+              !verifyResult?.success && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <span className="font-semibold">
+                      QR sudah kedaluwarsa — minta pengunjung perbarui QR lalu
+                      pindai ulang
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 font-bold text-xs hover:bg-rose-100 transition shrink-0 cursor-pointer"
+                  >
+                    Pindai ulang QR
+                  </button>
+                </div>
+              )}
 
             <form onSubmit={handleProcessDualScanCamera} className="space-y-4">
               <div className="space-y-1.5">
@@ -631,7 +674,12 @@ export default function VerifyClient() {
 
               <button
                 type="submit"
-                disabled={!scannedData || nikInput.length !== 16 || isVerifying}
+                disabled={
+                  !scannedData ||
+                  qrRemainingSeconds === 0 ||
+                  nikInput.length !== 16 ||
+                  isVerifying
+                }
                 className="w-full py-3 px-4 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isVerifying ? (
