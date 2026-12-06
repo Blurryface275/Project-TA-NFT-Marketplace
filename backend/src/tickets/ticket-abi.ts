@@ -3,11 +3,21 @@ export const TICKET_CONTRACT_ABI = [
     type: 'function',
     name: 'createEvent',
     inputs: [
-      { name: 'eventId', type: 'uint256' },
-      { name: 'organizer', type: 'address' },
-      { name: 'eventTimestamp', type: 'uint64' },
-      { name: 'maxPerWallet', type: 'uint32' },
-      { name: 'eventURI', type: 'string' },
+      {
+        name: 'input',
+        type: 'tuple',
+        components: [
+          { name: 'eventId', type: 'uint256' },
+          { name: 'organizer', type: 'address' },
+          { name: 'organizerId', type: 'uint64' },
+          { name: 'organizerName', type: 'string' },
+          { name: 'eventName', type: 'string' },
+          { name: 'venueLocation', type: 'string' },
+          { name: 'eventTimestamp', type: 'uint64' },
+          { name: 'maxPerWallet', type: 'uint32' },
+          { name: 'eventURI', type: 'string' },
+        ],
+      },
     ],
     outputs: [],
     stateMutability: 'nonpayable',
@@ -18,11 +28,45 @@ export const TICKET_CONTRACT_ABI = [
     inputs: [
       { name: 'eventId', type: 'uint256' },
       { name: 'categoryId', type: 'uint256' },
+      { name: 'name', type: 'string' },
       { name: 'price', type: 'uint96' },
       { name: 'quota', type: 'uint32' },
     ],
     outputs: [],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'preMint',
+    inputs: [
+      { name: 'eventId', type: 'uint256' },
+      { name: 'categoryId', type: 'uint256' },
+      { name: 'count', type: 'uint32' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'getCategory',
+    inputs: [
+      { name: 'eventId', type: 'uint256' },
+      { name: 'categoryId', type: 'uint256' },
+    ],
+    outputs: [
+      {
+        type: 'tuple',
+        components: [
+          { name: 'exists', type: 'bool' },
+          { name: 'price', type: 'uint96' },
+          { name: 'quota', type: 'uint32' },
+          { name: 'preMinted', type: 'uint32' },
+          { name: 'sold', type: 'uint32' },
+          { name: 'name', type: 'string' },
+        ],
+      },
+    ],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -65,10 +109,18 @@ export const TICKET_CONTRACT_ABI = [
       {
         type: 'tuple', // type tuple karena multiple return (return object)
         components: [
+          { name: 'tokenId', type: 'uint256' },
           { name: 'eventId', type: 'uint256' },
           { name: 'categoryId', type: 'uint256' },
+          { name: 'eventName', type: 'string' },
+          { name: 'categoryName', type: 'string' },
+          { name: 'organizerName', type: 'string' },
+          { name: 'eventURI', type: 'string' },
+          { name: 'owner', type: 'address' },
+          { name: 'ownerIdentityHash', type: 'bytes32' },
           { name: 'originalPrice', type: 'uint96' },
           { name: 'used', type: 'bool' },
+          { name: 'purchasedAt', type: 'uint64' },
         ],
       },
     ],
@@ -104,6 +156,16 @@ export const TICKET_CONTRACT_ABI = [
     inputs: [{ name: 'user', type: 'address' }],
     outputs: [{ name: '', type: 'bytes32' }],
     stateMutability: 'view',
+  },
+  {
+    type: 'event',
+    name: 'TicketsPreMinted',
+    inputs: [
+      { name: 'eventId', type: 'uint256', indexed: true },
+      { name: 'categoryId', type: 'uint256', indexed: true },
+      { name: 'count', type: 'uint32', indexed: false },
+      { name: 'totalPreMinted', type: 'uint32', indexed: false },
+    ],
   },
   {
     type: 'event',

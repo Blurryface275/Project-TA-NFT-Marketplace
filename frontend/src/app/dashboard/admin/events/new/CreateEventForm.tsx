@@ -26,6 +26,9 @@ interface CategoryInput {
   quota: number;
 }
 
+// Harus sama dengan PRE_MINT_BATCH_SIZE di backend/src/events/event-chain.domain.ts
+const PRE_MINT_BATCH_SIZE = 50;
+
 export default function CreateEventForm() {
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -98,12 +101,32 @@ export default function CreateEventForm() {
     }
   }, [startDate]);
 
-  const totalAllocatedQuota = useMemo(() => {
-    return categories.reduce((sum, c) => sum + (Number(c.quota) || 0), 0);
-  }, [categories]);
+  const issuancePlan = useMemo(() => {
+    let totalQuota = 0;
+    let totalBatches = 0;
+    for (const c of categories) {
+      const quota = Math.max(0, Number(c.quota) || 0);
+      totalQuota += quota;
+      totalBatches += Math.ceil(quota / PRE_MINT_BATCH_SIZE);
+    }
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const totalChainSteps =
+      1 + categories.length + totalBatches + (hasFlashSale ? 1 : 0);
+    const estimatedSeconds = totalChainSteps * 15;
+    let durationLabel = "kurang dari 1 menit";
+    if (estimatedSeconds >= 60) {
+      const minMinutes = Math.max(1, Math.floor(estimatedSeconds / 60));
+      const maxMinutes = Math.max(
+        minMinutes + 1,
+        Math.ceil((estimatedSeconds + 30) / 60),
+      );
+      durationLabel = `sekitar ${minMinutes} sampai ${maxMinutes} menit`;
+    }
+
+    return { totalQuota, totalBatches, durationLabel };
+  }, [categories, hasFlashSale]);
+
+  const selectBannerFile = (file?: File) => {
     if (!file) return;
 
     if (!file.type.match(/^image\/(jpeg|png|webp)$/)) {
@@ -123,24 +146,13 @@ export default function CreateEventForm() {
     setImagePreview(URL.createObjectURL(file));
   };
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    selectBannerFile(e.target.files?.[0]);
+  };
+
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
-
-    if (!file.type.match(/^image\/(jpeg|png|webp)$/)) {
-      setClientError("Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP.");
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setClientError("Ukuran file melebihi batas 5 MB.");
-      return;
-    }
-
-    setClientError(null);
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+    selectBannerFile(e.dataTransfer.files?.[0]);
   };
 
   const addCategoryRow = () => {
@@ -180,9 +192,9 @@ export default function CreateEventForm() {
       return;
     }
 
-    if (totalAllocatedQuota > capacity) {
+    if (issuancePlan.totalQuota > capacity) {
       setClientError(
-        `Total allocated quota (${totalAllocatedQuota}) exceeds overall capacity (${capacity}).`,
+        `Total allocated quota (${issuancePlan.totalQuota}) exceeds overall capacity (${capacity}).`,
       );
       return;
     }
@@ -647,21 +659,21 @@ export default function CreateEventForm() {
                 <span className="text-[#736E65]">
                   Total Allocated:{" "}
                   <strong className="text-[#171717] font-bold">
-                    {totalAllocatedQuota}
+                    {issuancePlan.totalQuota}
                   </strong>{" "}
                   / {capacity} passes
                 </span>
-                {totalAllocatedQuota > capacity ? (
+                {issuancePlan.totalQuota > capacity ? (
                   <span className="text-rose-600 font-bold flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5" /> Melebihi kapasitas
                   </span>
-                ) : totalAllocatedQuota === capacity ? (
+                ) : issuancePlan.totalQuota === capacity ? (
                   <span className="text-emerald-700 font-bold flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" /> Sesuai kapasitas
                   </span>
                 ) : (
                   <span className="text-amber-700 font-bold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5" /> {capacity - totalAllocatedQuota} Unallocated
+                    <AlertCircle className="w-3.5 h-3.5" /> {capacity - issuancePlan.totalQuota} Unallocated
                   </span>
                 )}
               </div>
@@ -756,15 +768,48 @@ export default function CreateEventForm() {
               </div>
             </div>
 
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-4 rounded-2xl bg-[#FFF5F2] border border-[#D94520]/20 space-y-2"
+            >
+              <div className="flex items-center gap-2 text-xs font-bold text-[#171717]">
+                <Clock className="w-4 h-4 text-[#D94520] shrink-0" />
+                <span>Informasi penerbitan stok tiket</span>
+              </div>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Total{" "}
+                <strong className="text-[#171717] font-semibold">
+                  {issuancePlan.totalQuota.toLocaleString("id-ID")} tiket
+                </strong>{" "}
+                akan diterbitkan otomatis ke dalam{" "}
+                <strong className="text-[#171717] font-semibold">
+                  {issuancePlan.totalBatches} tahap
+                </strong>{" "}
+                (maks. {PRE_MINT_BATCH_SIZE} tiket per tahap), dengan estimasi
+                waktu{" "}
+                <strong className="text-[#171717] font-semibold">
+                  {issuancePlan.durationLabel}
+                </strong>
+                .
+              </p>
+              <p className="text-[11px] font-medium text-[#736E65]">
+                Mohon jangan menutup atau memuat ulang halaman ini selama proses
+                penerbitan stok tiket berlangsung.
+              </p>
+            </div>
+
             <button
               type="submit"
               disabled={isPending}
-              className="w-full py-3.5 px-4 rounded-xl bg-[#D94520] text-white font-semibold hover:bg-[#BF3B19] transition shadow-xs cursor-pointer text-xs sm:text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-3.5 px-4 rounded-xl bg-[#D94520] text-white font-semibold hover:bg-[#BF3B19] transition shadow-xs cursor-pointer text-xs sm:text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
             >
               {isPending ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Menerbitkan event...</span>
+                  <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                  <span>
+                    Menerbitkan stok tiket ({issuancePlan.durationLabel})...
+                  </span>
                 </>
               ) : (
                 <>

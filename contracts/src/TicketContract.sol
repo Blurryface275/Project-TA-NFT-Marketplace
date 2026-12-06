@@ -31,27 +31,62 @@ contract TicketContract is ERC721, Ownable, EIP712 {
 
     // Struct
     // struct itu seperti class untuk mendefinisikan sebuah object, ebdanya dengan class adalah tidak bisa memiliki fungsi / perilaku di dalamnya dan hanya pasif sebagai wadah
+    struct CreateEventInput {
+        uint256 eventId;
+        address organizer;
+        uint64 organizerId;
+        string organizerName;
+        string eventName;
+        string venueLocation;
+        uint64 eventTimestamp;
+        uint32 maxPerWallet;
+        string eventURI;
+    }
+
     struct EventInfo {
         bool exists;
         address organizer;
+        uint64 organizerId;
         uint64 eventTimestamp;
         uint32 maxPerWallet;
         bool salesOpen;
         uint64 saleStartTime; // 0 = langsung dibuka, >0 = flash sale dibuka sudah berapa deitk dari titik ini
+        string organizerName;
+        string eventName;
+        string venueLocation;
+        string eventURI;
     }
 
     struct TicketCategory {
         bool exists;
         uint96 price;
         uint32 quota;
-        uint32 minted; // atau sold alias jumlah terjual
+        uint32 preMinted;
+        uint32 sold;
+        string name;
     }
 
-    struct TicketInfo {
+    struct TicketRecord {
         uint256 eventId;
         uint256 categoryId;
         uint96 originalPrice; // dikunci permanen saat minting, jadi calo tidak bisa markup harga nantinya
         bool used; // status check i di lokasi acara
+        uint64 purchasedAt;
+    }
+
+    struct TicketInfo {
+        uint256 tokenId;
+        uint256 eventId;
+        uint256 categoryId;
+        string eventName;
+        string categoryName;
+        string organizerName;
+        string eventURI;
+        address owner;
+        bytes32 ownerIdentityHash;
+        uint96 originalPrice;
+        bool used;
+        uint64 purchasedAt;
     }
 
     address public marketplaceAddress; // alamat kontrak marketplace resmi
@@ -61,13 +96,14 @@ contract TicketContract is ERC721, Ownable, EIP712 {
         keccak256(
             "MintAuth(address to,uint256 eventId,uint256 categoryId,uint256 nonce)"
         );
-    mapping(uint256 => TicketInfo) private _tickets; // mapping untuk menyimpan data ticket berdasarkan tokenid
+    mapping(uint256 => TicketRecord) private _tickets; // mapping untuk menyimpan data ticket berdasarkan tokenid
     mapping(address => bytes32) private userIdentities; // data hash KYC KTP (wallet siap, milik identity hash yang mana)
     mapping(uint256 => bool) private usedNonces; // mekanisme anti replay attack signature, jadi nandain kalau nonce ini sudah eprnah dipakai
     mapping(uint256 => EventInfo) private events;
-    mapping(uint256 => string) private _eventURIs; // simpan ipfs://<META_CID> di mapping terpisah
     mapping(uint256 => mapping(uint256 => TicketCategory)) private categories;
+    mapping(uint256 => mapping(uint256 => uint256[])) private categoryTokens;
     mapping(uint256 => mapping(address => uint32)) private walletPurchases;
+    bool private _inPrimarySale;
 
     // Event
     // event digunakan untuk menuliskan log langsung ke dalam blockchain
@@ -82,6 +118,12 @@ contract TicketContract is ERC721, Ownable, EIP712 {
         uint256 indexed categoryId,
         uint96 price,
         uint32 quota
+    );
+    event TicketsPreMinted(
+        uint256 indexed eventId,
+        uint256 indexed categoryId,
+        uint32 count,
+        uint32 totalPreMinted
     );
     event TicketMinted(
         uint256 indexed tokenId,
@@ -106,58 +148,69 @@ contract TicketContract is ERC721, Ownable, EIP712 {
         EIP712("NFTix", "1")
     {}
 
-    function createEvent(
-        uint256 eventId,
-        address organizer,
-        uint64 eventTimestamp,
-        uint32 maxPerWallet,
-        string calldata eventURI
-    ) external onlyOwner {
-        if (eventId == 0) {
+    function createEvent(CreateEventInput calldata input) external onlyOwner {
+        if (input.eventId == 0) {
             // jika tidak ada event id maka revert
             revert ForbiddenZero();
         }
-        if (organizer == address(0)) {
+        if (input.organizer == address(0)) {
             // jika tidak ada organizer maka revert
             revert EmptyIssuerWalletAddress();
         }
-        if (eventTimestamp <= block.timestamp) {
+        if (input.organizerId == 0 || bytes(input.eventName).length == 0) {
+            revert ForbiddenZero();
+        }
+        if (input.eventTimestamp <= block.timestamp) {
             // kalau tanggal event lebih awal daripada pembuatan tiket maka revert
             revert EventAlreadyPassed();
         }
-        if (maxPerWallet == 0) {
+        if (input.maxPerWallet == 0) {
             // jika jumlah maksimal pembelian tiket per wallet adalah 0, amka revert
             revert ForbiddenZero();
         }
-        if (events[eventId].exists) {
-            revert EventAlreadyExists(eventId);
+        if (events[input.eventId].exists) {
+            revert EventAlreadyExists(input.eventId);
         }
 
         // masukkan nilai ke EventInfo
-        events[eventId] = EventInfo({
-            exists: true,
-            organizer: organizer,
-            eventTimestamp: eventTimestamp,
-            maxPerWallet: maxPerWallet,
-            salesOpen: true,
-            saleStartTime: 0
-        });
-        _eventURIs[eventId] = eventURI;
+        EventInfo storage ev = events[input.eventId];
+        ev.exists = true;
+        ev.organizer = input.organizer;
+        ev.organizerId = input.organizerId;
+        ev.eventTimestamp = input.eventTimestamp;
+        ev.maxPerWallet = input.maxPerWallet;
+        ev.salesOpen = true;
+        ev.saleStartTime = 0;
+        ev.organizerName = input.organizerName;
+        ev.eventName = input.eventName;
+        ev.venueLocation = input.venueLocation;
+        ev.eventURI = input.eventURI;
 
         // emit log event
-        emit EventCreated(eventId, organizer, eventTimestamp, maxPerWallet);
+        emit EventCreated(
+            input.eventId,
+            input.organizer,
+            input.eventTimestamp,
+            input.maxPerWallet
+        );
     }
 
     function addCategory(
         uint256 eventId,
         uint256 categoryId,
+        string calldata name,
         uint96 price,
         uint32 quota
     ) external onlyOwner {
         if (!events[eventId].exists) {
             revert EventNotFound(eventId);
         }
-        if (categoryId == 0 || quota == 0 || price == 0) {
+        if (
+            categoryId == 0 ||
+            quota == 0 ||
+            price == 0 ||
+            bytes(name).length == 0
+        ) {
             revert ForbiddenZero();
         }
         if (categories[eventId][categoryId].exists) {
@@ -169,11 +222,66 @@ contract TicketContract is ERC721, Ownable, EIP712 {
             exists: true,
             price: price,
             quota: quota,
-            minted: 0
+            preMinted: 0,
+            sold: 0,
+            name: name
         });
 
         // emit log event untuk category
         emit CategoryCreated(eventId, categoryId, price, quota);
+    }
+
+    function getCategory(
+        uint256 eventId,
+        uint256 categoryId
+    ) external view returns (TicketCategory memory) {
+        if (!categories[eventId][categoryId].exists) {
+            revert CategoryNotFound(eventId, categoryId);
+        }
+        return categories[eventId][categoryId];
+    }
+
+    function preMint(
+        uint256 eventId,
+        uint256 categoryId,
+        uint32 count
+    ) external onlyOwner {
+        if (!events[eventId].exists) revert EventNotFound(eventId);
+        if (!categories[eventId][categoryId].exists)
+            revert CategoryNotFound(eventId, categoryId);
+        if (count == 0) revert ForbiddenZero();
+
+        TicketCategory storage cat = categories[eventId][categoryId];
+        if (count > cat.quota - cat.preMinted) revert QuotaExceeded();
+
+        // shortcut: stok berada di owner() saat ini; jangan transferOwnership ketika masih ada tiket belum terjual
+        address treasury = owner();
+        uint96 price = cat.price;
+
+        for (uint32 i = 0; i < count; i++) {
+            uint256 seq = ++_nextTokenId;
+            uint256 tokenId = (uint256(
+                keccak256(abi.encode(eventId, categoryId, seq))
+            ) % 900_000_000) + 100_000_000;
+            while (_ownerOf(tokenId) != address(0)) {
+                tokenId =
+                    ((tokenId - 100_000_000 + 1) % 900_000_000) +
+                    100_000_000;
+            }
+
+            _tickets[tokenId] = TicketRecord({
+                eventId: eventId,
+                categoryId: categoryId,
+                originalPrice: price,
+                used: false,
+                purchasedAt: 0
+            });
+            categoryTokens[eventId][categoryId].push(tokenId);
+            _mint(treasury, tokenId);
+        }
+
+        cat.preMinted += count;
+        emit TicketsPreMinted(eventId, categoryId, count, cat.preMinted);
     }
 
     function setSalesOpen(uint256 eventId, bool open) external {
@@ -235,6 +343,7 @@ contract TicketContract is ERC721, Ownable, EIP712 {
     ) external returns (uint256) {
         // Guard Input Dasar & systemSigner
         if (to == address(0)) revert ForbiddenZero();
+        if (to == owner()) revert TransferNotAllowed();
         if (systemSigner == address(0)) revert SystemSignerNotSet();
 
         // prevent Replay Attack dengan mengecek nocne udh dipake apa blom
@@ -260,35 +369,26 @@ contract TicketContract is ERC721, Ownable, EIP712 {
             revert SalesNotStarted(events[eventId].saleStartTime);
         if (!categories[eventId][categoryId].exists)
             revert CategoryNotFound(eventId, categoryId);
+
         TicketCategory storage cat = categories[eventId][categoryId];
-        if (cat.minted >= cat.quota) revert QuotaExceeded();
-        if (walletPurchases[eventId][to] >= events[eventId].maxPerWallet)
-            revert MaxPerWalletExceeded();
+        if (cat.sold >= cat.preMinted) revert QuotaExceeded();
 
-        // Mutasi kuota dan hitung tokenId baru
-        cat.minted++;
-        walletPurchases[eventId][to]++;
-        uint256 seq = ++_nextTokenId;
-        uint256 tokenId = (uint256(
-            keccak256(abi.encode(eventId, categoryId, seq))
-        ) % 900_000_000) + 100_000_000;
-        while (_ownerOf(tokenId) != address(0)) {
-            tokenId = ((tokenId - 100_000_000 + 1) % 900_000_000) + 100_000_000;
-        }
+        uint256 tokenId = categoryTokens[eventId][categoryId][cat.sold];
+        cat.sold++;
 
-        // Kunci metadata tiket ke on-chain
-        _tickets[tokenId] = TicketInfo({
-            eventId: eventId,
-            categoryId: categoryId,
-            originalPrice: cat.price,
-            used: false
-        });
-
-        // cetak NFT ke wallet penerima
-        _safeMint(to, tokenId);
+        _inPrimarySale = true;
+        _transfer(owner(), to, tokenId);
+        _inPrimarySale = false;
 
         // Tulsikan event lgo ek blockchain
-        emit TicketMinted(tokenId, eventId, categoryId, to, cat.price, cat.minted);
+        emit TicketMinted(
+            tokenId,
+            eventId,
+            categoryId,
+            to,
+            cat.price,
+            cat.sold
+        );
 
         // kembalikan ID token yang baru dibuat
         return tokenId;
@@ -325,16 +425,32 @@ contract TicketContract is ERC721, Ownable, EIP712 {
     // membaca halaman "My Ticket" dan "Verify Ticket"
     function getTicket(
         uint256 tokenId
-    ) external view returns (TicketInfo memory) {
-        if (_ownerOf(tokenId) == address(0)) revert TicketNotFound(tokenId);
-        return _tickets[tokenId];
+    ) external view returns (TicketInfo memory info) {
+        address tokenOwner = _ownerOf(tokenId);
+        if (tokenOwner == address(0)) revert TicketNotFound(tokenId);
+
+        TicketRecord storage t = _tickets[tokenId];
+        EventInfo storage ev = events[t.eventId];
+
+        info.tokenId = tokenId;
+        info.eventId = t.eventId;
+        info.categoryId = t.categoryId;
+        info.eventName = ev.eventName;
+        info.categoryName = categories[t.eventId][t.categoryId].name;
+        info.organizerName = ev.organizerName;
+        info.eventURI = ev.eventURI;
+        info.owner = tokenOwner;
+        info.ownerIdentityHash = userIdentities[tokenOwner];
+        info.originalPrice = t.originalPrice;
+        info.used = t.used;
+        info.purchasedAt = t.purchasedAt;
     }
 
     function tokenURI(
         uint256 tokenId
     ) public view override returns (string memory) {
         _requireOwned(tokenId);
-        return _eventURIs[_tickets[tokenId].eventId];
+        return events[_tickets[tokenId].eventId].eventURI;
     }
 
     // function ini nantinya akan dibaca oleh MarketplaceContract untuk cek tanggal event
@@ -375,17 +491,23 @@ contract TicketContract is ERC721, Ownable, EIP712 {
 
         // mint dan burn tidak dibatasi di sini
         if (from != address(0) && to != address(0)) {
-            if (msg.sender != marketplaceAddress) revert TransferNotAllowed();
-
-            TicketInfo storage t = _tickets[tokenId];
+            TicketRecord storage t = _tickets[tokenId];
             if (t.used) revert TicketAlreadyUsed(tokenId);
 
-            // resale dihitung ke batas tiket yang dipegang per wallet
             uint256 eventId = t.eventId;
             if (walletPurchases[eventId][to] >= events[eventId].maxPerWallet)
                 revert MaxPerWalletExceeded();
-            walletPurchases[eventId][from]--;
-            walletPurchases[eventId][to]++;
+
+            if (_inPrimarySale && from == owner()) {
+                walletPurchases[eventId][to]++;
+                t.purchasedAt = uint64(block.timestamp);
+            } else if (msg.sender == marketplaceAddress && from != owner()) {
+                walletPurchases[eventId][from]--;
+                walletPurchases[eventId][to]++;
+                t.purchasedAt = uint64(block.timestamp);
+            } else {
+                revert TransferNotAllowed();
+            }
         }
 
         return super._update(to, tokenId, auth);

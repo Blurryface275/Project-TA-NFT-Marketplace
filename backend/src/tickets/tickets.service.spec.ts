@@ -2117,3 +2117,91 @@ describe('TicketsService - resale sequential ticket-ID lock & concurrency', () =
     }
   });
 });
+
+describe('TicketsService - getTicket', () => {
+  let service: TicketsService;
+  let readContractMock: jest.Mock;
+
+  beforeEach(async () => {
+    const configMap: Record<string, string> = {
+      SEPOLIA_RPC_URL: 'https://rpc.sepolia.org',
+      ADMIN_PRIVATE_KEY: `0x${'1'.repeat(64)}`,
+      TICKET_CONTRACT_ADDRESS: `0x${'2'.repeat(40)}`,
+      MARKETPLACE_CONTRACT_ADDRESS: `0x${'3'.repeat(40)}`,
+      MIDTRANS_SERVER_KEY: 'SB-Mid-server-test-key',
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        TicketsService,
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) => configMap[key]),
+          },
+        },
+        { provide: EventsService, useValue: {} },
+        { provide: getRepositoryToken(Order), useValue: {} },
+        { provide: getRepositoryToken(TicketCache), useValue: {} },
+        { provide: getRepositoryToken(ResaleListing), useValue: {} },
+        { provide: getRepositoryToken(Customer), useValue: {} },
+        { provide: getRepositoryToken(PasskeyCredential), useValue: {} },
+        { provide: MailService, useValue: {} },
+      ],
+    }).compile();
+
+    service = module.get<TicketsService>(TicketsService);
+    readContractMock = jest.fn();
+    (service as unknown as { publicClient: { readContract: jest.Mock } }).publicClient = {
+      readContract: readContractMock,
+    };
+  });
+
+  it('reads TicketInfo via publicClient.readContract and returns all 12 fields', async () => {
+    const ownerAddr = '0x1111111111111111111111111111111111111111';
+    const identityHash = `0x${'ab'.repeat(32)}`;
+    readContractMock.mockResolvedValue({
+      tokenId: 123456789n,
+      eventId: 5n,
+      categoryId: 10n,
+      eventName: 'Soundfest Jakarta 2027',
+      categoryName: 'VIP',
+      organizerName: 'Soundfest Organizer',
+      eventURI: 'https://gateway.pinata.cloud/ipfs/QmMeta',
+      originalPrice: 500000n,
+      used: false,
+      owner: ownerAddr,
+      ownerIdentityHash: identityHash,
+      purchasedAt: 1800000000n,
+    });
+
+    const result = await service.getTicket(123456789);
+
+    expect(readContractMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        functionName: 'getTicket',
+        args: [123456789n],
+      }),
+    );
+    expect(result).toEqual({
+      tokenId: 123456789,
+      eventId: 5,
+      categoryId: 10,
+      eventName: 'Soundfest Jakarta 2027',
+      categoryName: 'VIP',
+      organizerName: 'Soundfest Organizer',
+      eventURI: 'https://gateway.pinata.cloud/ipfs/QmMeta',
+      originalPrice: 500000,
+      used: false,
+      owner: ownerAddr,
+      ownerIdentityHash: identityHash,
+      purchasedAt: 1800000000,
+    });
+  });
+
+  it('throws BadRequestException when publicClient.readContract rejects', async () => {
+    readContractMock.mockRejectedValue(new Error('TicketNotFound'));
+
+    await expect(service.getTicket(999999999)).rejects.toThrow(BadRequestException);
+  });
+});

@@ -3,12 +3,22 @@ import mysql from 'mysql2/promise';
 import { createPublicClient, createWalletClient, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
+import {
+  buildCreateEventInput,
+  buildEventMetadataPayload,
+  formatPinataGatewayUri,
+  normalizeOrganizerName,
+  planPreMintBatches,
+  PRE_MINT_BATCH_SIZE,
+} from '../../events/event-chain.domain';
+import { TICKET_CONTRACT_ABI as BASE_TICKET_ABI } from '../../tickets/ticket-abi';
 
 // Muat konfigurasi dari file .env
 dotenv.config();
 
-// ABI lengkap untuk setSystemSigner, createEvent, addCategory, dan mintTicket
+// ABI lengkap untuk setSystemSigner, createEvent, addCategory, preMint, getCategory, dan mintTicket
 const TICKET_CONTRACT_ABI = [
+  ...BASE_TICKET_ABI,
   {
     type: 'function',
     name: 'setSystemSigner',
@@ -23,66 +33,15 @@ const TICKET_CONTRACT_ABI = [
     outputs: [{ name: '', type: 'address' }],
     stateMutability: 'view',
   },
-  {
-    type: 'function',
-    name: 'createEvent',
-    inputs: [
-      { name: 'eventId', type: 'uint256' },
-      { name: 'organizer', type: 'address' },
-      { name: 'eventTimestamp', type: 'uint64' },
-      { name: 'maxPerWallet', type: 'uint32' },
-      { name: 'eventURI', type: 'string' },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'addCategory',
-    inputs: [
-      { name: 'eventId', type: 'uint256' },
-      { name: 'categoryId', type: 'uint256' },
-      { name: 'price', type: 'uint96' },
-      { name: 'quota', type: 'uint32' },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'mintTicket',
-    inputs: [
-      { name: 'to', type: 'address' },
-      { name: 'eventId', type: 'uint256' },
-      { name: 'categoryId', type: 'uint256' },
-      { name: 'nonce', type: 'uint256' },
-      { name: 'signature', type: 'bytes' },
-    ],
-    outputs: [{ name: '', type: 'uint256' }],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'registerIdentity',
-    inputs: [
-      { name: 'user', type: 'address' },
-      { name: 'nikHash', type: 'bytes32' },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'getUserIdentity',
-    inputs: [{ name: 'user', type: 'address' }],
-    outputs: [{ name: '', type: 'bytes32' }],
-    stateMutability: 'view',
-  },
 ] as const;
 
 // ERC-721 mengharapkan eventURI berisi JSON metadata (bukan URL gambar). Pakai metadata_uri bila sudah ada,
 // kalau belum unggah JSON ke Pinata dan simpan hasilnya di events.metadata_uri.
-async function resolveEventUri(db: mysql.Connection, evt: any): Promise<string> {
+async function resolveEventUri(
+  db: mysql.Connection,
+  evt: any,
+  organizerName: string,
+): Promise<string> {
   if (evt.metadata_uri) return evt.metadata_uri;
 
   const jwt = process.env.PINATA_JWT;
@@ -97,16 +56,16 @@ async function resolveEventUri(db: mysql.Connection, evt: any): Promise<string> 
     'file',
     new Blob(
       [
-        JSON.stringify({
-          name: evt.event_name,
-          description: `${evt.event_name} - ${evt.venue_location}`,
-          image: evt.image_ipfs_cid,
-          attributes: [
-            { trait_type: 'Category', value: evt.category },
-            { trait_type: 'Venue', value: evt.venue_location },
-            { trait_type: 'Date', value: new Date(evt.start_date).toISOString() },
-          ],
-        }),
+        JSON.stringify(
+          buildEventMetadataPayload({
+            eventName: evt.event_name,
+            venueLocation: evt.venue_location || '',
+            image: evt.image_ipfs_cid || '',
+            category: evt.category,
+            startDateIso: new Date(evt.start_date).toISOString(),
+            organizerName,
+          }),
+        ),
       ],
       { type: 'application/json' },
     ),
@@ -125,10 +84,7 @@ async function resolveEventUri(db: mysql.Connection, evt: any): Promise<string> 
   const cid = ((await res.json()) as { data?: { cid?: string } }).data?.cid;
   if (!cid) throw new Error('Response Pinata tidak menyertakan CID');
 
-  const gateway = (process.env.PINATA_GATEWAY || 'gateway.pinata.cloud')
-    .replace(/^https?:\/\//, '')
-    .replace(/\/$/, '');
-  const uri = `https://${gateway}/ipfs/${cid}`;
+  const uri = formatPinataGatewayUri(cid, process.env.PINATA_GATEWAY);
   await db.query('UPDATE events SET metadata_uri = ? WHERE id = ?', [uri, evt.id]);
   return uri;
 }
@@ -243,28 +199,47 @@ async function syncEventsToBlockchain() {
     const [eventsRows] = await dbConnection.query('SELECT * FROM events ORDER BY id ASC');
     const events = eventsRows as any[];
 
-    // 3. Daftarkan Event & Kategori ke Sepolia
+    // 3. Daftarkan Event, Kategori, & Pre-Mint Stok Tiket ke Sepolia
     for (const evt of events) {
       const onChainEventId = BigInt(evt.on_chain_event_id);
-      const eventTimestamp = BigInt(Math.floor(new Date(evt.start_date).getTime() / 1000));
-      const maxPerWallet = Number(evt.max_per_wallet || 2);
+      const maxPerWallet = Number(evt.max_per_wallet || 1);
+      const organizerId = Number(evt.organizers_id || 1);
+
+      const [orgRows] = await dbConnection.query(
+        'SELECT organization_name FROM organizers WHERE id = ? LIMIT 1',
+        [evt.organizers_id],
+      );
+      const orgList = orgRows as Array<{ organization_name?: string }>;
+      const organizerName = normalizeOrganizerName(orgList?.[0]?.organization_name);
 
       console.log(`\n==================================================`);
-      console.log(`🎪 Memproses Event #${onChainEventId}: ${evt.event_name}`);
+      console.log(`🎪 Memproses Event #${onChainEventId}: ${evt.event_name} (${organizerName})`);
 
       try {
         console.log(`⏳ Mendaftarkan createEvent #${onChainEventId} ke Sepolia...`);
-        const eventUri = await resolveEventUri(dbConnection, evt);
+        const eventUri = await resolveEventUri(dbConnection, evt, organizerName);
         const txHash = await walletClient.writeContract({
           address: contractAddress,
           abi: TICKET_CONTRACT_ABI,
           functionName: 'createEvent',
-          args: [onChainEventId, adminAccount.address, eventTimestamp, maxPerWallet, eventUri],
+          args: [
+            buildCreateEventInput({
+              onChainEventId,
+              organizerWallet: adminAccount.address,
+              organizerId,
+              organizerName,
+              eventName: evt.event_name,
+              venueLocation: evt.venue_location || '',
+              startDate: evt.start_date,
+              maxPerWallet,
+              eventURI: eventUri,
+            }),
+          ],
         });
         const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
         console.log(`✅ Event #${onChainEventId} terdaftar di Sepolia! (Blok #${receipt.blockNumber})`);
       } catch (err: any) {
-        if (err.message?.includes('EventAlreadyExists')) {
+        if (err.message?.includes('EventAlreadyExists') || err.shortMessage?.includes('EventAlreadyExists')) {
           console.log(`ℹ️ Event #${onChainEventId} sudah ada di Sepolia.`);
         } else {
           console.warn(`⚠️ Catatan createEvent #${onChainEventId}:`, err.shortMessage || err.message);
@@ -276,25 +251,74 @@ async function syncEventsToBlockchain() {
 
       for (const cat of categories) {
         const categoryId = BigInt(cat.id);
+        const categoryName = String(cat.name || 'General Admission').trim() || 'General Admission';
         const price = BigInt(Math.round(Number(cat.price)));
         const quota = Number(cat.quota);
+        let categoryAlreadyExisted = false;
 
         try {
-          console.log(`  ⏳ Menambahkan Kategori #${categoryId} (${cat.name})...`);
+          console.log(`  ⏳ Menambahkan Kategori #${categoryId} (${categoryName})...`);
           const catTxHash = await walletClient.writeContract({
             address: contractAddress,
             abi: TICKET_CONTRACT_ABI,
             functionName: 'addCategory',
-            args: [onChainEventId, categoryId, price, quota],
+            args: [onChainEventId, categoryId, categoryName, price, quota],
           });
           const catReceipt = await publicClient.waitForTransactionReceipt({ hash: catTxHash });
           console.log(`  ✅ Kategori #${categoryId} aktif di Sepolia! (Blok #${catReceipt.blockNumber})`);
         } catch (catErr: any) {
           if (catErr.message?.includes('CategoryAlreadyExist') || catErr.shortMessage?.includes('CategoryAlreadyExist')) {
+            categoryAlreadyExisted = true;
             console.log(`  ℹ️ Kategori #${categoryId} sudah ada di Sepolia.`);
           } else {
             console.warn(`  ⚠️ Catatan addCategory:`, catErr.shortMessage || catErr.message);
+            continue;
           }
+        }
+
+        try {
+          let alreadyPreMinted = 0;
+          if (categoryAlreadyExisted) {
+            const onChainCat = await publicClient.readContract({
+              address: contractAddress,
+              abi: TICKET_CONTRACT_ABI,
+              functionName: 'getCategory',
+              args: [onChainEventId, categoryId],
+            });
+            alreadyPreMinted = Number(onChainCat.preMinted);
+          }
+
+          let mintedCursor = alreadyPreMinted;
+          for (const batchCount of planPreMintBatches(
+            quota,
+            alreadyPreMinted,
+            PRE_MINT_BATCH_SIZE,
+          )) {
+            console.log(
+              `  ⏳ Pre-mint Kategori #${categoryId} (${mintedCursor + batchCount}/${quota} tiket)...`,
+            );
+            const preMintTxHash = await walletClient.writeContract({
+              address: contractAddress,
+              abi: TICKET_CONTRACT_ABI,
+              functionName: 'preMint',
+              args: [onChainEventId, categoryId, batchCount],
+            });
+            const preMintReceipt = await publicClient.waitForTransactionReceipt({
+              hash: preMintTxHash,
+            });
+            if (preMintReceipt.status !== 'success') {
+              throw new Error(`Transaksi preMint reverted (tx: ${preMintTxHash})`);
+            }
+            mintedCursor += batchCount;
+            console.log(
+              `  ✅ Pre-mint batch ${batchCount} tiket selesai (Blok #${preMintReceipt.blockNumber})`,
+            );
+          }
+        } catch (preMintErr: any) {
+          console.warn(
+            `  ⚠️ Catatan preMint Kategori #${categoryId}:`,
+            preMintErr?.shortMessage || preMintErr?.message || preMintErr,
+          );
         }
       }
     }

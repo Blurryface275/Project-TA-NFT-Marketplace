@@ -17,6 +17,13 @@ import { TicketCache } from '../tickets/entities/ticket-cache.entity';
 import { CreateEventDto } from './dto/create-event.dto';
 import { Event, EventChainStatus } from './entities/event.entity';
 import { TicketCategory } from './entities/ticket-category.entity';
+import {
+  buildCreateEventInput,
+  buildEventMetadataPayload,
+  formatPinataGatewayUri,
+  normalizeOrganizerName,
+  planPreMintBatches,
+} from './event-chain.domain';
 import { EventsService } from './events.service';
 
 describe('EventsService - MySQL-first create synchronization', () => {
@@ -26,6 +33,7 @@ describe('EventsService - MySQL-first create synchronization', () => {
     createQueryBuilder: jest.Mock;
     update: jest.Mock;
     findOne: jest.Mock;
+    find: jest.Mock;
   };
   let ticketCategoryRepository: {
     create: jest.Mock;
@@ -41,6 +49,7 @@ describe('EventsService - MySQL-first create synchronization', () => {
   };
   let writeContractMock: jest.Mock;
   let waitForTransactionReceiptMock: jest.Mock;
+  let readContractMock: jest.Mock;
   let configMap: Record<string, string>;
   let configServiceMock: { get: jest.Mock };
 
@@ -67,6 +76,7 @@ describe('EventsService - MySQL-first create synchronization', () => {
       })),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
       findOne: jest.fn(),
+      find: jest.fn(),
     };
 
     ticketCategoryRepository = {
@@ -89,7 +99,13 @@ describe('EventsService - MySQL-first create synchronization', () => {
     });
 
     dataSource = {
-      query: jest.fn().mockResolvedValue([{ id: 1, status: 'ACTIVE' }]),
+      query: jest.fn().mockResolvedValue([
+        {
+          id: 1,
+          status: 'ACTIVE',
+          organization_name: 'Soundfest Organizer',
+        },
+      ]),
       transaction: jest.fn(
         async (cb: (manager: { save: jest.Mock }) => Promise<unknown>) =>
           cb({ save: managerSave }),
@@ -135,14 +151,19 @@ describe('EventsService - MySQL-first create synchronization', () => {
 
     writeContractMock = jest.fn();
     waitForTransactionReceiptMock = jest.fn();
+    readContractMock = jest.fn();
 
     const internal = service as unknown as {
       walletClient: { writeContract: jest.Mock };
-      publicClient: { waitForTransactionReceipt: jest.Mock };
+      publicClient: {
+        waitForTransactionReceipt: jest.Mock;
+        readContract: jest.Mock;
+      };
     };
     internal.walletClient = { writeContract: writeContractMock };
     internal.publicClient = {
       waitForTransactionReceipt: waitForTransactionReceiptMock,
+      readContract: readContractMock,
     };
 
     jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -153,7 +174,7 @@ describe('EventsService - MySQL-first create synchronization', () => {
     jest.restoreAllMocks();
   });
 
-  it('saves Event as PENDING in MySQL BEFORE Sepolia createEvent & addCategory, then marks it ACTIVE, and defaults maxPerWallet to 1', async () => {
+  it('saves Event as PENDING in MySQL BEFORE Sepolia createEvent, addCategory & batched preMint, then marks it ACTIVE, and defaults maxPerWallet to 1', async () => {
     const callOrder: string[] = [];
 
     writeContractMock.mockImplementation(
@@ -197,31 +218,86 @@ describe('EventsService - MySQL-first create synchronization', () => {
       1,
       expect.objectContaining({
         functionName: 'createEvent',
-        args: [5n, expect.any(String), expect.any(BigInt), 1, expect.any(String)],
+        args: [
+          {
+            eventId: 5n,
+            organizer: expect.any(String),
+            organizerId: 1n,
+            organizerName: 'Soundfest Organizer',
+            eventName: 'Soundfest Jakarta 2027',
+            venueLocation: 'Gelora Bung Karno',
+            eventTimestamp: expect.any(BigInt),
+            maxPerWallet: 1,
+            eventURI: expect.any(String),
+          },
+        ],
       }),
     );
     expect(writeContractMock).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
         functionName: 'addCategory',
-        args: [5n, 10n, 500000n, 40],
+        args: [5n, 10n, 'VIP', 500000n, 40],
       }),
     );
     expect(writeContractMock).toHaveBeenNthCalledWith(
       3,
       expect.objectContaining({
-        functionName: 'addCategory',
-        args: [5n, 11n, 200000n, 60],
+        functionName: 'preMint',
+        args: [5n, 10n, 40],
       }),
     );
+    expect(writeContractMock).toHaveBeenNthCalledWith(
+      4,
+      expect.objectContaining({
+        functionName: 'addCategory',
+        args: [5n, 11n, 'Festival', 200000n, 60],
+      }),
+    );
+    expect(writeContractMock).toHaveBeenNthCalledWith(
+      5,
+      expect.objectContaining({
+        functionName: 'preMint',
+        args: [5n, 11n, 50],
+      }),
+    );
+    expect(writeContractMock).toHaveBeenNthCalledWith(
+      6,
+      expect.objectContaining({
+        functionName: 'preMint',
+        args: [5n, 11n, 10],
+      }),
+    );
+    expect(res.blockchain.categoriesTx).toEqual([
+      {
+        categoryId: '10',
+        name: 'VIP',
+        txHash: '0xaddCategory',
+        blockNumber: '12345',
+        preMintTxHashes: ['0xpreMint'],
+      },
+      {
+        categoryId: '11',
+        name: 'Festival',
+        txHash: '0xaddCategory',
+        blockNumber: '12345',
+        preMintTxHashes: ['0xpreMint', '0xpreMint'],
+      },
+    ]);
     expect(callOrder).toEqual([
       'db:transaction',
       'write:createEvent',
       'receipt:0xcreateEvent',
       'write:addCategory',
       'receipt:0xaddCategory',
+      'write:preMint',
+      'receipt:0xpreMint',
       'write:addCategory',
       'receipt:0xaddCategory',
+      'write:preMint',
+      'receipt:0xpreMint',
+      'write:preMint',
+      'receipt:0xpreMint',
       'db:status:ACTIVE',
     ]);
     expect(managerSave).toHaveBeenCalledTimes(3);
@@ -274,7 +350,7 @@ describe('EventsService - MySQL-first create synchronization', () => {
     });
   });
 
-  it('retryChainSync skips steps already on-chain (EventAlreadyExists / CategoryAlreadyExist) and sends only the missing addCategory', async () => {
+  it('retryChainSync skips steps already on-chain (EventAlreadyExists / CategoryAlreadyExist) and sends only missing addCategory + preMint', async () => {
     const revert = (errorName: string, args: bigint[]) =>
       new ContractFunctionExecutionError(
         new ContractFunctionRevertedError({
@@ -291,6 +367,9 @@ describe('EventsService - MySQL-first create synchronization', () => {
 
     eventRepository.findOne.mockResolvedValue({
       id: 55,
+      organizersId: 1,
+      eventName: 'Soundfest Jakarta 2027',
+      venueLocation: 'Gelora Bung Karno',
       onChainEventId: '5',
       startDate: new Date(Date.now() + 86_400_000),
       maxPerWallet: 1,
@@ -301,20 +380,120 @@ describe('EventsService - MySQL-first create synchronization', () => {
         { id: '11', name: 'Festival', price: 200000, quota: 60 },
       ],
     });
+    readContractMock.mockResolvedValueOnce({
+      exists: true,
+      price: 500000n,
+      quota: 40,
+      preMinted: 40,
+      sold: 0,
+      name: 'VIP',
+    });
     writeContractMock
       .mockRejectedValueOnce(revert('EventAlreadyExists', [5n]))
       .mockRejectedValueOnce(revert('CategoryAlreadyExist', [5n, 10n]))
-      .mockResolvedValueOnce('0xcat11');
-    waitForTransactionReceiptMock.mockResolvedValueOnce({
-      status: 'success',
-      blockNumber: 200n,
-    });
+      .mockResolvedValueOnce('0xcat11')
+      .mockResolvedValueOnce('0xpremint11_1')
+      .mockResolvedValueOnce('0xpremint11_2');
+    waitForTransactionReceiptMock
+      .mockResolvedValueOnce({ status: 'success', blockNumber: 200n })
+      .mockResolvedValueOnce({ status: 'success', blockNumber: 201n })
+      .mockResolvedValueOnce({ status: 'success', blockNumber: 202n });
 
     const res = await service.retryChainSync(55);
 
     expect(res.success).toBe(true);
-    expect(writeContractMock).toHaveBeenCalledTimes(3);
-    expect(waitForTransactionReceiptMock).toHaveBeenCalledTimes(1);
+    expect(readContractMock).toHaveBeenCalledTimes(1);
+    expect(readContractMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        functionName: 'getCategory',
+        args: [5n, 10n],
+      }),
+    );
+    expect(writeContractMock).toHaveBeenCalledTimes(5);
+    expect(waitForTransactionReceiptMock).toHaveBeenCalledTimes(3);
+    expect(eventRepository.update).toHaveBeenCalledWith(55, {
+      chainStatus: EventChainStatus.ACTIVE,
+    });
+  });
+
+  it('retryChainSync resumes preMint from alreadyPreMinted when a category was partially pre-minted', async () => {
+    const revert = (errorName: string, args: bigint[]) =>
+      new ContractFunctionExecutionError(
+        new ContractFunctionRevertedError({
+          abi: TICKET_CONTRACT_ABI,
+          functionName: 'addCategory',
+          data: encodeErrorResult({
+            abi: TICKET_CONTRACT_ABI,
+            errorName: errorName as 'EventAlreadyExists',
+            args: args as [bigint],
+          }),
+        }),
+        { abi: TICKET_CONTRACT_ABI, functionName: 'addCategory', args: [] },
+      );
+
+    eventRepository.findOne.mockResolvedValue({
+      id: 55,
+      organizersId: 1,
+      eventName: 'Soundfest Jakarta 2027',
+      venueLocation: 'Gelora Bung Karno',
+      onChainEventId: '5',
+      startDate: new Date(Date.now() + 86_400_000),
+      maxPerWallet: 1,
+      metadataUri: 'https://gateway/ipfs/meta',
+      chainStatus: EventChainStatus.FAILED,
+      ticketCategories: [
+        { id: '11', name: 'Festival', price: 200000, quota: 120 },
+      ],
+    });
+    readContractMock.mockResolvedValueOnce({
+      exists: true,
+      price: 200000n,
+      quota: 120,
+      preMinted: 50,
+      sold: 0,
+      name: 'Festival',
+    });
+    writeContractMock
+      .mockRejectedValueOnce(revert('EventAlreadyExists', [5n]))
+      .mockRejectedValueOnce(revert('CategoryAlreadyExist', [5n, 11n]))
+      .mockResolvedValueOnce('0xpremint_batch2')
+      .mockResolvedValueOnce('0xpremint_batch3');
+    waitForTransactionReceiptMock
+      .mockResolvedValueOnce({ status: 'success', blockNumber: 301n })
+      .mockResolvedValueOnce({ status: 'success', blockNumber: 302n });
+
+    const res = await service.retryChainSync(55);
+
+    expect(res.success).toBe(true);
+    expect(readContractMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        functionName: 'getCategory',
+        args: [5n, 11n],
+      }),
+    );
+    expect(writeContractMock).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({
+        functionName: 'preMint',
+        args: [5n, 11n, 50],
+      }),
+    );
+    expect(writeContractMock).toHaveBeenNthCalledWith(
+      4,
+      expect.objectContaining({
+        functionName: 'preMint',
+        args: [5n, 11n, 20],
+      }),
+    );
+    expect(res.blockchain?.categoriesTx).toEqual([
+      {
+        categoryId: '11',
+        name: 'Festival',
+        txHash: null,
+        blockNumber: null,
+        preMintTxHashes: ['0xpremint_batch2', '0xpremint_batch3'],
+      },
+    ]);
     expect(eventRepository.update).toHaveBeenCalledWith(55, {
       chainStatus: EventChainStatus.ACTIVE,
     });
@@ -323,6 +502,9 @@ describe('EventsService - MySQL-first create synchronization', () => {
   it('retryChainSync marks Event FAILED again when an unrelated revert happens', async () => {
     eventRepository.findOne.mockResolvedValue({
       id: 55,
+      organizersId: 1,
+      eventName: 'Soundfest Jakarta 2027',
+      venueLocation: 'Gelora Bung Karno',
       onChainEventId: '5',
       startDate: new Date(Date.now() + 86_400_000),
       maxPerWallet: 1,
@@ -400,7 +582,9 @@ describe('EventsService - MySQL-first create synchronization', () => {
 
   it('throws ForbiddenException when organizer is not ACTIVE (PENDING / SUSPENDED) without calling Sepolia or MySQL', async () => {
     for (const status of ['PENDING', 'SUSPENDED']) {
-      dataSource.query.mockResolvedValueOnce([{ id: 1, status }]);
+      dataSource.query.mockResolvedValueOnce([
+        { id: 1, status, organization_name: 'Soundfest Organizer' },
+      ]);
       await expect(service.create(buildDto())).rejects.toThrow(ForbiddenException);
     }
 
@@ -408,8 +592,9 @@ describe('EventsService - MySQL-first create synchronization', () => {
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
-  it('uploads poster image to Pinata before MySQL & Sepolia and persists gateway URL in Event.imageIpfsCid', async () => {
+  it('uploads poster image and Organizer attribute metadata to Pinata before MySQL & Sepolia and persists gateway URL in Event.imageIpfsCid', async () => {
     const callOrder: string[] = [];
+    const uploadedPayloads: string[] = [];
     const mockFile = {
       originalname: 'poster.png',
       mimetype: 'image/png',
@@ -435,6 +620,10 @@ describe('EventsService - MySQL-first create synchronization', () => {
           Authorization: 'Bearer test-pinata-jwt',
         });
         expect(init?.body).toBeInstanceOf(FormData);
+        const fileEntry = (init?.body as FormData).get('file');
+        if (fileEntry instanceof Blob) {
+          uploadedPayloads.push(await fileEntry.text());
+        }
         return {
           ok: true,
           json: async () => ({
@@ -473,6 +662,13 @@ describe('EventsService - MySQL-first create synchronization', () => {
         expect.objectContaining({ imageIpfsCid: expectedUri }),
       );
       expect(fetchSpy).toHaveBeenCalledTimes(2);
+      const parsedMeta = JSON.parse(uploadedPayloads[1]) as {
+        attributes: Array<{ trait_type: string; value: string }>;
+      };
+      expect(parsedMeta.attributes).toContainEqual({
+        trait_type: 'Organizer',
+        value: 'Soundfest Organizer',
+      });
       expect(callOrder).toEqual([
         'pinata:fetch',
         'pinata:fetch',
@@ -481,8 +677,14 @@ describe('EventsService - MySQL-first create synchronization', () => {
         'receipt:0xcreateEvent',
         'write:addCategory',
         'receipt:0xaddCategory',
+        'write:preMint',
+        'receipt:0xpreMint',
         'write:addCategory',
         'receipt:0xaddCategory',
+        'write:preMint',
+        'receipt:0xpreMint',
+        'write:preMint',
+        'receipt:0xpreMint',
       ]);
     } finally {
       fetchSpy.mockRestore();
@@ -553,5 +755,169 @@ describe('EventsService - MySQL-first create synchronization', () => {
       fetchSpy.mockRestore();
       configGetSpy.mockRestore();
     }
+  });
+
+  it('calls setSaleStartTime once between createEvent and addCategory/preMint loops when saleStartTime is provided', async () => {
+    const saleStartIso = new Date(Date.now() + 86_400_000 * 3).toISOString();
+    const expectedSaleStartSec = BigInt(Math.floor(new Date(saleStartIso).getTime() / 1000));
+    const callLog: Array<{ fn: string; args: unknown[] }> = [];
+
+    writeContractMock.mockImplementation(
+      async (params: { functionName: string; args: unknown[] }) => {
+        callLog.push({ fn: params.functionName, args: params.args });
+        return `0x${params.functionName}` as `0x${string}`;
+      },
+    );
+    waitForTransactionReceiptMock.mockResolvedValue({
+      status: 'success',
+      blockNumber: 12345n,
+    });
+
+    await service.create(buildDto({ saleStartTime: saleStartIso }));
+
+    expect(callLog.map((c) => c.fn)).toEqual([
+      'createEvent',
+      'setSaleStartTime',
+      'addCategory',
+      'preMint',
+      'addCategory',
+      'preMint',
+      'preMint',
+    ]);
+    expect(callLog.filter((c) => c.fn === 'setSaleStartTime')).toHaveLength(1);
+    expect(callLog[1].args).toEqual([5n, expectedSaleStartSec]);
+    expect(callLog[2].args[1]).toBe(10n);
+    expect(callLog[3].args).toEqual([5n, 10n, 40]);
+    expect(callLog[4].args[1]).toBe(11n);
+    expect(callLog[5].args).toEqual([5n, 11n, 50]);
+    expect(callLog[6].args).toEqual([5n, 11n, 10]);
+  });
+
+  it('marks event FAILED and throws InternalServerErrorException when setSaleStartTime receipt is reverted', async () => {
+    const saleStartIso = new Date(Date.now() + 86_400_000 * 3).toISOString();
+
+    writeContractMock.mockImplementation(
+      async (params: { functionName: string }) =>
+        `0x${params.functionName}` as `0x${string}`,
+    );
+    waitForTransactionReceiptMock.mockImplementation(
+      async (params: { hash: string }) => ({
+        status: params.hash === '0xsetSaleStartTime' ? 'reverted' : 'success',
+        blockNumber: 12345n,
+      }),
+    );
+
+    await expect(
+      service.create(buildDto({ saleStartTime: saleStartIso })),
+    ).rejects.toThrow(InternalServerErrorException);
+
+    expect(eventRepository.update).toHaveBeenCalledWith(55, {
+      chainStatus: EventChainStatus.FAILED,
+    });
+    expect(writeContractMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('computes totalQuota, soldTickets, usedTickets, and checkInRate in findByOrganizer and findOne, and rejects non-owner userId', async () => {
+    const eventRow = {
+      id: 55,
+      onChainEventId: '5',
+      eventName: 'Soundfest Jakarta 2027',
+      capacity: 100,
+      organizersId: 1,
+      ticketCategories: [
+        { id: '10', name: 'VIP', price: 500000, quota: 40 },
+        { id: '11', name: 'Festival', price: 200000, quota: 60 },
+      ],
+    } as unknown as Event;
+
+    eventRepository.find.mockResolvedValue([eventRow]);
+    eventRepository.findOne.mockResolvedValue(eventRow);
+    ticketCacheRepository.count
+      .mockResolvedValueOnce(20)
+      .mockResolvedValueOnce(5)
+      .mockResolvedValueOnce(20)
+      .mockResolvedValueOnce(5);
+
+    const listResult = await service.findByOrganizer(1);
+    expect(listResult).toHaveLength(1);
+    expect(listResult[0]).toMatchObject({
+      id: 55,
+      totalQuota: 100,
+      soldTickets: 20,
+      usedTickets: 5,
+      checkInRate: 25,
+    });
+
+    dataSource.query.mockResolvedValueOnce([{ id: 1 }]);
+    const singleResult = await service.findOne(55, 99);
+    expect(singleResult).toMatchObject({
+      id: 55,
+      totalQuota: 100,
+      soldTickets: 20,
+      usedTickets: 5,
+      checkInRate: 25,
+    });
+
+    dataSource.query.mockResolvedValueOnce([{ id: 2 }]);
+    await expect(service.findOne(55, 100)).rejects.toThrow(ForbiddenException);
+  });
+});
+
+describe('event-chain.domain helpers', () => {
+  it('plans pre-mint batches from remaining quota without exceeding batchSize', () => {
+    expect(planPreMintBatches(0)).toEqual([]);
+    expect(planPreMintBatches(40, 40)).toEqual([]);
+    expect(planPreMintBatches(40, 0)).toEqual([40]);
+    expect(planPreMintBatches(120, 50)).toEqual([50, 20]);
+    expect(planPreMintBatches(125, 0)).toEqual([50, 50, 25]);
+  });
+
+  it('normalizes organizer name, gateway URI, metadata payload, and createEvent input', () => {
+    expect(normalizeOrganizerName('  Joyland Live  ')).toBe('Joyland Live');
+    expect(normalizeOrganizerName('   ')).toBe('Organizer');
+    expect(normalizeOrganizerName(undefined)).toBe('Organizer');
+
+    expect(
+      formatPinataGatewayUri('bafy123', 'https://my.pinata.cloud/'),
+    ).toBe('https://my.pinata.cloud/ipfs/bafy123');
+    expect(formatPinataGatewayUri('bafy123')).toBe(
+      'https://gateway.pinata.cloud/ipfs/bafy123',
+    );
+
+    const meta = buildEventMetadataPayload({
+      eventName: 'Joyland',
+      venueLocation: 'GBK',
+      image: 'https://img',
+      category: 'konser musik',
+      startDateIso: '2027-05-01T12:00:00.000Z',
+      organizerName: 'Joyland Live',
+    });
+    expect(meta.attributes).toContainEqual({
+      trait_type: 'Organizer',
+      value: 'Joyland Live',
+    });
+
+    const input = buildCreateEventInput({
+      onChainEventId: 9n,
+      organizerWallet: '0x1111111111111111111111111111111111111111',
+      organizerId: 3,
+      organizerName: 'Joyland Live',
+      eventName: 'Joyland',
+      venueLocation: 'GBK',
+      startDate: '2027-05-01T12:00:00.000Z',
+      maxPerWallet: 1,
+      eventURI: 'https://meta',
+    });
+    expect(input).toEqual({
+      eventId: 9n,
+      organizer: '0x1111111111111111111111111111111111111111',
+      organizerId: 3n,
+      organizerName: 'Joyland Live',
+      eventName: 'Joyland',
+      venueLocation: 'GBK',
+      eventTimestamp: 1809172800n,
+      maxPerWallet: 1,
+      eventURI: 'https://meta',
+    });
   });
 });

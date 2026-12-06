@@ -39,8 +39,21 @@ contract MarketplaceContractTest is Test {
         ticket.setSystemSigner(systemSigner);
         ticket.setMarketplace(address(market));
 
-        ticket.createEvent(EVENT_ID, organizer, futureTimestamp, 2, "ipfs://QmTestEvent");
-        ticket.addCategory(EVENT_ID, CAT_ID, ORIGINAL_PRICE, 100);
+        ticket.createEvent(
+            TicketContract.CreateEventInput({
+                eventId: EVENT_ID,
+                organizer: organizer,
+                organizerId: 1,
+                organizerName: "Soundfest Organizer",
+                eventName: "Soundfest Jakarta 2027",
+                venueLocation: "Gelora Bung Karno",
+                eventTimestamp: futureTimestamp,
+                maxPerWallet: 2,
+                eventURI: "ipfs://QmTestEvent"
+            })
+        );
+        ticket.addCategory(EVENT_ID, CAT_ID, "VIP", ORIGINAL_PRICE, 100);
+        ticket.preMint(EVENT_ID, CAT_ID, 10);
     }
 
     function _signMint(address to, uint256 eventId, uint256 categoryId, uint256 nonce) internal view returns (bytes memory) {

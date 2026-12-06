@@ -873,7 +873,20 @@ export class TicketsService {
       );
     }
   }
-  async getTicket(tokenId: number) {
+  async getTicket(tokenId: number): Promise<{
+    tokenId: number;
+    eventId: number;
+    categoryId: number;
+    originalPrice: number;
+    used: boolean;
+    owner: `0x${string}` | string;
+    eventName?: string;
+    categoryName?: string;
+    organizerName?: string;
+    eventURI?: string;
+    ownerIdentityHash?: `0x${string}` | string;
+    purchasedAt?: number;
+  }> {
     try {
       // ambil struct TicketInfo langsung dari Sepolia
       const ticket = await this.publicClient.readContract({
@@ -883,21 +896,19 @@ export class TicketsService {
         args: [BigInt(tokenId)],
       });
 
-      // ambil wallet address pemilik tiket (standar ERC-721)
-      const owner = await this.publicClient.readContract({
-        address: this.contractAddress,
-        abi: TICKET_CONTRACT_ABI,
-        functionName: 'ownerOf',
-        args: [BigInt(tokenId)],
-      });
-
       return {
-        tokenId,
+        tokenId: Number(ticket.tokenId ?? tokenId),
         eventId: Number(ticket.eventId),
         categoryId: Number(ticket.categoryId),
+        eventName: ticket.eventName,
+        categoryName: ticket.categoryName,
+        organizerName: ticket.organizerName,
+        eventURI: ticket.eventURI,
+        owner: ticket.owner,
+        ownerIdentityHash: ticket.ownerIdentityHash,
         originalPrice: Number(ticket.originalPrice),
         used: ticket.used,
-        owner,
+        purchasedAt: Number(ticket.purchasedAt ?? 0),
       };
     } catch (error: any) {
       throw new BadRequestException('Tiket tidak ditemukan di blockchain');

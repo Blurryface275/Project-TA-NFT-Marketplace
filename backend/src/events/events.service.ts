@@ -22,6 +22,13 @@ import { TicketCategory } from './entities/ticket-category.entity';
 import { TicketCache } from '../tickets/entities/ticket-cache.entity';
 import { CreateEventDto, TicketCategoryDto } from './dto/create-event.dto';
 import { TICKET_CONTRACT_ABI } from '../tickets/ticket-abi';
+import {
+  buildCreateEventInput,
+  buildEventMetadataPayload,
+  formatPinataGatewayUri,
+  normalizeOrganizerName,
+  planPreMintBatches,
+} from './event-chain.domain';
 
 @Injectable()
 export class EventsService {
@@ -100,14 +107,11 @@ export class EventsService {
     }
 
     const pinataGateway = this.configService.get<string>('PINATA_GATEWAY');
-    const cleanGateway = (pinataGateway || 'gateway.pinata.cloud')
-      .replace(/^https?:\/\//, '')
-      .replace(/\/$/, '');
 
     return {
       id: json?.data?.id ?? null,
       cid,
-      uri: `https://${cleanGateway}/ipfs/${cid}`,
+      uri: formatPinataGatewayUri(cid, pinataGateway),
     };
   }
 
@@ -125,6 +129,45 @@ export class EventsService {
     });
   }
 
+  private async enrichWithTicketStats(evt: Event) {
+    const totalQuota = (evt.ticketCategories || []).reduce(
+      (sum, c) => sum + (Number(c.quota) || 0),
+      0,
+    );
+    const soldTickets = await this.ticketCacheRepository.count({
+      where: { eventsId: evt.id },
+    });
+    const usedTickets = await this.ticketCacheRepository.count({
+      where: { eventsId: evt.id, used: 1 },
+    });
+
+    return {
+      ...evt,
+      totalQuota: totalQuota || evt.capacity || 0,
+      soldTickets,
+      usedTickets,
+      checkInRate:
+        soldTickets > 0 ? Math.round((usedTickets / soldTickets) * 100) : 0,
+    };
+  }
+
+  private async getOrganizerById(orgId: number): Promise<{
+    id: number;
+    status?: string;
+    organizationName: string;
+  } | null> {
+    const rows = await this.dataSource.query(
+      'SELECT id, status, organization_name FROM organizers WHERE id = ? LIMIT 1',
+      [orgId],
+    );
+    if (!rows || rows.length === 0) return null;
+    return {
+      id: Number(rows[0].id),
+      status: rows[0].status,
+      organizationName: normalizeOrganizerName(rows[0].organization_name),
+    };
+  }
+
   // Ambil seluruh event milik organizer tertentu beserta analitik kuota & check-in
   async findByOrganizer(organizersId: number) {
     const events = await this.eventRepository.find({
@@ -133,31 +176,7 @@ export class EventsService {
       order: { startDate: 'ASC' },
     });
 
-    const enrichedEvents = await Promise.all(
-      events.map(async (evt) => {
-        const totalQuota = (evt.ticketCategories || []).reduce(
-          (sum, c) => sum + (Number(c.quota) || 0),
-          0,
-        );
-        const soldTickets = await this.ticketCacheRepository.count({
-          where: { eventsId: evt.id },
-        });
-        const usedTickets = await this.ticketCacheRepository.count({
-          where: { eventsId: evt.id, used: 1 },
-        });
-
-        return {
-          ...evt,
-          totalQuota: totalQuota || evt.capacity || 0,
-          soldTickets,
-          usedTickets,
-          checkInRate:
-            soldTickets > 0 ? Math.round((usedTickets / soldTickets) * 100) : 0,
-        };
-      }),
-    );
-
-    return enrichedEvents;
+    return Promise.all(events.map((evt) => this.enrichWithTicketStats(evt)));
   }
 
   // Ambil seluruh event milik organizer berdasarkan users_id akun yang sedang login
@@ -213,25 +232,7 @@ export class EventsService {
       }
     }
 
-    const totalQuota = (event.ticketCategories || []).reduce(
-      (sum, c) => sum + (Number(c.quota) || 0),
-      0,
-    );
-    const soldTickets = await this.ticketCacheRepository.count({
-      where: { eventsId: event.id },
-    });
-    const usedTickets = await this.ticketCacheRepository.count({
-      where: { eventsId: event.id, used: 1 },
-    });
-
-    return {
-      ...event,
-      totalQuota: totalQuota || event.capacity || 0,
-      soldTickets,
-      usedTickets,
-      checkInRate:
-        soldTickets > 0 ? Math.round((usedTickets / soldTickets) * 100) : 0,
-    };
+    return this.enrichWithTicketStats(event);
   }
 
   // Method untuk membuat event baru dan mendaftarkannya ke database serta smart contract Sepolia
@@ -245,21 +246,19 @@ export class EventsService {
     if (!orgId || Number.isNaN(orgId)) {
       throw new BadRequestException('organizersId wajib diisi');
     }
-    const organizerRows = await this.dataSource.query(
-      'SELECT id, status FROM organizers WHERE id = ? LIMIT 1',
-      [orgId],
-    );
-    if (!organizerRows || organizerRows.length === 0) {
+    const organizer = await this.getOrganizerById(orgId);
+    if (!organizer) {
       throw new BadRequestException(
         `Organizer dengan ID ${orgId} tidak ditemukan`,
       );
     }
     // Hanya organizer yang sudah disetujui admin (dan tidak ditangguhkan) yang boleh membuat event
-    if (organizerRows[0].status !== 'ACTIVE') {
+    if (organizer.status !== 'ACTIVE') {
       throw new ForbiddenException(
         'Organizer belum disetujui admin atau sedang ditangguhkan.',
       );
     }
+    const organizerName = organizer.organizationName;
 
     // 1. Parsing & validasi kategori tiket sebelum upload Pinata / transaksi on-chain / DB
     let parsedCategories: TicketCategoryDto[] = [];
@@ -380,16 +379,16 @@ export class EventsService {
     if (file || this.configService.get<string>('PINATA_JWT')) {
       const metadataBlob = new Blob(
         [
-          JSON.stringify({
-            name: dto.eventName,
-            description: `${dto.eventName} - ${dto.venueLocation}`,
-            image: imageIpfsCid,
-            attributes: [
-              { trait_type: 'Category', value: dto.category },
-              { trait_type: 'Venue', value: dto.venueLocation },
-              { trait_type: 'Date', value: dto.startDate },
-            ],
-          }),
+          JSON.stringify(
+            buildEventMetadataPayload({
+              eventName: dto.eventName,
+              venueLocation: dto.venueLocation,
+              image: imageIpfsCid,
+              category: dto.category,
+              startDateIso: dto.startDate,
+              organizerName,
+            }),
+          ),
         ],
         { type: 'application/json' },
       );
@@ -472,7 +471,11 @@ export class EventsService {
       });
 
     // 6. Daftarkan Event & Kategori ke Smart Contract Sepolia, lalu finalisasi status di MySQL
-    const blockchain = await this.syncEventToChain(savedEvent, savedCategories);
+    const blockchain = await this.syncEventToChain(
+      savedEvent,
+      savedCategories,
+      organizerName,
+    );
     savedEvent.chainStatus = EventChainStatus.ACTIVE;
 
     return {
@@ -503,9 +506,13 @@ export class EventsService {
       };
     }
 
+    const organizer = await this.getOrganizerById(Number(event.organizersId));
+    const organizerName = organizer?.organizationName ?? 'Organizer';
+
     const blockchain = await this.syncEventToChain(
       event,
       event.ticketCategories || [],
+      organizerName,
     );
     event.chainStatus = EventChainStatus.ACTIVE;
     return {
@@ -516,8 +523,12 @@ export class EventsService {
     };
   }
 
-  // Kirim createEvent + addCategory, lalu set chain_status ACTIVE (sukses) atau FAILED (gagal).
-  private async syncEventToChain(event: Event, categories: TicketCategory[]) {
+  // Kirim createEvent + addCategory + preMint bertahap, lalu set chain_status ACTIVE (sukses) atau FAILED (gagal).
+  private async syncEventToChain(
+    event: Event,
+    categories: TicketCategory[],
+    organizerName: string,
+  ) {
     const onChainEventId = BigInt(event.onChainEventId);
     let createEventTx: `0x${string}` | null = null;
     let createBlockNumber: string | null = null;
@@ -526,6 +537,7 @@ export class EventsService {
       name: string;
       txHash: string | null;
       blockNumber: string | null;
+      preMintTxHashes: string[];
     }[] = [];
 
     try {
@@ -538,11 +550,17 @@ export class EventsService {
           abi: TICKET_CONTRACT_ABI,
           functionName: 'createEvent',
           args: [
-            onChainEventId,
-            this.account.address,
-            BigInt(Math.floor(new Date(event.startDate).getTime() / 1000)),
-            event.maxPerWallet,
-            event.metadataUri || event.imageIpfsCid,
+            buildCreateEventInput({
+              onChainEventId,
+              organizerWallet: this.account.address,
+              organizerId: event.organizersId,
+              organizerName,
+              eventName: event.eventName,
+              venueLocation: event.venueLocation,
+              startDate: event.startDate,
+              maxPerWallet: event.maxPerWallet,
+              eventURI: event.metadataUri || event.imageIpfsCid || '',
+            }),
           ],
         });
       } catch (err) {
@@ -567,6 +585,26 @@ export class EventsService {
         createBlockNumber = createReceipt.blockNumber.toString();
       }
 
+      if (event.saleStartTime) {
+        const saleTx = await this.walletClient.writeContract({
+          address: this.contractAddress,
+          abi: TICKET_CONTRACT_ABI,
+          functionName: 'setSaleStartTime',
+          args: [
+            onChainEventId,
+            BigInt(Math.floor(new Date(event.saleStartTime).getTime() / 1000)),
+          ],
+        });
+        const saleReceipt = await this.publicClient.waitForTransactionReceipt({
+          hash: saleTx,
+        });
+        if (saleReceipt.status !== 'success') {
+          throw new Error(
+            `Transaksi setSaleStartTime ${onChainEventId} error. Cek lagi! (tx: ${saleTx})`,
+          );
+        }
+      }
+
       for (const cat of categories) {
         let catTxHash: `0x${string}` | null = null;
         try {
@@ -577,6 +615,7 @@ export class EventsService {
             args: [
               onChainEventId,
               BigInt(cat.id),
+              cat.name,
               BigInt(Math.round(Number(cat.price))),
               Number(cat.quota),
             ],
@@ -597,32 +636,50 @@ export class EventsService {
           }
           blockNumber = catReceipt.blockNumber.toString();
         }
+
+        let alreadyPreMinted = 0;
+        if (catTxHash === null) {
+          const onChainCat = await this.publicClient.readContract({
+            address: this.contractAddress,
+            abi: TICKET_CONTRACT_ABI,
+            functionName: 'getCategory',
+            args: [onChainEventId, BigInt(cat.id)],
+          });
+          alreadyPreMinted = Number(onChainCat.preMinted);
+        }
+
+        const preMintTxHashes: string[] = [];
+        for (const batchCount of planPreMintBatches(
+          Number(cat.quota),
+          alreadyPreMinted,
+        )) {
+          const preMintTx = await this.walletClient.writeContract({
+            address: this.contractAddress,
+            abi: TICKET_CONTRACT_ABI,
+            functionName: 'preMint',
+            args: [onChainEventId, BigInt(cat.id), batchCount],
+          });
+          const preMintReceipt =
+            await this.publicClient.waitForTransactionReceipt({
+              hash: preMintTx,
+            });
+          if (preMintReceipt.status !== 'success') {
+            throw new Error(
+              `Transaksi preMint #${cat.id} (${cat.name}) reverted di Sepolia (tx: ${preMintTx})`,
+            );
+          }
+          preMintTxHashes.push(preMintTx);
+        }
+
         categoriesTx.push({
           categoryId: cat.id,
           name: cat.name,
           txHash: catTxHash,
           blockNumber,
+          preMintTxHashes,
         });
       }
-      if (event.saleStartTime) {
-        const saleTx = await this.walletClient.writeContract({
-          address: this.contractAddress,
-          abi: TICKET_CONTRACT_ABI,
-          functionName: 'setSaleStartTime',
-          args: [
-            onChainEventId,
-            BigInt(Math.floor(new Date(event.saleStartTime).getTime() / 1000)),
-          ],
-        });
-        const saleReceipt = await this.publicClient.waitForTransactionReceipt({
-          hash: saleTx,
-        });
-        if (saleReceipt.status !== 'success') {
-          throw new Error(
-            `Transaksi setSaleStartTime ${onChainEventId} error. Cek lagi! (tx: ${saleTx})`,
-          );
-        }
-      }
+     
     } catch (chainErr: unknown) {
       await this.eventRepository.update(event.id, {
         chainStatus: EventChainStatus.FAILED,

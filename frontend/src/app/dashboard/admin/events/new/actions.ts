@@ -6,8 +6,9 @@ import { getSession } from "@/lib/session";
 export type CategoryTxResult = {
   categoryId: string;
   name: string;
-  txHash: string;
-  blockNumber: string;
+  txHash: string | null;
+  blockNumber: string | null;
+  preMintTxHashes?: string[];
 };
 
 export type CreateEventResult = {
