@@ -110,8 +110,7 @@ export default function CreateEventForm() {
       totalBatches += Math.ceil(quota / PRE_MINT_BATCH_SIZE);
     }
 
-    const totalChainSteps =
-      1 + categories.length + totalBatches + (hasFlashSale ? 1 : 0);
+    const totalChainSteps = 2 + categories.length + totalBatches;
     const estimatedSeconds = totalChainSteps * 15;
     let durationLabel = "kurang dari 1 menit";
     if (estimatedSeconds >= 60) {
@@ -124,7 +123,7 @@ export default function CreateEventForm() {
     }
 
     return { totalQuota, totalBatches, durationLabel };
-  }, [categories, hasFlashSale]);
+  }, [categories]);
 
   const selectBannerFile = (file?: File) => {
     if (!file) return;

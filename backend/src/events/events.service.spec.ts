@@ -212,6 +212,7 @@ describe('EventsService - MySQL-first create synchronization', () => {
       expect.objectContaining({
         chainStatus: EventChainStatus.PENDING,
         onChainEventId: '5',
+        saleStartTime: null,
       }),
     );
     expect(writeContractMock).toHaveBeenNthCalledWith(
@@ -236,33 +237,44 @@ describe('EventsService - MySQL-first create synchronization', () => {
     expect(writeContractMock).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
+        functionName: 'setSaleStartTime',
+        args: [5n, expect.any(BigInt)],
+      }),
+    );
+    const setSaleCall = writeContractMock.mock.calls[1][0] as {
+      args: [bigint, bigint];
+    };
+    expect(setSaleCall.args[1]).toBeGreaterThan(0n);
+    expect(writeContractMock).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({
         functionName: 'addCategory',
         args: [5n, 10n, 'VIP', 500000n, 40],
       }),
     );
     expect(writeContractMock).toHaveBeenNthCalledWith(
-      3,
+      4,
       expect.objectContaining({
         functionName: 'preMint',
         args: [5n, 10n, 40],
       }),
     );
     expect(writeContractMock).toHaveBeenNthCalledWith(
-      4,
+      5,
       expect.objectContaining({
         functionName: 'addCategory',
         args: [5n, 11n, 'Festival', 200000n, 60],
       }),
     );
     expect(writeContractMock).toHaveBeenNthCalledWith(
-      5,
+      6,
       expect.objectContaining({
         functionName: 'preMint',
         args: [5n, 11n, 50],
       }),
     );
     expect(writeContractMock).toHaveBeenNthCalledWith(
-      6,
+      7,
       expect.objectContaining({
         functionName: 'preMint',
         args: [5n, 11n, 10],
@@ -288,6 +300,8 @@ describe('EventsService - MySQL-first create synchronization', () => {
       'db:transaction',
       'write:createEvent',
       'receipt:0xcreateEvent',
+      'write:setSaleStartTime',
+      'receipt:0xsetSaleStartTime',
       'write:addCategory',
       'receipt:0xaddCategory',
       'write:preMint',
@@ -337,10 +351,12 @@ describe('EventsService - MySQL-first create synchronization', () => {
   it('marks Event FAILED when addCategory reverts after createEvent succeeds', async () => {
     writeContractMock
       .mockResolvedValueOnce('0xcreateHash')
+      .mockResolvedValueOnce('0xsaleHash')
       .mockResolvedValueOnce('0xcat1Hash');
     waitForTransactionReceiptMock
       .mockResolvedValueOnce({ status: 'success', blockNumber: 100n })
-      .mockResolvedValueOnce({ status: 'reverted', blockNumber: 101n });
+      .mockResolvedValueOnce({ status: 'success', blockNumber: 101n })
+      .mockResolvedValueOnce({ status: 'reverted', blockNumber: 102n });
 
     await expect(service.create(buildDto())).rejects.toThrow(
       InternalServerErrorException,
@@ -390,11 +406,13 @@ describe('EventsService - MySQL-first create synchronization', () => {
     });
     writeContractMock
       .mockRejectedValueOnce(revert('EventAlreadyExists', [5n]))
+      .mockResolvedValueOnce('0xsaleStartTime')
       .mockRejectedValueOnce(revert('CategoryAlreadyExist', [5n, 10n]))
       .mockResolvedValueOnce('0xcat11')
       .mockResolvedValueOnce('0xpremint11_1')
       .mockResolvedValueOnce('0xpremint11_2');
     waitForTransactionReceiptMock
+      .mockResolvedValueOnce({ status: 'success', blockNumber: 199n })
       .mockResolvedValueOnce({ status: 'success', blockNumber: 200n })
       .mockResolvedValueOnce({ status: 'success', blockNumber: 201n })
       .mockResolvedValueOnce({ status: 'success', blockNumber: 202n });
@@ -409,8 +427,8 @@ describe('EventsService - MySQL-first create synchronization', () => {
         args: [5n, 10n],
       }),
     );
-    expect(writeContractMock).toHaveBeenCalledTimes(5);
-    expect(waitForTransactionReceiptMock).toHaveBeenCalledTimes(3);
+    expect(writeContractMock).toHaveBeenCalledTimes(6);
+    expect(waitForTransactionReceiptMock).toHaveBeenCalledTimes(4);
     expect(eventRepository.update).toHaveBeenCalledWith(55, {
       chainStatus: EventChainStatus.ACTIVE,
     });
@@ -455,10 +473,12 @@ describe('EventsService - MySQL-first create synchronization', () => {
     });
     writeContractMock
       .mockRejectedValueOnce(revert('EventAlreadyExists', [5n]))
+      .mockResolvedValueOnce('0xsaleStartTime')
       .mockRejectedValueOnce(revert('CategoryAlreadyExist', [5n, 11n]))
       .mockResolvedValueOnce('0xpremint_batch2')
       .mockResolvedValueOnce('0xpremint_batch3');
     waitForTransactionReceiptMock
+      .mockResolvedValueOnce({ status: 'success', blockNumber: 300n })
       .mockResolvedValueOnce({ status: 'success', blockNumber: 301n })
       .mockResolvedValueOnce({ status: 'success', blockNumber: 302n });
 
@@ -472,14 +492,14 @@ describe('EventsService - MySQL-first create synchronization', () => {
       }),
     );
     expect(writeContractMock).toHaveBeenNthCalledWith(
-      3,
+      4,
       expect.objectContaining({
         functionName: 'preMint',
         args: [5n, 11n, 50],
       }),
     );
     expect(writeContractMock).toHaveBeenNthCalledWith(
-      4,
+      5,
       expect.objectContaining({
         functionName: 'preMint',
         args: [5n, 11n, 20],
@@ -675,6 +695,8 @@ describe('EventsService - MySQL-first create synchronization', () => {
         'db:transaction',
         'write:createEvent',
         'receipt:0xcreateEvent',
+        'write:setSaleStartTime',
+        'receipt:0xsetSaleStartTime',
         'write:addCategory',
         'receipt:0xaddCategory',
         'write:preMint',

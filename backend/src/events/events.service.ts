@@ -585,24 +585,25 @@ export class EventsService {
         createBlockNumber = createReceipt.blockNumber.toString();
       }
 
-      if (event.saleStartTime) {
-        const saleTx = await this.walletClient.writeContract({
-          address: this.contractAddress,
-          abi: TICKET_CONTRACT_ABI,
-          functionName: 'setSaleStartTime',
-          args: [
-            onChainEventId,
-            BigInt(Math.floor(new Date(event.saleStartTime).getTime() / 1000)),
-          ],
-        });
-        const saleReceipt = await this.publicClient.waitForTransactionReceipt({
-          hash: saleTx,
-        });
-        if (saleReceipt.status !== 'success') {
-          throw new Error(
-            `Transaksi setSaleStartTime ${onChainEventId} error. Cek lagi! (tx: ${saleTx})`,
-          );
-        }
+      const saleStartDate = event.saleStartTime
+        ? new Date(event.saleStartTime)
+        : new Date();
+      const saleTx = await this.walletClient.writeContract({
+        address: this.contractAddress,
+        abi: TICKET_CONTRACT_ABI,
+        functionName: 'setSaleStartTime',
+        args: [
+          onChainEventId,
+          BigInt(Math.floor(saleStartDate.getTime() / 1000)),
+        ],
+      });
+      const saleReceipt = await this.publicClient.waitForTransactionReceipt({
+        hash: saleTx,
+      });
+      if (saleReceipt.status !== 'success') {
+        throw new Error(
+          `Transaksi setSaleStartTime ${onChainEventId} error. Cek lagi! (tx: ${saleTx})`,
+        );
       }
 
       for (const cat of categories) {
