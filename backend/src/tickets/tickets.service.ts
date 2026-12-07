@@ -712,6 +712,122 @@ export class TicketsService {
     };
   }
 
+  async getAdminPurchaseHistory(adminUserId: number, eventId?: number) {
+    const adminRows = await this.orderRepository.manager.query(
+      'SELECT id FROM admins WHERE users_id = ? AND is_active = 1 LIMIT 1',
+      [adminUserId],
+    );
+    if (!adminRows || adminRows.length === 0) {
+      throw new ForbiddenException(
+        'Hanya admin aktif yang boleh melihat riwayat pembelian.',
+      );
+    }
+
+    const eventsRows = (await this.orderRepository.manager.query(
+      'SELECT id, on_chain_event_id AS onChainEventId, event_name AS eventName FROM events ORDER BY id DESC',
+    )) as Array<{
+      id: number;
+      onChainEventId: string | null;
+      eventName: string;
+    }>;
+
+    const cachedTickets = await this.ticketCacheRepository.find({
+      where: eventId ? { eventsId: eventId } : undefined,
+      relations: { event: true, order: { ticketCategory: true } },
+      order: { syncedAt: 'DESC' },
+    });
+
+    const customers = await this.customerRepository
+      .createQueryBuilder('c')
+      .leftJoinAndSelect('c.user', 'u')
+      .where('c.walletAddress IS NOT NULL')
+      .getMany();
+    const ownerByWallet = new Map<
+      string,
+      { name: string; email: string | null }
+    >();
+    for (const c of customers) {
+      if (c.walletAddress) {
+        ownerByWallet.set(c.walletAddress.toLowerCase(), {
+          name: c.user?.name || 'Customer',
+          email: c.user?.email || null,
+        });
+      }
+    }
+
+    const onChainResults = await Promise.allSettled(
+      cachedTickets.map((t) =>
+        this.publicClient.readContract({
+          address: this.contractAddress,
+          abi: TICKET_CONTRACT_ABI,
+          functionName: 'getTicket',
+          args: [BigInt(t.tokenId)],
+        }),
+      ),
+    );
+
+    const items = cachedTickets.map((t, index) => {
+      const chainRes = onChainResults[index];
+      const chainTicket =
+        chainRes?.status === 'fulfilled' ? chainRes.value : null;
+
+      const chainPurchasedSec = chainTicket
+        ? Number(chainTicket.purchasedAt ?? 0)
+        : 0;
+      const fallbackDate = t.order?.createdAt || t.syncedAt;
+      const purchasedAt =
+        chainPurchasedSec > 0
+          ? new Date(chainPurchasedSec * 1000).toISOString()
+          : fallbackDate
+            ? new Date(fallbackDate).toISOString()
+            : null;
+
+      const ownerWallet = String(
+        chainTicket?.owner || t.ownerWallet || '',
+      ).trim();
+      const ownerProfile = ownerWallet
+        ? ownerByWallet.get(ownerWallet.toLowerCase())
+        : undefined;
+
+      return {
+        tokenId: t.tokenId,
+        eventsId: t.eventsId,
+        eventName:
+          chainTicket?.eventName || t.event?.eventName || `Event #${t.eventsId}`,
+        categoryName:
+          chainTicket?.categoryName ||
+          t.order?.ticketCategory?.name ||
+          'Tiket',
+        originalPrice: Number(
+          chainTicket?.originalPrice ?? t.originalPrice ?? 0,
+        ),
+        ownerWallet,
+        ownerName: ownerProfile?.name || 'Customer',
+        ownerEmail: ownerProfile?.email || null,
+        purchasedAt,
+        purchasedAtSource:
+          chainPurchasedSec > 0 ? ('blockchain' as const) : ('cache' as const),
+        txHash: t.order?.txHash || null,
+        used: Boolean(chainTicket?.used ?? t.used),
+      };
+    });
+
+    items.sort((a, b) => {
+      const ta = a.purchasedAt ? Date.parse(a.purchasedAt) : 0;
+      const tb = b.purchasedAt ? Date.parse(b.purchasedAt) : 0;
+      return tb - ta;
+    });
+
+    return {
+      events: eventsRows.map((e) => ({
+        id: Number(e.id),
+        onChainEventId: e.onChainEventId,
+        eventName: e.eventName,
+      })),
+      items,
+    };
+  }
+
   async writeTicketToNfc(
     tokenId: number,
     actor: { walletAddress?: string; organizerUserId?: number },

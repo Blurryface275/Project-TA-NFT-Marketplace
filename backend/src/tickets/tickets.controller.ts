@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Query,
   Body,
   Param,
   ParseIntPipe,
@@ -198,6 +199,23 @@ export class TicketsController {
     @Body() body: { walletAddress?: string; organizerUserId?: number },
   ) {
     return this.ticketsService.writeTicketToNfc(tokenId, body);
+  }
+
+  // Endpoint admin untuk melihat riwayat pembelian tiket (timestamp on-chain) dengan filter event/global
+  // GET http://localhost:3001/api/tickets/admin/purchase-history?adminUserId=1&eventId=10
+  @Get('admin/purchase-history')
+  async getAdminPurchaseHistory(
+    @Query('adminUserId', ParseIntPipe) adminUserId: number,
+    @Query('eventId') eventIdRaw?: string,
+  ) {
+    const parsedEventId =
+      eventIdRaw && /^\d+$/.test(eventIdRaw.trim())
+        ? Number(eventIdRaw.trim())
+        : undefined;
+    return this.ticketsService.getAdminPurchaseHistory(
+      adminUserId,
+      parsedEventId,
+    );
   }
 
   // Endpoint untuk mengecek status dan kepemilikan tiket on-chain (Gratis Gas)
