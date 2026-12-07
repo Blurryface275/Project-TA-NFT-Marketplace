@@ -238,20 +238,6 @@ export default function VerifyClient() {
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [verifyResult, setVerifyResult] = useState<DualScanState | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
-
-  const qrRemainingSeconds =
-    scannedData &&
-    scannedData.signature !== "0xnfc" &&
-    !verifyResult?.success
-      ? (() => {
-          const expiresAtMs = scannedData.signedAt
-            ? Date.parse(scannedData.signedAt) + 60_000
-            : NaN;
-          if (isNaN(expiresAtMs)) return 0;
-          return Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000));
-        })()
-      : null;
 
   const nikInputElemRef = useRef<HTMLInputElement>(null);
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
@@ -296,15 +282,6 @@ export default function VerifyClient() {
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (!scannedData || verifyResult?.success) return;
-
-    const interval = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [scannedData, verifyResult?.success]);
 
   const formatOcrDurationBadge = (durationMs: number) => {
     const secs = (durationMs / 1000).toFixed(1).replace(".", ",");
@@ -459,7 +436,6 @@ export default function VerifyClient() {
                 ...parsed,
                 walletAddress: parsed.walletAddress || parsed.owner || "",
               };
-              setNowMs(now);
               setScannedData(completeData);
               setVerifyResult(null);
               setScanError(null);
@@ -1076,21 +1052,10 @@ export default function VerifyClient() {
                     <Nfc className="w-3 h-3" />
                     Tag NFC Terbaca
                   </span>
-                ) : qrRemainingSeconds === 0 ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">
-                    <XCircle className="w-3 h-3" />
-                    QR Kedaluwarsa
-                  </span>
                 ) : (
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${
-                      qrRemainingSeconds !== null && qrRemainingSeconds <= 10
-                        ? "bg-amber-50 border-amber-200 text-amber-700"
-                        : "bg-emerald-50 border-emerald-200 text-emerald-700"
-                    }`}
-                  >
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-bold bg-emerald-50 border-emerald-200 text-emerald-700">
                     <CheckCircle2 className="w-3 h-3" />
-                    QR Terbaca • Berlaku {qrRemainingSeconds ?? 60} dtk lagi
+                    QR Terbaca
                   </span>
                 )
               ) : (
@@ -1100,31 +1065,6 @@ export default function VerifyClient() {
                 </span>
               )}
             </div>
-
-            {scannedData &&
-              scannedData.signature !== "0xnfc" &&
-              qrRemainingSeconds === 0 &&
-              !verifyResult?.success && (
-                <div
-                  role="alert"
-                  className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                >
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                    <span className="font-semibold">
-                      QR sudah kedaluwarsa — minta pengunjung perbarui QR lalu
-                      pindai ulang
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 font-bold text-xs hover:bg-rose-100 transition shrink-0 cursor-pointer"
-                  >
-                    Pindai ulang QR
-                  </button>
-                </div>
-              )}
 
             <form onSubmit={handleProcessDualScanCamera} className="space-y-4">
               <div className="space-y-1.5">
@@ -1173,8 +1113,6 @@ export default function VerifyClient() {
                 type="submit"
                 disabled={
                   !scannedData ||
-                  (scannedData.signature !== "0xnfc" &&
-                    qrRemainingSeconds === 0) ||
                   nikInput.length !== 16 ||
                   isVerifying
                 }
