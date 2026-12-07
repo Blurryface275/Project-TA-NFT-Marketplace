@@ -8,6 +8,9 @@ import {
   readTicketNfcAction,
   verifyNfcTagPayloadAction,
   lookupScannedTicketAction,
+  getPendingNfcWritesAction,
+  dismissPendingNfcWriteAction,
+  type PendingNfcWriteItem,
   DualScanState,
 } from "./actions";
 import {
@@ -279,6 +282,16 @@ export default function VerifyClient() {
     success: boolean;
     message: string;
   } | null>(null);
+  const [pendingNfcQueue, setPendingNfcQueue] = useState<PendingNfcWriteItem[]>(
+    [],
+  );
+  const [isAutoWritingNfc, setIsAutoWritingNfc] = useState<boolean>(false);
+  const [autoNfcFeedback, setAutoNfcFeedback] = useState<{
+    success: boolean;
+    message: string;
+  } | null>(null);
+  const autoWritingRef = useRef<boolean>(false);
+  const attemptedAutoTokenIdsRef = useRef<Set<number>>(new Set());
 
   const [scannedData, setScannedData] = useState<ScannedTicketData | null>(
     null,
@@ -767,6 +780,88 @@ export default function VerifyClient() {
     }
   };
 
+  const handleAutoWriteQueuedNfc = useCallback(
+    async (item: PendingNfcWriteItem) => {
+      if (autoWritingRef.current || !nfcStatus.available) return;
+      autoWritingRef.current = true;
+      setIsAutoWritingNfc(true);
+      setAutoNfcFeedback(null);
+
+      try {
+        const res = await writeTicketWithNfcFallback({
+          tokenId: item.tokenId,
+          mode: nfcMode,
+        });
+        if (res.success) {
+          playBeep(true);
+          setAutoNfcFeedback({
+            success: true,
+            message: `Gelang NFC #${formatTicketId(String(item.tokenId))} (${item.ownerName || "Pengunjung"}) berhasil ditulis otomatis!`,
+          });
+          setPendingNfcQueue((prev) =>
+            prev.filter((q) => q.tokenId !== item.tokenId),
+          );
+        } else {
+          playBeep(false);
+          setAutoNfcFeedback({
+            success: false,
+            message:
+              res.message ||
+              `Gagal menulis otomatis #${formatTicketId(String(item.tokenId))}. Tempelkan gelang lalu klik Tulis sekarang.`,
+          });
+        }
+      } catch (err: unknown) {
+        playBeep(false);
+        setAutoNfcFeedback({
+          success: false,
+          message:
+            err instanceof Error ? err.message : "Gagal menulis ke tag NFC.",
+        });
+      } finally {
+        autoWritingRef.current = false;
+        setIsAutoWritingNfc(false);
+      }
+    },
+    [nfcMode, nfcStatus.available],
+  );
+
+  useEffect(() => {
+    if (!nfcStatus.available) return;
+    let active = true;
+
+    const pollPending = async () => {
+      const res = await getPendingNfcWritesAction();
+      if (!active || !res.success) return;
+      setPendingNfcQueue(res.items);
+
+      const head = res.items[0];
+      if (
+        head &&
+        !autoWritingRef.current &&
+        !attemptedAutoTokenIdsRef.current.has(head.tokenId)
+      ) {
+        attemptedAutoTokenIdsRef.current.add(head.tokenId);
+        void handleAutoWriteQueuedNfc(head);
+      }
+    };
+
+    void pollPending();
+    const interval = setInterval(() => {
+      void pollPending();
+    }, 2500);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [nfcStatus.available, handleAutoWriteQueuedNfc]);
+
+  const handleDismissPendingNfc = async (tokenId: number) => {
+    await dismissPendingNfcWriteAction(tokenId);
+    setPendingNfcQueue((prev) => prev.filter((q) => q.tokenId !== tokenId));
+    setAutoNfcFeedback(null);
+  };
+
   const handleReset = () => {
     setScannedData(null);
     setNikInput("");
@@ -888,6 +983,81 @@ export default function VerifyClient() {
           </button>
         </div>
       </div>
+
+      {/* Auto-Write NFC Queue Banner (aktif di laptop dengan reader ACR122U) */}
+      {nfcStatus.available &&
+        (pendingNfcQueue.length > 0 || autoNfcFeedback) && (
+          <div className="max-w-3xl mx-auto rounded-2xl border border-black/[0.08] bg-white p-4 shadow-xs space-y-2.5">
+            {pendingNfcQueue.length > 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-[#FFF5F2] border border-[#FF5A36]/20 flex items-center justify-center shrink-0">
+                    {isAutoWritingNfc ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-[#FF5A36]" />
+                    ) : (
+                      <Nfc className="w-4 h-4 text-[#FF5A36]" />
+                    )}
+                  </div>
+                  <div className="text-xs">
+                    <p className="font-bold text-[#171717]">
+                      {isAutoWritingNfc
+                        ? `Menulis otomatis ke NFC: #${formatTicketId(String(pendingNfcQueue[0].tokenId))}`
+                        : `Antrean tulis NFC (${pendingNfcQueue.length}): #${formatTicketId(String(pendingNfcQueue[0].tokenId))}`}
+                    </p>
+                    <p className="text-[#736E65]">
+                      {pendingNfcQueue[0].ownerName || "Pengunjung"} •{" "}
+                      {[
+                        pendingNfcQueue[0].eventName,
+                        pendingNfcQueue[0].categoryName,
+                      ]
+                        .filter(Boolean)
+                        .join(" • ") || "Tiket terverifikasi"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {!isAutoWritingNfc && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleAutoWriteQueuedNfc(pendingNfcQueue[0])
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition cursor-pointer"
+                    >
+                      Tulis sekarang
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleDismissPendingNfc(pendingNfcQueue[0].tokenId)
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-[#F0EDE4] hover:bg-stone-200 text-[#171717] text-xs font-semibold transition cursor-pointer"
+                  >
+                    Lewati
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {autoNfcFeedback && (
+              <div
+                className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 ${
+                  autoNfcFeedback.success
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-amber-50 border-amber-200 text-amber-900"
+                }`}
+              >
+                {autoNfcFeedback.success ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                )}
+                <span>{autoNfcFeedback.message}</span>
+              </div>
+            )}
+          </div>
+        )}
 
       {/* 2. Verification Area */}
       {activeTab === "camera" || activeTab === "nfc" ? (

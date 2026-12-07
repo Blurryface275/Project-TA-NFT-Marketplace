@@ -201,6 +201,22 @@ export class TicketsController {
     return this.ticketsService.writeTicketToNfc(tokenId, body);
   }
 
+  // Antrean penulisan NFC otomatis (ketika HP lolos QR+NIK, laptop bridge menuliskan ke kartu NFC)
+  @Get('nfc/pending-writes')
+  getPendingNfcWrites(
+    @Query('organizerUserId', ParseIntPipe) organizerUserId: number,
+  ) {
+    return this.ticketsService.getPendingNfcWrites(organizerUserId);
+  }
+
+  @Post('nfc/pending-writes/:tokenId/dismiss')
+  dismissPendingNfcWrite(
+    @Param('tokenId', ParseIntPipe) tokenId: number,
+    @Body('organizerUserId', ParseIntPipe) organizerUserId: number,
+  ) {
+    return this.ticketsService.dismissPendingNfcWrite(organizerUserId, tokenId);
+  }
+
   // Endpoint admin untuk melihat riwayat pembelian tiket (timestamp on-chain) dengan filter event/global
   // GET http://localhost:3001/api/tickets/admin/purchase-history?adminUserId=1&eventId=10
   @Get('admin/purchase-history')

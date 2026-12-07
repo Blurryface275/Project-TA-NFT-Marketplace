@@ -263,3 +263,58 @@ export async function lookupScannedTicketAction(tokenId: number): Promise<{
     return { success: false };
   }
 }
+
+export type PendingNfcWriteItem = {
+  tokenId: number;
+  eventName: string | null;
+  categoryName: string | null;
+  ownerName: string | null;
+  queuedAt: string;
+};
+
+export async function getPendingNfcWritesAction(): Promise<{
+  success: boolean;
+  items: PendingNfcWriteItem[];
+}> {
+  try {
+    const session = await getSession();
+    if (!session?.userId || session.role !== "ORGANIZER") {
+      return { success: false, items: [] };
+    }
+    const res = await backendFetch(
+      `/api/tickets/nfc/pending-writes?organizerUserId=${encodeURIComponent(String(session.userId))}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return { success: false, items: [] };
+    const data = await res.json().catch(() => []);
+    return {
+      success: true,
+      items: Array.isArray(data) ? data : [],
+    };
+  } catch {
+    return { success: false, items: [] };
+  }
+}
+
+export async function dismissPendingNfcWriteAction(
+  tokenId: number,
+): Promise<{ success: boolean }> {
+  try {
+    const session = await getSession();
+    if (!session?.userId || session.role !== "ORGANIZER") {
+      return { success: false };
+    }
+    const res = await backendFetch(
+      `/api/tickets/nfc/pending-writes/${Number(tokenId)}/dismiss`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ organizerUserId: Number(session.userId) }),
+        cache: "no-store",
+      },
+    );
+    return { success: res.ok };
+  } catch {
+    return { success: false };
+  }
+}

@@ -66,6 +66,17 @@ export class TicketsService {
     { status: 'refunded' | 'failed'; message: string; amount: number }
   >();
 
+  private readonly pendingNfcWriteQueue = new Map<
+    number,
+    Array<{
+      tokenId: number;
+      eventName: string | null;
+      categoryName: string | null;
+      ownerName: string | null;
+      queuedAt: string;
+    }>
+  >();
+
   constructor(
     private configService: ConfigService,
     private eventsService: EventsService,
@@ -852,6 +863,7 @@ export class TicketsService {
       { tokenId },
       { nfcTagUid: result.tagUid, syncedAt: new Date() },
     );
+    this.removePendingNfcWrite(tokenId, actor.organizerUserId);
 
     return {
       success: true,
@@ -902,6 +914,7 @@ export class TicketsService {
       { tokenId },
       { nfcTagUid: normalizedUid, syncedAt: new Date() },
     );
+    this.removePendingNfcWrite(tokenId, actor.organizerUserId);
 
     return {
       success: true,
@@ -1375,6 +1388,16 @@ export class TicketsService {
         const eventName = ticket.eventName || null;
         const categoryName = ticket.categoryName || null;
 
+        if (!isNfcMode && dto.organizerUserId) {
+          this.enqueuePendingNfcWrite(Number(dto.organizerUserId), {
+            tokenId: dto.tokenId,
+            eventName,
+            categoryName,
+            ownerName,
+            queuedAt: new Date().toISOString(),
+          });
+        }
+
         return {
           success: true,
           message: 'Verifikasi Berhasil! Pengunjung dipersilakan masuk.',
@@ -1412,6 +1435,54 @@ export class TicketsService {
       );
     }
   }
+  getPendingNfcWrites(organizerUserId: number) {
+    return this.pendingNfcWriteQueue.get(Number(organizerUserId)) ?? [];
+  }
+
+  dismissPendingNfcWrite(organizerUserId: number, tokenId: number) {
+    this.removePendingNfcWrite(tokenId, organizerUserId);
+    return { success: true };
+  }
+
+  private enqueuePendingNfcWrite(
+    organizerUserId: number,
+    item: {
+      tokenId: number;
+      eventName: string | null;
+      categoryName: string | null;
+      ownerName: string | null;
+      queuedAt: string;
+    },
+  ) {
+    const existing = this.pendingNfcWriteQueue.get(organizerUserId) ?? [];
+    const filtered = existing.filter((x) => x.tokenId !== item.tokenId);
+    filtered.push(item);
+    this.pendingNfcWriteQueue.set(organizerUserId, filtered);
+  }
+
+  private removePendingNfcWrite(tokenId: number, organizerUserId?: number) {
+    if (organizerUserId !== undefined && organizerUserId !== null) {
+      const list = this.pendingNfcWriteQueue.get(Number(organizerUserId));
+      if (!list) return;
+      const next = list.filter((x) => x.tokenId !== tokenId);
+      if (next.length === 0) {
+        this.pendingNfcWriteQueue.delete(Number(organizerUserId));
+      } else {
+        this.pendingNfcWriteQueue.set(Number(organizerUserId), next);
+      }
+      return;
+    }
+    for (const [orgId, list] of this.pendingNfcWriteQueue.entries()) {
+      const next = list.filter((x) => x.tokenId !== tokenId);
+      if (next.length === 0) {
+        this.pendingNfcWriteQueue.delete(orgId);
+      } else {
+        this.pendingNfcWriteQueue.set(orgId, next);
+      }
+    }
+  }
+
+  // Endpoint untuk mengecek status dan kepemilikan tiket on-chain (Gratis Gas)
   async getTicket(tokenId: number): Promise<{
     tokenId: number;
     eventId: number;
