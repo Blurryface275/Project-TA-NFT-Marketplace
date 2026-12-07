@@ -402,11 +402,10 @@ export default function VerifyClient() {
         html5QrCodeRef.current = qrCodeScanner;
 
         const scanConfig = {
-          fps: 15,
-          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-            const minDim = Math.min(viewfinderWidth || 300, viewfinderHeight || 300);
-            const side = Math.max(150, Math.floor(minDim * 0.78));
-            return { width: side, height: side };
+          fps: 25,
+          videoConstraints: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
           },
         };
 

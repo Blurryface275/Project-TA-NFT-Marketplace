@@ -293,7 +293,7 @@ export default function TicketCard({
     nonce: nonce,
   };
 
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=16&ecc=L&data=${encodeURIComponent(
+  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=700x700&margin=4&ecc=L&data=${encodeURIComponent(
     JSON.stringify(qrPayload),
   )}`;
 
