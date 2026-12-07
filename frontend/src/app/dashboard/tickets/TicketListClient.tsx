@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import TicketCard, { TicketData, EventData } from "./TicketCard";
+import { getNfcStatusAction } from "./actions";
 import Link from "next/link";
 import { Ticket, PlusCircle, CheckCircle2, Lock, ArrowUpRight } from "lucide-react";
 
@@ -15,6 +16,19 @@ export default function TicketListClient({
   events,
 }: TicketListClientProps) {
   const [filter, setFilter] = useState<"ALL" | "ACTIVE" | "USED">("ALL");
+  const [nfcAvailable, setNfcAvailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getNfcStatusAction()
+      .then((status) => {
+        if (active) setNfcAvailable(status.available);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activeTickets = tickets.filter((t) => !t.used);
   const usedTickets = tickets.filter((t) => t.used);
@@ -136,7 +150,12 @@ export default function TicketListClient({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
           {displayedTickets.map((ticket) => (
-            <TicketCard key={ticket.tokenId} ticket={ticket} events={events} />
+            <TicketCard
+              key={ticket.tokenId}
+              ticket={ticket}
+              events={events}
+              nfcAvailable={nfcAvailable}
+            />
           ))}
         </div>
       )}

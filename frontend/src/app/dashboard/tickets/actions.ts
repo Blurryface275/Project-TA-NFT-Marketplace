@@ -230,3 +230,80 @@ export async function markSoldListingsSeenAction(
     console.error("[SOLD SEEN ACTION] Error:", error);
   }
 }
+
+export async function getNfcStatusAction(): Promise<{
+  available: boolean;
+  readers: string[];
+  activeCardUid: string | null;
+}> {
+  try {
+    const res = await backendFetch("/api/tickets/nfc/status", {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      return { available: false, readers: [], activeCardUid: null };
+    }
+    const data = await res.json();
+    return {
+      available: Boolean(data.available),
+      readers: Array.isArray(data.readers) ? data.readers : [],
+      activeCardUid: data.activeCardUid ?? null,
+    };
+  } catch {
+    return { available: false, readers: [], activeCardUid: null };
+  }
+}
+
+export async function writeTicketNfcAction(payload: {
+  tokenId: number;
+  walletAddress?: string;
+}): Promise<{
+  success: boolean;
+  message: string;
+  tagUid?: string;
+  readerName?: string;
+}> {
+  const session = await getSession();
+  if (!session?.userId) {
+    return { success: false, message: "Sesi login berakhir." };
+  }
+
+  try {
+    const response = await backendFetch(
+      `/api/tickets/${payload.tokenId}/nfc-write`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          walletAddress: payload.walletAddress,
+          organizerUserId:
+            session.role === "ORGANIZER" ? Number(session.userId) : undefined,
+        }),
+        cache: "no-store",
+      },
+    );
+
+    const data = await response.json();
+    if (!response.ok || data?.success === false) {
+      return {
+        success: false,
+        message: data?.message || "Gagal menulis ke tag NFC.",
+      };
+    }
+
+    return {
+      success: true,
+      message: "Tiket berhasil ditulis ke kartu/gelang NFC!",
+      tagUid: data.tagUid,
+      readerName: data.readerName,
+    };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal menulis ke tag NFC.",
+    };
+  }
+}

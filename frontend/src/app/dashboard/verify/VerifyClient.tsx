@@ -1,9 +1,17 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Html5Qrcode } from "html5-qrcode";
-import { verifyDualScanAction, DualScanState } from "./actions";
+import {
+  verifyDualScanAction,
+  readTicketNfcAction,
+  DualScanState,
+} from "./actions";
+import {
+  getNfcStatusAction,
+  writeTicketNfcAction,
+} from "../tickets/actions";
 import KtpOcrScanner from "./KtpOcrScanner";
 import { warmupKtpOcrWorker } from "@/lib/ktp-ocr";
 import { formatTicketId } from "@/lib/utils";
@@ -21,6 +29,7 @@ import {
   ExternalLink,
   Calendar,
   Ticket,
+  Nfc,
 } from "lucide-react";
 
 interface ScannedTicketData {
@@ -29,20 +38,180 @@ interface ScannedTicketData {
   categoryName?: string;
   walletAddress: string;
   owner?: string;
-  signedAt: string;
+  signedAt?: string;
   expiresInSeconds?: number;
   signature: string;
   authenticatorData?: string;
   clientDataJSON?: string;
   credentialId?: string;
   nonce?: number;
+  nfcTagUid?: string;
+  nfcProof?: string;
+}
+
+function formatWibDate(iso?: string | null): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const formatted = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+  return `${formatted} WIB`;
+}
+
+function VerificationResultCard({
+  result,
+  onReset,
+  resetLabel,
+}: {
+  result: DualScanState;
+  onReset: () => void;
+  resetLabel: string;
+}) {
+  const purchasedAtText = formatWibDate(result.purchasedAt) ?? "-";
+  const kycVerifiedText = formatWibDate(result.kycVerifiedAt);
+  const ticketParts = [
+    result.eventName,
+    result.categoryName,
+    result.tokenId !== undefined
+      ? `#${formatTicketId(String(result.tokenId))}`
+      : null,
+  ].filter(Boolean);
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`p-5 rounded-2xl border text-xs space-y-3 ${
+        result.success
+          ? "bg-emerald-50 border-emerald-300 text-emerald-950"
+          : "bg-rose-50 border-rose-300 text-rose-950"
+      }`}
+    >
+      <div className="flex items-center gap-2 font-black text-sm">
+        {result.success ? (
+          <>
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <span>BOLEH MASUK — TIKET VALID</span>
+          </>
+        ) : (
+          <>
+            <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            <span>DITOLAK — TIKET TIDAK VALID</span>
+          </>
+        )}
+      </div>
+
+      <p className="font-semibold text-xs leading-relaxed">{result.message}</p>
+
+      {result.success && (
+        <div className="pt-3 border-t border-emerald-200 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-white/80 border border-emerald-200/80 rounded-xl p-3">
+            <div>
+              <p className="text-[11px] font-semibold text-emerald-800">
+                Nama Pemilik Tiket
+              </p>
+              <p className="text-xs font-bold text-emerald-950 mt-0.5">
+                {result.ownerName || "Pemegang Tiket Terverifikasi"}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold text-emerald-800">
+                Tanggal Pembelian
+              </p>
+              <p className="text-xs font-bold text-emerald-950 mt-0.5">
+                {purchasedAtText}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white/80 border border-emerald-200/80 rounded-xl p-3 space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+              Kredensial Publik Pembeli
+            </p>
+            <dl className="space-y-1.5 text-[11px]">
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5">
+                <dt className="text-emerald-800 font-medium">Identitas KTP</dt>
+                <dd className="font-bold text-emerald-950 sm:text-right">
+                  Terverifikasi &amp; cocok dengan KTP fisik
+                  {kycVerifiedText && (
+                    <span className="block font-normal text-emerald-800">
+                      Terdaftar sejak {kycVerifiedText}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5">
+                <dt className="text-emerald-800 font-medium">
+                  Bukti Kepemilikan
+                </dt>
+                <dd className="font-bold text-emerald-950 sm:text-right">
+                  {result.verificationMethod || "-"}
+                </dd>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5">
+                <dt className="text-emerald-800 font-medium">
+                  Tiket &amp; Acara
+                </dt>
+                <dd className="font-bold text-emerald-950 sm:text-right">
+                  {ticketParts.length > 0 ? ticketParts.join(" • ") : "-"}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      )}
+
+      {result.success && result.txHash && (
+        <div className="pt-2 border-t border-emerald-200 flex items-center justify-between text-[11px]">
+          <span className="text-emerald-800">Bukti keaslian tiket:</span>
+          <a
+            href={`https://sepolia.etherscan.io/tx/${result.txHash}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono underline flex items-center gap-1 font-bold"
+          >
+            <span>Lihat bukti</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={onReset}
+        className="w-full mt-3 py-2.5 bg-white border border-black/[0.08] rounded-xl text-[#171717] font-bold text-xs text-center hover:bg-stone-50 transition"
+      >
+        {resetLabel}
+      </button>
+    </div>
+  );
 }
 
 export default function VerifyClient() {
   const searchParams = useSearchParams();
   const eventIdParam = searchParams.get("eventId");
 
-  const [activeTab, setActiveTab] = useState<"camera" | "manual">("camera");
+  const [activeTab, setActiveTab] = useState<"camera" | "nfc" | "manual">(
+    "camera",
+  );
+  const [nfcStatus, setNfcStatus] = useState<{
+    available: boolean;
+    readers: string[];
+    activeCardUid: string | null;
+  }>({ available: false, readers: [], activeCardUid: null });
+  const [isReadingNfc, setIsReadingNfc] = useState<boolean>(false);
+  const [nfcReadError, setNfcReadError] = useState<string | null>(null);
+  const [isWritingManualNfc, setIsWritingManualNfc] = useState<boolean>(false);
+  const [manualNfcFeedback, setManualNfcFeedback] = useState<{
+    success: boolean;
+    message: string;
+  } | null>(null);
 
   const [scannedData, setScannedData] = useState<ScannedTicketData | null>(
     null,
@@ -62,9 +231,13 @@ export default function VerifyClient() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const qrRemainingSeconds =
-    scannedData && !verifyResult?.success
+    scannedData &&
+    scannedData.signature !== "0xnfc" &&
+    !verifyResult?.success
       ? (() => {
-          const expiresAtMs = Date.parse(scannedData.signedAt) + 60_000;
+          const expiresAtMs = scannedData.signedAt
+            ? Date.parse(scannedData.signedAt) + 60_000
+            : NaN;
           if (isNaN(expiresAtMs)) return 0;
           return Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000));
         })()
@@ -75,6 +248,7 @@ export default function VerifyClient() {
   const isVerifyingRef = useRef<boolean>(false);
   const isPausedRef = useRef<boolean>(false);
   const nikInputRef = useRef<string>("");
+  const nfcAutoTriggeredRef = useRef<boolean>(false);
 
   useEffect(() => {
     nikInputRef.current = nikInput;
@@ -82,6 +256,18 @@ export default function VerifyClient() {
 
   useEffect(() => {
     void warmupKtpOcrWorker();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getNfcStatusAction()
+      .then((status) => {
+        if (active) setNfcStatus(status);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -329,11 +515,94 @@ export default function VerifyClient() {
       credentialId: scannedData.credentialId,
       nonce: scannedData.nonce,
       nik: nikInput.trim(),
+      nfcTagUid: scannedData.nfcTagUid,
+      nfcProof: scannedData.nfcProof,
     });
 
     playBeep(res.success);
     setVerifyResult(res);
     setIsVerifying(false);
+  };
+
+  const handleReadNfc = useCallback(async () => {
+    if (isReadingNfc) return;
+    setIsReadingNfc(true);
+    setNfcReadError(null);
+    setVerifyResult(null);
+    setScanError(null);
+
+    try {
+      const res = await readTicketNfcAction();
+      if (res.success && res.tokenId) {
+        setScannedData({
+          tokenId: res.tokenId,
+          walletAddress: res.walletAddress || "",
+          signature: "0xnfc",
+          nfcTagUid: res.tagUid,
+          nfcProof: res.nfcProof,
+          eventName: res.eventName,
+          categoryName: res.categoryName,
+          signedAt: new Date().toISOString(),
+        });
+        playBeep(true);
+        setTimeout(() => {
+          nikInputElemRef.current?.focus();
+        }, 150);
+      } else {
+        playBeep(false);
+        setNfcReadError(
+          res.message || "Gagal membaca kartu/gelang NFC. Silakan coba tap ulang.",
+        );
+      }
+    } catch (err: unknown) {
+      playBeep(false);
+      setNfcReadError(
+        err instanceof Error ? err.message : "Gagal membaca kartu/gelang NFC.",
+      );
+    } finally {
+      setIsReadingNfc(false);
+    }
+  }, [isReadingNfc]);
+
+  useEffect(() => {
+    if (activeTab !== "nfc") {
+      nfcAutoTriggeredRef.current = false;
+      return;
+    }
+    if (
+      nfcStatus.available &&
+      !scannedData &&
+      !isReadingNfc &&
+      !nfcAutoTriggeredRef.current
+    ) {
+      nfcAutoTriggeredRef.current = true;
+      void handleReadNfc();
+    }
+  }, [activeTab, nfcStatus.available, scannedData, isReadingNfc, handleReadNfc]);
+
+  const handleWriteManualNfc = async () => {
+    const tokenIdNum = Number(manualTokenId.replace(/-/g, ""));
+    if (!manualTokenId || isNaN(tokenIdNum) || tokenIdNum <= 0 || isWritingManualNfc) {
+      return;
+    }
+    setIsWritingManualNfc(true);
+    setManualNfcFeedback(null);
+
+    try {
+      const res = await writeTicketNfcAction({ tokenId: tokenIdNum });
+      setManualNfcFeedback({
+        success: res.success,
+        message: res.message,
+      });
+    } catch (err: unknown) {
+      setManualNfcFeedback({
+        success: false,
+        message:
+          err instanceof Error ? err.message : "Gagal menulis ke tag NFC.",
+      });
+    } finally {
+      setIsWritingManualNfc(false);
+    }
   };
 
   const handleProcessDualScanManual = async (e: React.FormEvent) => {
@@ -368,6 +637,8 @@ export default function VerifyClient() {
     setManualOcrBadge(null);
     setVerifyResult(null);
     setScanError(null);
+    setNfcReadError(null);
+    setManualNfcFeedback(null);
     isVerifyingRef.current = false;
     if (activeTab === "camera") {
       try {
@@ -412,7 +683,7 @@ export default function VerifyClient() {
         </div>
 
         {/* Tab Toggle */}
-        <div className="w-full sm:w-auto grid grid-cols-2 bg-[#F0EDE4] p-1 rounded-xl gap-1 select-none">
+        <div className="w-full sm:w-auto grid grid-cols-3 bg-[#F0EDE4] p-1 rounded-xl gap-1 select-none">
           <button
             type="button"
             onClick={() => {
@@ -426,7 +697,34 @@ export default function VerifyClient() {
             }`}
           >
             <Camera className="w-3.5 h-3.5" />
-            <span>Kamera langsung</span>
+            <span>Kamera QR</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("nfc");
+              if (html5QrCodeRef.current?.isScanning) {
+                html5QrCodeRef.current.stop().catch(() => {});
+              }
+              setCameraActive(false);
+              setVerifyResult(null);
+              setNfcReadError(null);
+            }}
+            className={`w-full py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+              activeTab === "nfc"
+                ? "bg-white text-[#171717] shadow-xs"
+                : "text-[#736E65] hover:text-[#171717]"
+            }`}
+          >
+            <Nfc className="w-3.5 h-3.5" />
+            <span>Tap NFC</span>
+            {nfcStatus.available && (
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-emerald-500"
+                aria-hidden="true"
+              />
+            )}
           </button>
 
           <button
@@ -452,9 +750,9 @@ export default function VerifyClient() {
       </div>
 
       {/* 2. Verification Area */}
-      {activeTab === "camera" ? (
+      {activeTab === "camera" || activeTab === "nfc" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          {/* Left Viewfinder */}
+          {/* Left Viewfinder / NFC Reader */}
           <div className="bg-white rounded-2xl border border-black/[0.08] p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-black/[0.06] pb-3">
               <div className="flex items-center gap-2">
@@ -462,66 +760,146 @@ export default function VerifyClient() {
                   1
                 </span>
                 <h2 className="text-sm font-bold text-[#171717]">
-                  Pindai QR dinamis
+                  {activeTab === "nfc" ? "Tap kartu / gelang NFC" : "Pindai QR dinamis"}
                 </h2>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCameraActive((prev) => !prev)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                    cameraActive
-                      ? "bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100"
-                      : "bg-[#F0EDE4] text-[#171717] hover:bg-stone-200"
-                  }`}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>{cameraActive ? "Matikan" : "Nyalakan kamera"}</span>
-                </button>
-              </div>
-            </div>
-
-            {cameraError && (
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <p className="font-semibold">{cameraError}</p>
+              {activeTab === "camera" ? (
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setActiveTab("manual")}
-                    className="underline font-bold text-amber-900"
+                    onClick={() => setCameraActive((prev) => !prev)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                      cameraActive
+                        ? "bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100"
+                        : "bg-[#F0EDE4] text-[#171717] hover:bg-stone-200"
+                    }`}
                   >
-                    Beralih ke input manual ➔
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{cameraActive ? "Matikan" : "Nyalakan kamera"}</span>
                   </button>
                 </div>
-              </div>
-            )}
-
-            <div className={cameraActive ? "space-y-3" : "hidden"}>
-              <div
-                id="qr-reader-container"
-                className="w-full overflow-hidden rounded-xl border border-dashed border-stone-300 bg-stone-50"
-              />
-              <p className="text-[11px] text-center text-[#736E65]">
-                Arahkan QR dinamis penonton ke dalam bingkai pemindai.
-              </p>
+              ) : (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                    nfcStatus.available
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                      : "bg-amber-50 border-amber-200 text-amber-700"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      nfcStatus.available ? "bg-emerald-500" : "bg-amber-500"
+                    }`}
+                  />
+                  {nfcStatus.available
+                    ? "ACS ACR122 Terhubung"
+                    : "Reader NFC tidak terdeteksi"}
+                </span>
+              )}
             </div>
 
-            {!cameraActive && !scannedData ? (
-              <div className="py-12 border border-dashed border-stone-200 rounded-xl bg-[#F0EDE4]/40 flex flex-col items-center justify-center gap-3 text-center px-4">
-                <div className="w-12 h-12 rounded-xl bg-white border border-black/[0.08] flex items-center justify-center text-[#736E65]">
-                  <QrCode className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-[#171717]">
-                    Pemindai kamera tidak aktif
+            {activeTab === "camera" && (
+              <>
+                {cameraError && (
+                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">{cameraError}</p>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("manual")}
+                        className="underline font-bold text-amber-900"
+                      >
+                        Beralih ke input manual ➔
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className={cameraActive ? "space-y-3" : "hidden"}>
+                  <div
+                    id="qr-reader-container"
+                    className="w-full overflow-hidden rounded-xl border border-dashed border-stone-300 bg-stone-50"
+                  />
+                  <p className="text-[11px] text-center text-[#736E65]">
+                    Arahkan QR dinamis penonton ke dalam bingkai pemindai.
                   </p>
-                  <p className="text-[11px] text-[#736E65] mt-0.5">
-                    Click &apos;Start Camera&apos; to begin continuous scanning.
+                </div>
+
+                {!cameraActive && !scannedData ? (
+                  <div className="py-12 border border-dashed border-stone-200 rounded-xl bg-[#F0EDE4]/40 flex flex-col items-center justify-center gap-3 text-center px-4">
+                    <div className="w-12 h-12 rounded-xl bg-white border border-black/[0.08] flex items-center justify-center text-[#736E65]">
+                      <QrCode className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-[#171717]">
+                        Pemindai kamera tidak aktif
+                      </p>
+                      <p className="text-[11px] text-[#736E65] mt-0.5">
+                        Click &apos;Start Camera&apos; to begin continuous scanning.
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            )}
+
+            {activeTab === "nfc" && !scannedData && (
+              <div className="py-8 border border-dashed border-stone-200 rounded-xl bg-[#F0EDE4]/40 flex flex-col items-center justify-center gap-4 text-center px-5">
+                <div
+                  className={`w-14 h-14 rounded-2xl border flex items-center justify-center ${
+                    nfcStatus.available
+                      ? "bg-[#FBECE7] border-[#D94520]/20 text-[#D94520]"
+                      : "bg-white border-black/[0.08] text-[#736E65]"
+                  }`}
+                >
+                  {isReadingNfc ? (
+                    <Loader2 className="w-7 h-7 animate-spin" />
+                  ) : (
+                    <Nfc className="w-7 h-7" />
+                  )}
+                </div>
+
+                <div className="space-y-1 max-w-sm">
+                  <p className="text-xs font-bold text-[#171717]">
+                    {nfcStatus.available
+                      ? "ACS ACR122 Terhubung"
+                      : "Reader NFC tidak terdeteksi — pastikan alat tercolok di komputer"}
+                  </p>
+                  <p className="text-[11px] text-[#736E65]">
+                    {nfcStatus.available
+                      ? "Tempelkan kartu atau gelang NFC pengunjung ke permukaan reader."
+                      : "Hubungkan perangkat reader ACS ACR122 melalui USB, lalu muat ulang halaman."}
                   </p>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={handleReadNfc}
+                  disabled={!nfcStatus.available || isReadingNfc}
+                  className="px-4 py-2.5 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isReadingNfc ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Menunggu tap kartu NFC...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Nfc className="w-4 h-4" />
+                      <span>Tunggu Tap Kartu NFC</span>
+                    </>
+                  )}
+                </button>
+
+                {nfcReadError && (
+                  <div className="w-full p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 text-left">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{nfcReadError}</span>
+                  </div>
+                )}
               </div>
-            ) : null}
+            )}
 
             {scannedData && (
               <div className="bg-[#F0EDE4] rounded-xl p-4 border border-black/[0.06] space-y-3">
@@ -546,13 +924,20 @@ export default function VerifyClient() {
                       {scannedData.walletAddress}
                     </span>
                   </div>
+                  {scannedData.nfcTagUid && (
+                    <div className="flex justify-between">
+                      <span>UID Kartu NFC:</span>
+                      <span className="font-mono font-medium text-[#171717]">
+                        {scannedData.nfcTagUid}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between">
-                    <span>Waktu pembuatan:</span>
+                    <span>Waktu pembacaan:</span>
                     <span className="text-[#171717]">
-                      {new Date(scannedData.signedAt).toLocaleTimeString(
-                        "id-ID",
-                      )}{" "}
-                      WIB
+                      {scannedData.signedAt
+                        ? `${new Date(scannedData.signedAt).toLocaleTimeString("id-ID")} WIB`
+                        : "-"}
                     </span>
                   </div>
                 </div>
@@ -562,7 +947,7 @@ export default function VerifyClient() {
                   onClick={handleReset}
                   className="w-full text-center text-xs font-semibold text-[#D94520] hover:underline py-1 cursor-pointer"
                 >
-                  Pindai tiket berikutnya
+                  Pindai / tap tiket berikutnya
                 </button>
               </div>
             )}
@@ -580,7 +965,12 @@ export default function VerifyClient() {
                 </h2>
               </div>
               {scannedData ? (
-                qrRemainingSeconds === 0 ? (
+                scannedData.signature === "0xnfc" ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                    <Nfc className="w-3 h-3" />
+                    Tag NFC Terbaca
+                  </span>
+                ) : qrRemainingSeconds === 0 ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">
                     <XCircle className="w-3 h-3" />
                     QR Kedaluwarsa
@@ -600,12 +990,13 @@ export default function VerifyClient() {
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold">
                   <AlertCircle className="w-3 h-3" />
-                  Menunggu Scan QR
+                  {activeTab === "nfc" ? "Menunggu Tap NFC" : "Menunggu Scan QR"}
                 </span>
               )}
             </div>
 
             {scannedData &&
+              scannedData.signature !== "0xnfc" &&
               qrRemainingSeconds === 0 &&
               !verifyResult?.success && (
                 <div
@@ -676,7 +1067,8 @@ export default function VerifyClient() {
                 type="submit"
                 disabled={
                   !scannedData ||
-                  qrRemainingSeconds === 0 ||
+                  (scannedData.signature !== "0xnfc" &&
+                    qrRemainingSeconds === 0) ||
                   nikInput.length !== 16 ||
                   isVerifying
                 }
@@ -704,58 +1096,11 @@ export default function VerifyClient() {
 
             {/* High-contrast feedback card */}
             {verifyResult && (
-              <div
-                role="status"
-                aria-live="polite"
-                className={`p-5 rounded-2xl border text-xs space-y-2 ${
-                  verifyResult.success
-                    ? "bg-emerald-50 border-emerald-300 text-emerald-950"
-                    : "bg-rose-50 border-rose-300 text-rose-950"
-                }`}
-              >
-                <div className="flex items-center gap-2 font-black text-sm">
-                  {verifyResult.success ? (
-                    <>
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                      <span>BOLEH MASUK — TIKET VALID</span>
-                    </>
-                  ) : (
-                    <>
-                      <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
-                      <span>DITOLAK — TIKET TIDAK VALID</span>
-                    </>
-                  )}
-                </div>
-
-                <p className="font-semibold text-xs leading-relaxed">
-                  {verifyResult.message}
-                </p>
-
-                {verifyResult.success && verifyResult.txHash && (
-                  <div className="pt-2 border-t border-emerald-200 flex items-center justify-between text-[11px]">
-                    <span className="text-emerald-800">
-                      Pemakaian di blockchain:
-                    </span>
-                    <a
-                      href={`https://sepolia.etherscan.io/tx/${verifyResult.txHash}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-mono underline flex items-center gap-1 font-bold"
-                    >
-                      <span>Lihat bukti</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="w-full mt-3 py-2.5 bg-white border border-black/[0.08] rounded-xl text-[#171717] font-bold text-xs text-center hover:bg-stone-50 transition"
-                >
-                  Pindai penonton berikutnya
-                </button>
-              </div>
+              <VerificationResultCard
+                result={verifyResult}
+                onReset={handleReset}
+                resetLabel="Pindai penonton berikutnya"
+              />
             )}
           </div>
         </div>
@@ -791,13 +1136,53 @@ export default function VerifyClient() {
                 inputMode="numeric"
                 maxLength={11}
                 value={manualTokenId}
-                onChange={(e) =>
-                  setManualTokenId(formatTicketId(e.target.value))
-                }
+                onChange={(e) => {
+                  setManualTokenId(formatTicketId(e.target.value));
+                  setManualNfcFeedback(null);
+                }}
                 placeholder="e.g. 123-456-789"
                 className="w-full bg-[#F0EDE4] border border-black/[0.08] rounded-xl px-4 py-3 text-sm font-mono font-bold text-[#171717] placeholder:text-[#736E65]/60 outline-none focus:border-[#D94520] transition"
                 disabled={isVerifying}
               />
+              {nfcStatus.available &&
+                manualTokenId.replace(/\D/g, "").length === 9 && (
+                  <div className="pt-1 space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleWriteManualNfc}
+                      disabled={isWritingManualNfc}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-black/[0.08] hover:bg-stone-50 text-xs font-semibold text-[#171717] transition cursor-pointer disabled:opacity-50"
+                    >
+                      {isWritingManualNfc ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D94520]" />
+                          <span>Menulis ke Tag NFC...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Nfc className="w-3.5 h-3.5 text-[#D94520]" />
+                          <span>Tulis tiket ini ke Tag NFC</span>
+                        </>
+                      )}
+                    </button>
+                    {manualNfcFeedback && (
+                      <div
+                        className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 ${
+                          manualNfcFeedback.success
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                            : "bg-rose-50 border-rose-200 text-rose-800"
+                        }`}
+                      >
+                        {manualNfcFeedback.success ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        )}
+                        <span>{manualNfcFeedback.message}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
             </div>
 
             <div className="space-y-1.5">
@@ -862,56 +1247,11 @@ export default function VerifyClient() {
           </form>
 
           {verifyResult && (
-            <div
-              role="status"
-              aria-live="polite"
-              className={`p-5 rounded-2xl border text-xs space-y-2 ${
-                verifyResult.success
-                  ? "bg-emerald-50 border-emerald-300 text-emerald-950"
-                  : "bg-rose-50 border-rose-300 text-rose-950"
-              }`}
-            >
-              <div className="flex items-center gap-2 font-black text-sm">
-                {verifyResult.success ? (
-                  <>
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                    <span>BOLEH MASUK — TIKET VALID</span>
-                  </>
-                ) : (
-                  <>
-                    <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
-                    <span>DITOLAK — TIKET TIDAK VALID</span>
-                  </>
-                )}
-              </div>
-
-              <p className="font-semibold text-xs leading-relaxed">
-                {verifyResult.message}
-              </p>
-
-              {verifyResult.success && verifyResult.txHash && (
-                <div className="pt-2 border-t border-emerald-200 flex items-center justify-between text-[11px]">
-                  <span className="text-emerald-800">Catatan blockchain:</span>
-                  <a
-                    href={`https://sepolia.etherscan.io/tx/${verifyResult.txHash}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-mono underline flex items-center gap-1 font-bold"
-                  >
-                    <span>Lihat bukti</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleReset}
-                className="w-full mt-3 py-2.5 bg-white border border-black/[0.08] rounded-xl text-[#171717] font-bold text-xs text-center hover:bg-stone-50 transition"
-              >
-                Cari penonton berikutnya
-              </button>
-            </div>
+            <VerificationResultCard
+              result={verifyResult}
+              onReset={handleReset}
+              resetLabel="Cari penonton berikutnya"
+            />
           )}
         </div>
       )}

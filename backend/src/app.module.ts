@@ -10,6 +10,7 @@ import { OrganizersModule } from './organizers/organizers.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AdminsModule } from './admins/admins.module';
 import { AccountRecoveryModule } from './account-recovery/account-recovery.module';
+import { NfcModule } from './nfc/nfc.module';
 
 @Module({
   imports: [
@@ -50,6 +51,9 @@ import { AccountRecoveryModule } from './account-recovery/account-recovery.modul
 
     // Hubungi admin saat kehilangan passkey
     AccountRecoveryModule,
+
+    // Integrasi NFC reader (ACS ACR122 / PC/SC)
+    NfcModule,
   ],
   controllers: [AppController],
   providers: [AppService],

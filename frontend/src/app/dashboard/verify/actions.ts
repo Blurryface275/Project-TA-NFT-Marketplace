@@ -10,6 +10,12 @@ export interface DualScanState {
   walletAddress?: string;
   txHash?: string;
   blockNumber?: number;
+  ownerName?: string;
+  purchasedAt?: string | null;
+  kycVerifiedAt?: string | null;
+  verificationMethod?: string;
+  eventName?: string | null;
+  categoryName?: string | null;
 }
 
 export async function verifyDualScanAction(payload: {
@@ -22,6 +28,8 @@ export async function verifyDualScanAction(payload: {
   credentialId?: string;
   nonce?: number;
   nik?: string;
+  nfcTagUid?: string;
+  nfcProof?: string;
 }): Promise<DualScanState> {
   try {
     const session = await getSession();
@@ -62,12 +70,82 @@ export async function verifyDualScanAction(payload: {
       walletAddress: data.walletAddress,
       txHash: data.txHash,
       blockNumber: data.blockNumber,
+      ownerName: data.ownerName,
+      purchasedAt: data.purchasedAt ?? null,
+      kycVerifiedAt: data.kycVerifiedAt ?? null,
+      verificationMethod: data.verificationMethod,
+      eventName: data.eventName ?? null,
+      categoryName: data.categoryName ?? null,
     };
   } catch (error: unknown) {
     console.error("[VERIFY ACTION ERROR]:", error);
     return {
       success: false,
       message: error instanceof Error ? error.message : "Koneksi ke backend server gagal.",
+    };
+  }
+}
+
+export async function readTicketNfcAction(): Promise<{
+  success: boolean;
+  message?: string;
+  tokenId?: number;
+  walletAddress?: string;
+  tagUid?: string;
+  nfcProof?: string;
+  eventName?: string;
+  categoryName?: string;
+  readerName?: string;
+}> {
+  try {
+    const session = await getSession();
+    if (!session?.userId || session.role !== "ORGANIZER") {
+      return {
+        success: false,
+        message:
+          "Akses ditolak: hanya organizer yang boleh membaca tag NFC di gerbang.",
+      };
+    }
+
+    const response = await backendFetch("/api/tickets/nfc/read", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        organizerUserId: Number(session.userId),
+      }),
+      cache: "no-store",
+    });
+
+    const data = await response.json();
+    if (!response.ok || data?.success === false) {
+      return {
+        success: false,
+        message: data?.message || "Gagal membaca kartu/gelang NFC.",
+      };
+    }
+
+    return {
+      success: true,
+      message: data.message,
+      tokenId:
+        data.tokenId !== undefined ? Number(data.tokenId) : undefined,
+      walletAddress: data.walletAddress,
+      tagUid: data.tagUid,
+      nfcProof: data.nfcProof,
+      eventName: data.eventName,
+      categoryName: data.categoryName,
+      readerName: data.readerName,
+    };
+  } catch (error: unknown) {
+    console.error("[READ NFC ACTION ERROR]:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Koneksi ke reader NFC gagal.",
     };
   }
 }

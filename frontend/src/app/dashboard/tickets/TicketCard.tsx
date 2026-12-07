@@ -9,6 +9,7 @@ import {
   cancelResaleListingAction,
   ResaleActionState,
   checkTicketStatusAction,
+  writeTicketNfcAction,
 } from "./actions";
 import {
   Ticket,
@@ -23,6 +24,7 @@ import {
   Repeat,
   X,
   ShieldCheck,
+  Nfc,
 } from "lucide-react";
 
 export interface TicketData {
@@ -94,6 +96,7 @@ export function getCategoryMeta(categoryId: number, tokenId: number) {
 interface TicketCardProps {
   ticket: TicketData;
   events?: EventData[];
+  nfcAvailable?: boolean;
 }
 
 function getCSPRNGNonce(): number {
@@ -114,7 +117,11 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
+export default function TicketCard({
+  ticket,
+  events = [],
+  nfcAvailable = false,
+}: TicketCardProps) {
   const currentEvent = events.find(
     (e) => Number(e.onChainEventId || e.id) === ticket.eventId,
   );
@@ -166,6 +173,9 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
   const [nonce, setNonce] = useState<number>(() => getCSPRNGNonce());
   const [signedAt, setSignedAt] = useState<string>("");
   const [result, setResult] = useState<RedeemTicketState | null>(null);
+  const [isWritingNfc, setIsWritingNfc] = useState(false);
+  const [nfcSuccess, setNfcSuccess] = useState<string | null>(null);
+  const [nfcError, setNfcError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!showQR || isUsed || timeLeft <= 0) return;
@@ -379,6 +389,31 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
     }
   };
 
+  const handleWriteNfc = async () => {
+    if (isUsed || isWritingNfc) return;
+    setIsWritingNfc(true);
+    setNfcSuccess(null);
+    setNfcError(null);
+
+    try {
+      const res = await writeTicketNfcAction({
+        tokenId: ticket.tokenId,
+        walletAddress: ticket.owner,
+      });
+      if (res.success) {
+        setNfcSuccess(res.message || "Tiket berhasil ditulis ke tag NFC");
+      } else {
+        setNfcError(res.message || "Gagal menulis ke tag NFC.");
+      }
+    } catch (err: unknown) {
+      setNfcError(
+        err instanceof Error ? err.message : "Gagal menulis ke tag NFC.",
+      );
+    } finally {
+      setIsWritingNfc(false);
+    }
+  };
+
   return (
     <div className="relative w-full">
       <article
@@ -573,60 +608,108 @@ export default function TicketCard({ ticket, events = [] }: TicketCardProps) {
           )}
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2 pt-1">
-            {isListedOnResale ? (
-              <button
-                type="button"
-                onClick={() => setShowCancelConfirm(true)}
-                disabled={isListingResale}
-                className="w-full bg-[#FBECE7] hover:bg-[#FBECE7]/80 text-[#FF5A36] border border-[#FF5A36]/30 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {isListingResale ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-[#FF5A36]" />
-                    <span>Membatalkan Resale...</span>
-                  </>
-                ) : (
-                  <span>Batalkan Resale</span>
-                )}
-              </button>
-            ) : (
-              <>
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center gap-2">
+              {isListedOnResale ? (
                 <button
                   type="button"
-                  onClick={handleToggleQR}
-                  disabled={isSigning || isUsed}
-                  className="flex-[2] bg-[#FF5A36] hover:bg-[#E54823] text-white font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
+                  onClick={() => setShowCancelConfirm(true)}
+                  disabled={isListingResale}
+                  className="w-full bg-[#FBECE7] hover:bg-[#FBECE7]/80 text-[#FF5A36] border border-[#FF5A36]/30 font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isSigning ? (
+                  {isListingResale ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Meminta passkey...</span>
+                      <Loader2 className="w-4 h-4 animate-spin text-[#FF5A36]" />
+                      <span>Membatalkan Resale...</span>
                     </>
-                  ) : showQR ? (
+                  ) : (
+                    <span>Batalkan Resale</span>
+                  )}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleToggleQR}
+                    disabled={isSigning || isUsed}
+                    className="flex-[2] bg-[#FF5A36] hover:bg-[#E54823] text-white font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
+                  >
+                    {isSigning ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Meminta passkey...</span>
+                      </>
+                    ) : showQR ? (
+                      <>
+                        <QrCode className="w-4 h-4" />
+                        <span>Sembunyikan QR masuk</span>
+                      </>
+                    ) : (
+                      <>
+                        <QrCode className="w-4 h-4" />
+                        <span>Tampilkan QR dinamis</span>
+                      </>
+                    )}
+                  </button>
+
+                  {!isUsed && (
+                    <button
+                      type="button"
+                      onClick={handleListForResale}
+                      disabled={isListingResale}
+                      className="flex-1 bg-white hover:bg-stone-50 text-[#171717] border border-black/[0.08] font-semibold text-xs py-2.5 px-3 rounded-xl text-center transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Jual kembali tiket
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {nfcAvailable && !isUsed && !isListedOnResale && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleWriteNfc}
+                  disabled={isWritingNfc}
+                  className="w-full bg-white hover:bg-stone-50 text-[#171717] border border-black/[0.08] font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isWritingNfc ? (
                     <>
-                      <QrCode className="w-4 h-4" />
-                      <span>Sembunyikan QR masuk</span>
+                      <Loader2 className="w-4 h-4 animate-spin text-[#FF5A36]" />
+                      <span>Menulis ke Tag NFC...</span>
                     </>
                   ) : (
                     <>
-                      <QrCode className="w-4 h-4" />
-                      <span>Tampilkan QR dinamis</span>
+                      <Nfc className="w-4 h-4 text-[#FF5A36]" />
+                      <span>Tulis ke Tag NFC</span>
                     </>
                   )}
                 </button>
 
-                {!isUsed && (
-                  <button
-                    type="button"
-                    onClick={handleListForResale}
-                    disabled={isListingResale}
-                    className="flex-1 bg-white hover:bg-stone-50 text-[#171717] border border-black/[0.08] font-semibold text-xs py-2.5 px-3 rounded-xl text-center transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    Jual kembali tiket
-                  </button>
+                {isWritingNfc && (
+                  <div className="p-3 rounded-xl bg-[#FBECE7] border border-[#FF5A36]/20 text-[#171717] text-xs flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#FF5A36] shrink-0" />
+                    <span>
+                      Tempelkan kartu/gelang NFC ke reader ACS ACR122 (maks. 15 detik)...
+                    </span>
+                  </div>
                 )}
-              </>
+
+                {nfcSuccess && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{nfcSuccess}</span>
+                  </div>
+                )}
+
+                {nfcError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{nfcError}</span>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>

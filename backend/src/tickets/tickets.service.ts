@@ -34,6 +34,13 @@ import {
   NotificationsService,
 } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/entities/notification.entity';
+import { NfcService } from '../nfc/nfc.service';
+import {
+  buildNfcTagText,
+  computeNfcProof,
+  normalizeTagUid,
+  parseAndVerifyNfcTicketText,
+} from '../nfc/nfc-payload';
 
 // Batas waktu loket pembayaran Snap Midtrans (dikirim sebagai `expiry`).
 const PAYMENT_EXPIRY_MINUTES = 10;
@@ -75,6 +82,8 @@ export class TicketsService {
     private readonly mailService?: MailService,
     @Optional()
     private readonly notificationsService?: NotificationsService,
+    @Optional()
+    private readonly nfcService?: NfcService,
   ) {
     // Ambil konfigurasi dari backend/.env via NestJS ConfigService
     const RPC_URL = this.configService.get<string>('SEPOLIA_RPC_URL')!;
@@ -502,6 +511,197 @@ export class TicketsService {
     }
   }
 
+  private getNfcSecret(): string {
+    const secret =
+      this.configService.get<string>('NFC_HMAC_SECRET')?.trim() ||
+      this.configService.get<string>('NIK_HASH_PEPPER')?.trim() ||
+      this.configService.get<string>('ADMIN_PRIVATE_KEY')?.trim();
+    if (!secret) {
+      throw new InternalServerErrorException(
+        'Konfigurasi rahasia NFC belum diatur',
+      );
+    }
+    return secret;
+  }
+
+  getNfcStatus() {
+    return (
+      this.nfcService?.getStatus() ?? {
+        available: false,
+        readers: [],
+        activeCardUid: null,
+      }
+    );
+  }
+
+  async writeTicketToNfc(
+    tokenId: number,
+    actor: { walletAddress?: string; organizerUserId?: number },
+  ) {
+    if (!this.nfcService) {
+      throw new BadRequestException('Layanan NFC tidak tersedia.');
+    }
+
+    const ticket = await this.getTicket(tokenId);
+    if (ticket.used) {
+      throw new BadRequestException(
+        'Tiket sudah dipakai, tidak dapat ditulis ke tag NFC.',
+      );
+    }
+
+    const cachedTicket = await this.ticketCacheRepository.findOne({
+      where: { tokenId },
+    });
+
+    const actorWallet = actor.walletAddress?.trim();
+    const isOwner =
+      Boolean(actorWallet) &&
+      ticket.owner.toLowerCase() === actorWallet!.toLowerCase();
+
+    let isOrganizerOwner = false;
+    if (!isOwner && actor.organizerUserId !== undefined && actor.organizerUserId !== null) {
+      const organizerRows = await this.orderRepository.manager.query(
+        'SELECT id FROM organizers WHERE users_id = ? LIMIT 1',
+        [actor.organizerUserId],
+      );
+      const eventRows = cachedTicket?.eventsId
+        ? await this.orderRepository.manager.query(
+            'SELECT id, organizers_id FROM events WHERE id = ? LIMIT 1',
+            [cachedTicket.eventsId],
+          )
+        : await this.orderRepository.manager.query(
+            'SELECT id, organizers_id FROM events WHERE on_chain_event_id = ? LIMIT 1',
+            [String(ticket.eventId)],
+          );
+
+      isOrganizerOwner =
+        Boolean(organizerRows && organizerRows.length > 0) &&
+        Boolean(eventRows && eventRows.length > 0) &&
+        Number(eventRows[0].organizers_id) === Number(organizerRows[0].id);
+    }
+
+    if (!isOwner && !isOrganizerOwner) {
+      throw new ForbiddenException(
+        'Anda tidak berhak menulis tiket ini ke tag NFC.',
+      );
+    }
+
+    if (!cachedTicket) {
+      throw new BadRequestException('Data cache tiket belum ditemukan.');
+    }
+
+    if (Boolean(cachedTicket.used)) {
+      throw new BadRequestException(
+        'Tiket sudah dipakai, tidak dapat ditulis ke tag NFC.',
+      );
+    }
+
+    const secret = this.getNfcSecret();
+    const result = await this.nfcService.writeTicketTag((tagUid) =>
+      buildNfcTagText({
+        tokenId,
+        ownerWallet: ticket.owner,
+        tagUid,
+        secret,
+      }),
+    );
+
+    await this.ticketCacheRepository.update(
+      { tokenId },
+      { nfcTagUid: result.tagUid, syncedAt: new Date() },
+    );
+
+    return {
+      success: true,
+      tokenId,
+      tagUid: result.tagUid,
+      ownerWallet: ticket.owner,
+      readerName: result.readerName,
+    };
+  }
+
+  async readTicketFromNfc() {
+    if (!this.nfcService) {
+      throw new BadRequestException('Layanan NFC tidak tersedia.');
+    }
+
+    const secret = this.getNfcSecret();
+    const { tagUid, rawText, readerName } =
+      await this.nfcService.readTicketTag();
+
+    const parsed = parseAndVerifyNfcTicketText({
+      rawText,
+      tagUid,
+      secret,
+    });
+    if (!parsed) {
+      throw new BadRequestException(
+        'Tag NFC bukan tiket NFTix yang valid atau tanda tangan tidak cocok.',
+      );
+    }
+
+    const cachedTicket = await this.ticketCacheRepository.findOne({
+      where: { tokenId: parsed.tokenId },
+      relations: { event: { ticketCategories: true }, order: true },
+    });
+
+    if (!cachedTicket) {
+      throw new BadRequestException(
+        'Tiket pada tag NFC tidak ditemukan di database.',
+      );
+    }
+
+    if (Boolean(cachedTicket.used)) {
+      throw new BadRequestException(
+        `Tiket #${parsed.tokenId} sudah pernah digunakan.`,
+      );
+    }
+
+    if (
+      !cachedTicket.nfcTagUid ||
+      normalizeTagUid(cachedTicket.nfcTagUid) !== parsed.tagUid
+    ) {
+      throw new BadRequestException(
+        'Tag NFC ini sudah tidak aktif (tiket telah dipindahkan atau ditulis ulang ke tag lain).',
+      );
+    }
+
+    const onChainTicket = await this.getTicket(parsed.tokenId);
+    if (onChainTicket.used) {
+      await this.ticketCacheRepository.update(
+        { tokenId: parsed.tokenId },
+        { used: 1, syncedAt: new Date() },
+      );
+      throw new BadRequestException(
+        `Tiket #${parsed.tokenId} sudah pernah digunakan.`,
+      );
+    }
+
+    if (
+      onChainTicket.owner.toLowerCase() !== parsed.ownerWallet.toLowerCase()
+    ) {
+      throw new BadRequestException(
+        'Kepemilikan tiket di tag NFC sudah berubah (kemungkinan sudah di-resale).',
+      );
+    }
+
+    const categoryName =
+      onChainTicket.categoryName ||
+      cachedTicket.order?.ticketCategory?.name ||
+      null;
+
+    return {
+      tokenId: parsed.tokenId,
+      walletAddress: onChainTicket.owner,
+      tagUid: parsed.tagUid,
+      nfcProof: parsed.proof,
+      eventName:
+        onChainTicket.eventName || cachedTicket.event?.eventName || null,
+      categoryName,
+      readerName,
+    };
+  }
+
   // Verifikasi Dual-Scan Gerbang Masuk (Venue Gate Access Control):
   // 1. Validasi Dynamic QR Code WebAuthn (anti-screenshot, expiry 60 detik)
   // 2. Validasi KTP Fisik via HMAC hash NIK on-chain (UU PDP Compliance)
@@ -510,12 +710,47 @@ export class TicketsService {
     try {
       const walletTrimmed = dto.walletAddress?.trim() || '';
       const isManualMode = dto.signature === '0xmanual' && !walletTrimmed;
+      const isNfcMode = dto.signature === '0xnfc';
 
-      // 1. Validasi masa berlaku Dynamic QR Code (Maksimal 60 detik) & kelengkapan WebAuthn jika bukan mode manual
+      // 1. Validasi masa berlaku Dynamic QR Code (Maksimal 60 detik) & kelengkapan WebAuthn jika bukan mode manual/NFC
       if (isManualMode) {
         if (!dto.nik || dto.nik.trim().length !== 16) {
           throw new BadRequestException(
             'Verifikasi KTP Wajib: Masukkan 16 digit NIK fisik pengunjung.',
+          );
+        }
+      } else if (isNfcMode) {
+        if (!walletTrimmed) {
+          throw new BadRequestException(
+            'Data tag NFC tidak valid: alamat dompet tidak ditemukan.',
+          );
+        }
+        const nfcTagUid = dto.nfcTagUid?.trim();
+        const nfcProof = dto.nfcProof?.trim();
+        if (!nfcTagUid || !nfcProof) {
+          throw new BadRequestException(
+            'Data tag NFC tidak lengkap: UID dan bukti kriptografis wajib disertakan.',
+          );
+        }
+        if (!dto.nik || dto.nik.trim().length !== 16) {
+          throw new BadRequestException(
+            'Verifikasi KTP Wajib: Masukkan 16 digit NIK fisik pengunjung.',
+          );
+        }
+        const expectedProof = computeNfcProof({
+          tokenId: dto.tokenId,
+          ownerWallet: walletTrimmed,
+          tagUid: nfcTagUid,
+          secret: this.getNfcSecret(),
+        });
+        const actualBuf = Buffer.from(nfcProof.toLowerCase(), 'utf8');
+        const expectedBuf = Buffer.from(expectedProof.toLowerCase(), 'utf8');
+        if (
+          actualBuf.length !== expectedBuf.length ||
+          !crypto.timingSafeEqual(actualBuf, expectedBuf)
+        ) {
+          throw new BadRequestException(
+            'Bukti kriptografis tag NFC tidak valid.',
           );
         }
       } else {
@@ -562,6 +797,7 @@ export class TicketsService {
       // 2. Ambil data tiket dan kunci baris MySQL dengan status used cek idempotensi
       const cachedTicket = await this.ticketCacheRepository.findOne({
         where: { tokenId: dto.tokenId },
+        relations: { order: true },
       });
 
       if (cachedTicket && Boolean(cachedTicket.used)) {
@@ -623,6 +859,18 @@ export class TicketsService {
         );
       }
 
+      if (isNfcMode) {
+        if (
+          !cachedTicket?.nfcTagUid ||
+          normalizeTagUid(cachedTicket.nfcTagUid) !==
+            normalizeTagUid(dto.nfcTagUid!)
+        ) {
+          throw new BadRequestException(
+            'Tag NFC tidak cocok dengan tag aktif tiket ini.',
+          );
+        }
+      }
+
       // 3. Validasi KTP Fisik: Hitung HMAC hash NIK (Wajib untuk Dual-Scan Gate Admission)
       if (!dto.nik || dto.nik.trim().length !== 16) {
         throw new BadRequestException(
@@ -639,10 +887,12 @@ export class TicketsService {
       // Cek dulu kecocokan NIK di tabel customer MySQL (sangat cepat <5ms)
       let customer = await this.customerRepository.findOne({
         where: { walletAddress: targetWallet },
+        relations: { user: true, kycRecord: true },
       });
       if (!customer && (walletTrimmed || ticket.owner) !== targetWallet) {
         customer = await this.customerRepository.findOne({
           where: { walletAddress: walletTrimmed || ticket.owner },
+          relations: { user: true, kycRecord: true },
         });
       }
 
@@ -666,7 +916,7 @@ export class TicketsService {
       }
 
       // 3b. Verifikasi Kriptografis WebAuthn P-256 ECDSA (dilakukan SEBELUM update used = 1)
-      if (!isManualMode) {
+      if (!isManualMode && !isNfcMode) {
         if (!customer) {
           throw new BadRequestException(
             'Data pemilik passkey WebAuthn tidak ditemukan untuk dompet ini.',
@@ -842,6 +1092,29 @@ export class TicketsService {
           this.ticketUsedNotification(dto.tokenId),
         );
 
+        const ownerName =
+          customer?.kycRecord?.fullName?.trim() ||
+          customer?.user?.name?.trim() ||
+          'Pemegang Tiket Terverifikasi';
+        const fallbackPurchaseDate =
+          cachedTicket?.order?.createdAt ?? cachedTicket?.syncedAt;
+        const purchasedAt =
+          ticket.purchasedAt && ticket.purchasedAt > 0
+            ? new Date(ticket.purchasedAt * 1000).toISOString()
+            : fallbackPurchaseDate
+              ? new Date(fallbackPurchaseDate).toISOString()
+              : null;
+        const kycVerifiedAt = customer?.kycRecord?.verifiedAt
+          ? new Date(customer.kycRecord.verifiedAt).toISOString()
+          : null;
+        const verificationMethod = isManualMode
+          ? 'Pengecekan Manual Gerbang'
+          : isNfcMode
+            ? 'Tag NFC + KTP Fisik'
+            : 'Passkey Perangkat (QR Dinamis)';
+        const eventName = ticket.eventName || null;
+        const categoryName = ticket.categoryName || null;
+
         return {
           success: true,
           message: 'Verifikasi Berhasil! Pengunjung dipersilakan masuk.',
@@ -849,6 +1122,12 @@ export class TicketsService {
           walletAddress: dto.walletAddress,
           txHash: hash,
           blockNumber: Number(receipt.blockNumber),
+          ownerName,
+          purchasedAt,
+          kycVerifiedAt,
+          verificationMethod,
+          eventName,
+          categoryName,
         };
       } catch (txError: any) {
         // Rollback state DB lokal jika transaksi smart contract gagal

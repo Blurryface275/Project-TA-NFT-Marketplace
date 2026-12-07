@@ -145,6 +145,30 @@ export class TicketsController {
     );
   }
 
+  // Endpoint untuk mengecek status reader NFC lokal (ACS ACR122)
+  // GET http://localhost:3001/api/tickets/nfc/status
+  @Get('nfc/status')
+  getNfcStatus() {
+    return this.ticketsService.getNfcStatus();
+  }
+
+  // Endpoint untuk membaca & memverifikasi payload tiket dari tag NFC
+  // POST http://localhost:3001/api/tickets/nfc/read
+  @Post('nfc/read')
+  async readTicketFromNfc() {
+    return this.ticketsService.readTicketFromNfc();
+  }
+
+  // Endpoint untuk menulis payload tiket terenkripsi HMAC ke tag NFC
+  // POST http://localhost:3001/api/tickets/:tokenId/nfc-write
+  @Post(':tokenId/nfc-write')
+  async writeTicketToNfc(
+    @Param('tokenId', ParseIntPipe) tokenId: number,
+    @Body() body: { walletAddress?: string; organizerUserId?: number },
+  ) {
+    return this.ticketsService.writeTicketToNfc(tokenId, body);
+  }
+
   // Endpoint untuk mengecek status dan kepemilikan tiket on-chain (Gratis Gas)
   // GET http://localhost:3001/api/tickets/1
   @Get(':tokenId') // pakai get karena cuma mau baca data

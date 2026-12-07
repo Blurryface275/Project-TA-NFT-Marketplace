@@ -4,6 +4,7 @@ import { TicketsController } from './tickets.controller';
 import { EventsModule } from '../events/events.module';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { NfcModule } from '../nfc/nfc.module';
 import { Order } from './entities/order.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -23,6 +24,7 @@ import { PasskeyCredential } from '../auth/entities/passkey-credential.entity';
     EventsModule, // harus di import spy service bisa akses data event/kuota
     AuthModule, // untuk akses MailService
     NotificationsModule, // simpan notifikasi pengguna
+    NfcModule, // integrasi NFC reader
   ],
   controllers: [TicketsController],
   providers: [TicketsService],

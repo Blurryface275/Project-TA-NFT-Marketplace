@@ -35,4 +35,7 @@ export class TicketCache {
 
   @Column({ name: 'seat_number', type: 'int', nullable: true })
   seatNumber: number | null;
+
+  @Column({ name: 'nfc_tag_uid', type: 'varchar', length: 32, nullable: true })
+  nfcTagUid: string | null;
 }

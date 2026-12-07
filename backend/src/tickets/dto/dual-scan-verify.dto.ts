@@ -40,4 +40,12 @@ export class DualScanVerifyDto {
   @IsNumber()
   @IsOptional()
   nonce?: number;
+
+  @IsString()
+  @IsOptional()
+  nfcTagUid?: string;
+
+  @IsString()
+  @IsOptional()
+  nfcProof?: string;
 }

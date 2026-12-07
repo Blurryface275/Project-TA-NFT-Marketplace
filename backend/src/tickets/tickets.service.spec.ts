@@ -9,6 +9,9 @@ import { Customer } from '../customers/entities/customer.entity';
 import { EventsService } from '../events/events.service';
 import { TicketCategory } from '../events/entities/ticket-category.entity';
 import { MailService } from '../auth/mail.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NfcService } from '../nfc/nfc.service';
+import { buildNfcTagText, computeNfcProof } from '../nfc/nfc-payload';
 import { Order, OrderStatus } from './entities/order.entity';
 import { ResaleListing, ResaleStatus } from './entities/resale-listing.entity';
 import { TicketCache } from './entities/ticket-cache.entity';
@@ -715,6 +718,20 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
       walletAddress: ownerWallet,
       txHash: '0xmarkusedhash',
       blockNumber: 987,
+      ownerName: 'Pemegang Tiket Terverifikasi',
+      purchasedAt: null,
+      kycVerifiedAt: null,
+      verificationMethod: 'Passkey Perangkat (QR Dinamis)',
+      eventName: null,
+      categoryName: null,
+    });
+    expect(ticketCacheRepository.findOne).toHaveBeenCalledWith({
+      where: { tokenId: 7 },
+      relations: { order: true },
+    });
+    expect(customerRepository.findOne).toHaveBeenCalledWith({
+      where: { walletAddress: ownerWallet.toLowerCase() },
+      relations: { user: true, kycRecord: true },
     });
     expect(ticketCacheRepository.createQueryBuilder).toHaveBeenCalledTimes(1);
     expect(writeContractMock).toHaveBeenCalledWith(
@@ -916,9 +933,131 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
       walletAddress: '',
       txHash: '0xmarkusedhash',
       blockNumber: 987,
+      ownerName: 'Pemegang Tiket Terverifikasi',
+      purchasedAt: null,
+      kycVerifiedAt: null,
+      verificationMethod: 'Pengecekan Manual Gerbang',
+      eventName: null,
+      categoryName: null,
     });
     expect(passkeyCredentialRepository.find).not.toHaveBeenCalled();
     expect(writeContractMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns human-readable ownerName, purchasedAt, kycVerifiedAt, verificationMethod, eventName, and categoryName', async () => {
+    const kycVerifiedDate = new Date('2026-01-15T08:30:00.000Z');
+    const orderCreatedDate = new Date('2026-02-01T12:00:00.000Z');
+
+    ticketCacheRepository.findOne.mockResolvedValue({
+      tokenId: 7,
+      eventsId: 1,
+      used: 0,
+      syncedAt: new Date('2026-02-01T12:05:00.000Z'),
+      order: { createdAt: orderCreatedDate },
+    });
+    customerRepository.findOne.mockResolvedValue({
+      id: 12,
+      walletAddress: ownerWallet,
+      nikHash: validNikHash,
+      user: { name: 'Budi User' },
+      kycRecord: {
+        fullName: 'Budi Santoso',
+        verifiedAt: kycVerifiedDate,
+      },
+    });
+    jest.spyOn(service, 'getTicket').mockResolvedValue({
+      tokenId: 7,
+      eventId: 1,
+      categoryId: 1,
+      originalPrice: 100000,
+      used: false,
+      owner: ownerWallet,
+      eventName: 'Konser Nusantara',
+      categoryName: 'VIP Tribune',
+      purchasedAt: 1770000000,
+    });
+
+    const keypair = generateP256KeyPair();
+    passkeyCredentialRepository.find.mockResolvedValue([
+      {
+        id: 1,
+        credentialId: 'cred-123',
+        publicKeyX: keypair.pubX,
+        publicKeyY: keypair.pubY,
+        customersId: 12,
+      },
+    ]);
+
+    const signedAt = new Date().toISOString();
+    const assertion = createSignedAssertion({
+      tokenId: 7,
+      walletAddress: ownerWallet,
+      nonce: 777,
+      signedAt,
+      privateKey: keypair.privateKey,
+    });
+
+    const res = await service.verifyDualScanGate({
+      tokenId: 7,
+      organizerUserId,
+      walletAddress: ownerWallet,
+      signedAt,
+      nonce: 777,
+      credentialId: 'cred-123',
+      nik: validNik,
+      ...assertion,
+    });
+
+    expect(res).toEqual({
+      success: true,
+      message: 'Verifikasi Berhasil! Pengunjung dipersilakan masuk.',
+      tokenId: 7,
+      walletAddress: ownerWallet,
+      txHash: '0xmarkusedhash',
+      blockNumber: 987,
+      ownerName: 'Budi Santoso',
+      purchasedAt: new Date(1770000000 * 1000).toISOString(),
+      kycVerifiedAt: kycVerifiedDate.toISOString(),
+      verificationMethod: 'Passkey Perangkat (QR Dinamis)',
+      eventName: 'Konser Nusantara',
+      categoryName: 'VIP Tribune',
+    });
+
+    // Fallback to order.createdAt and user.name when ticket.purchasedAt=0 and kycRecord.fullName is empty
+    customerRepository.findOne.mockResolvedValue({
+      id: 12,
+      walletAddress: ownerWallet,
+      nikHash: validNikHash,
+      user: { name: 'Budi User' },
+      kycRecord: null,
+    });
+    jest.spyOn(service, 'getTicket').mockResolvedValue({
+      tokenId: 7,
+      eventId: 1,
+      categoryId: 1,
+      originalPrice: 100000,
+      used: false,
+      owner: ownerWallet,
+      eventName: 'Konser Nusantara',
+      categoryName: 'VIP Tribune',
+      purchasedAt: 0,
+    });
+
+    const manualRes = await service.verifyDualScanGate({
+      tokenId: 7,
+      organizerUserId,
+      walletAddress: '',
+      signedAt: new Date().toISOString(),
+      signature: '0xmanual',
+      nik: validNik,
+    });
+
+    expect(manualRes.ownerName).toBe('Budi User');
+    expect(manualRes.purchasedAt).toBe(orderCreatedDate.toISOString());
+    expect(manualRes.kycVerifiedAt).toBeNull();
+    expect(manualRes.verificationMethod).toBe('Pengecekan Manual Gerbang');
+    expect(manualRes.eventName).toBe('Konser Nusantara');
+    expect(manualRes.categoryName).toBe('VIP Tribune');
   });
 
   it('rejects gate check-in when on-chain identity differs, even if MySQL nikHash matches', async () => {
@@ -2203,5 +2342,333 @@ describe('TicketsService - getTicket', () => {
     readContractMock.mockRejectedValue(new Error('TicketNotFound'));
 
     await expect(service.getTicket(999999999)).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
+  let service: TicketsService;
+  let ticketCacheRepository: {
+    findOne: jest.Mock;
+    update: jest.Mock;
+    createQueryBuilder: jest.Mock;
+  };
+  let customerRepository: {
+    findOne: jest.Mock;
+  };
+  let nfcService: {
+    getStatus: jest.Mock;
+    writeTicketTag: jest.Mock;
+    readTicketTag: jest.Mock;
+  };
+  let readContractMock: jest.Mock;
+  let writeContractMock: jest.Mock;
+  let waitForTransactionReceiptMock: jest.Mock;
+  let queryBuilderExecuteMock: jest.Mock;
+  let orderManagerQuery: jest.Mock;
+
+  const organizerUserId = 99;
+  const ownerWallet = '0xAbCdEf0123456789AbCdEf0123456789AbCdEf01';
+  const otherWallet = '0x9999999999999999999999999999999999999999';
+  const validNik = '3578012345670001';
+  const nikPepper = 'test-nik-pepper-0123456789abcdef0123';
+  const nfcSecret = 'test-nfc-hmac-secret-0123456789abcdef';
+  const validNikHash = hashNik(validNik, nikPepper);
+  const activeTagUid = '04A1B2C3D4E5F6';
+
+  beforeEach(async () => {
+    queryBuilderExecuteMock = jest.fn().mockResolvedValue({ affected: 1 });
+    orderManagerQuery = jest.fn(async (sql: string) =>
+      sql.includes('FROM organizers')
+        ? [{ id: 5 }]
+        : [{ id: 1, organizers_id: 5 }],
+    );
+    ticketCacheRepository = {
+      findOne: jest.fn().mockResolvedValue({
+        tokenId: 7,
+        eventsId: 1,
+        used: 0,
+        nfcTagUid: activeTagUid,
+        event: { eventName: 'Soundfest 2027' },
+        order: { ticketCategory: { name: 'VIP' } },
+      }),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      createQueryBuilder: jest.fn(() => ({
+        update: jest.fn().mockReturnThis(),
+        set: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        execute: queryBuilderExecuteMock,
+      })),
+    };
+    customerRepository = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 12,
+        walletAddress: ownerWallet,
+        nikHash: validNikHash,
+      }),
+    };
+    nfcService = {
+      getStatus: jest.fn().mockReturnValue({
+        available: true,
+        readers: ['ACS ACR122 0'],
+        activeCardUid: activeTagUid,
+      }),
+      writeTicketTag: jest.fn().mockImplementation(async (buildTextForUid) => {
+        buildTextForUid(activeTagUid);
+        return {
+          tagUid: activeTagUid,
+          readerName: 'ACS ACR122 0',
+        };
+      }),
+      readTicketTag: jest.fn(),
+    };
+
+    const configMap: Record<string, string> = {
+      SEPOLIA_RPC_URL: 'https://rpc.sepolia.org',
+      ADMIN_PRIVATE_KEY: `0x${'1'.repeat(64)}`,
+      TICKET_CONTRACT_ADDRESS: `0x${'2'.repeat(40)}`,
+      MARKETPLACE_CONTRACT_ADDRESS: `0x${'3'.repeat(40)}`,
+      MIDTRANS_SERVER_KEY: 'SB-Mid-server-test-key',
+      NIK_HASH_PEPPER: nikPepper,
+      NFC_HMAC_SECRET: nfcSecret,
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        TicketsService,
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) => configMap[key]),
+          },
+        },
+        { provide: EventsService, useValue: {} },
+        {
+          provide: getRepositoryToken(Order),
+          useValue: { manager: { query: orderManagerQuery } },
+        },
+        {
+          provide: getRepositoryToken(TicketCache),
+          useValue: ticketCacheRepository,
+        },
+        { provide: getRepositoryToken(ResaleListing), useValue: {} },
+        {
+          provide: getRepositoryToken(Customer),
+          useValue: customerRepository,
+        },
+        { provide: getRepositoryToken(PasskeyCredential), useValue: {} },
+        { provide: MailService, useValue: {} },
+        { provide: NotificationsService, useValue: { notify: jest.fn() } },
+        { provide: NfcService, useValue: nfcService },
+      ],
+    }).compile();
+
+    service = module.get<TicketsService>(TicketsService);
+    readContractMock = jest.fn(async ({ functionName }: { functionName: string }) => {
+      if (functionName === 'getUserIdentity') {
+        return validNikHash;
+      }
+      return {
+        tokenId: 7n,
+        eventId: 1n,
+        categoryId: 2n,
+        eventName: 'Soundfest 2027',
+        categoryName: 'VIP',
+        organizerName: 'NFTix Org',
+        eventURI: 'ipfs://meta',
+        originalPrice: 500000n,
+        used: false,
+        owner: ownerWallet,
+        ownerIdentityHash: validNikHash,
+        purchasedAt: 1800000000n,
+      };
+    });
+    writeContractMock = jest.fn().mockResolvedValue(`0x${'a'.repeat(64)}`);
+    waitForTransactionReceiptMock = jest.fn().mockResolvedValue({
+      status: 'success',
+      blockNumber: 123456n,
+    });
+    (
+      service as unknown as {
+        publicClient: {
+          readContract: jest.Mock;
+          waitForTransactionReceipt: jest.Mock;
+        };
+      }
+    ).publicClient = {
+      readContract: readContractMock,
+      waitForTransactionReceipt: waitForTransactionReceiptMock,
+    };
+    (
+      service as unknown as { walletClient: { writeContract: jest.Mock } }
+    ).walletClient = {
+      writeContract: writeContractMock,
+    };
+  });
+
+  it('writeTicketToNfc succeeds for ticket owner and updates nfcTagUid in ticket_cache', async () => {
+    const result = await service.writeTicketToNfc(7, {
+      walletAddress: ownerWallet,
+    });
+
+    expect(result).toEqual({
+      success: true,
+      tokenId: 7,
+      tagUid: activeTagUid,
+      ownerWallet,
+      readerName: 'ACS ACR122 0',
+    });
+    expect(nfcService.writeTicketTag).toHaveBeenCalledTimes(1);
+    expect(ticketCacheRepository.update).toHaveBeenCalledWith(
+      { tokenId: 7 },
+      expect.objectContaining({
+        nfcTagUid: activeTagUid,
+        syncedAt: expect.any(Date),
+      }),
+    );
+  });
+
+  it('writeTicketToNfc throws ForbiddenException for non-owner', async () => {
+    await expect(
+      service.writeTicketToNfc(7, { walletAddress: otherWallet }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(nfcService.writeTicketTag).not.toHaveBeenCalled();
+  });
+
+  it('writeTicketToNfc rejects already-used ticket', async () => {
+    readContractMock.mockResolvedValueOnce({
+      tokenId: 7n,
+      eventId: 1n,
+      categoryId: 2n,
+      eventName: 'Soundfest 2027',
+      categoryName: 'VIP',
+      organizerName: 'NFTix Org',
+      eventURI: 'ipfs://meta',
+      originalPrice: 500000n,
+      used: true,
+      owner: ownerWallet,
+      ownerIdentityHash: validNikHash,
+      purchasedAt: 1800000000n,
+    });
+
+    await expect(
+      service.writeTicketToNfc(7, { walletAddress: ownerWallet }),
+    ).rejects.toThrow(BadRequestException);
+    expect(nfcService.writeTicketTag).not.toHaveBeenCalled();
+  });
+
+  it('readTicketFromNfc returns verified ticket payload and nfcProof for active tag', async () => {
+    const rawText = buildNfcTagText({
+      tokenId: 7,
+      ownerWallet,
+      tagUid: activeTagUid,
+      secret: nfcSecret,
+    });
+    nfcService.readTicketTag.mockResolvedValue({
+      tagUid: activeTagUid,
+      rawText,
+      readerName: 'ACS ACR122 0',
+    });
+
+    const result = await service.readTicketFromNfc();
+
+    expect(result).toEqual({
+      tokenId: 7,
+      walletAddress: ownerWallet,
+      tagUid: activeTagUid,
+      nfcProof: computeNfcProof({
+        tokenId: 7,
+        ownerWallet,
+        tagUid: activeTagUid,
+        secret: nfcSecret,
+      }),
+      eventName: 'Soundfest 2027',
+      categoryName: 'VIP',
+      readerName: 'ACS ACR122 0',
+    });
+  });
+
+  it('readTicketFromNfc rejects outdated nfcTagUid after resale or rewrite', async () => {
+    const oldTagUid = '04FFEEDDCCBBAA';
+    const rawText = buildNfcTagText({
+      tokenId: 7,
+      ownerWallet,
+      tagUid: oldTagUid,
+      secret: nfcSecret,
+    });
+    nfcService.readTicketTag.mockResolvedValue({
+      tagUid: oldTagUid,
+      rawText,
+      readerName: 'ACS ACR122 0',
+    });
+
+    await expect(service.readTicketFromNfc()).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('verifyDualScanGate in 0xnfc mode verifies HMAC, nfcTagUid, KTP NIK, calls markUsed, and returns Tag NFC + KTP Fisik', async () => {
+    const nfcProof = computeNfcProof({
+      tokenId: 7,
+      ownerWallet,
+      tagUid: activeTagUid,
+      secret: nfcSecret,
+    });
+
+    const res = await service.verifyDualScanGate({
+      tokenId: 7,
+      walletAddress: ownerWallet,
+      signature: '0xnfc',
+      nfcTagUid: activeTagUid,
+      nfcProof,
+      nik: validNik,
+      organizerUserId,
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.verificationMethod).toBe('Tag NFC + KTP Fisik');
+    expect(writeContractMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        functionName: 'markUsed',
+        args: [7n],
+      }),
+    );
+  });
+
+  it('verifyDualScanGate in 0xnfc mode rejects tampered nfcProof', async () => {
+    await expect(
+      service.verifyDualScanGate({
+        tokenId: 7,
+        walletAddress: ownerWallet,
+        signature: '0xnfc',
+        nfcTagUid: activeTagUid,
+        nfcProof: '0000000000000000',
+        nik: validNik,
+        organizerUserId,
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(writeContractMock).not.toHaveBeenCalled();
+  });
+
+  it('verifyDualScanGate in 0xnfc mode rejects mismatched nfcTagUid against ticket_cache', async () => {
+    const wrongUid = '04998877665544';
+    const nfcProof = computeNfcProof({
+      tokenId: 7,
+      ownerWallet,
+      tagUid: wrongUid,
+      secret: nfcSecret,
+    });
+
+    await expect(
+      service.verifyDualScanGate({
+        tokenId: 7,
+        walletAddress: ownerWallet,
+        signature: '0xnfc',
+        nfcTagUid: wrongUid,
+        nfcProof,
+        nik: validNik,
+        organizerUserId,
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(writeContractMock).not.toHaveBeenCalled();
   });
 });
