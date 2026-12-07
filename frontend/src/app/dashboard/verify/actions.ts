@@ -95,6 +95,10 @@ export async function readTicketNfcAction(): Promise<{
   nfcProof?: string;
   eventName?: string;
   categoryName?: string;
+  ownerName?: string | null;
+  venueLocation?: string | null;
+  startDate?: string | null;
+  used?: boolean;
   readerName?: string;
 }> {
   try {
@@ -136,6 +140,10 @@ export async function readTicketNfcAction(): Promise<{
       nfcProof: data.nfcProof,
       eventName: data.eventName,
       categoryName: data.categoryName,
+      ownerName: data.ownerName ?? null,
+      venueLocation: data.venueLocation ?? null,
+      startDate: data.startDate ?? null,
+      used: typeof data.used === "boolean" ? data.used : undefined,
       readerName: data.readerName,
     };
   } catch (error: unknown) {
@@ -162,6 +170,10 @@ export async function verifyNfcTagPayloadAction(payload: {
   nfcProof?: string;
   eventName?: string;
   categoryName?: string;
+  ownerName?: string | null;
+  venueLocation?: string | null;
+  startDate?: string | null;
+  used?: boolean;
 }> {
   try {
     const session = await getSession();
@@ -202,6 +214,10 @@ export async function verifyNfcTagPayloadAction(payload: {
       nfcProof: data.nfcProof,
       eventName: data.eventName,
       categoryName: data.categoryName,
+      ownerName: data.ownerName ?? null,
+      venueLocation: data.venueLocation ?? null,
+      startDate: data.startDate ?? null,
+      used: typeof data.used === "boolean" ? data.used : undefined,
     };
   } catch (error: unknown) {
     console.error("[VERIFY NFC TAG PAYLOAD ERROR]:", error);
@@ -212,5 +228,38 @@ export async function verifyNfcTagPayloadAction(payload: {
           ? error.message
           : "Koneksi ke backend verifikasi NFC gagal.",
     };
+  }
+}
+
+export async function lookupScannedTicketAction(tokenId: number): Promise<{
+  success: boolean;
+  eventName?: string | null;
+  categoryName?: string | null;
+  ownerName?: string | null;
+  venueLocation?: string | null;
+  startDate?: string | null;
+  used?: boolean;
+}> {
+  try {
+    const session = await getSession();
+    if (!session?.userId || session.role !== "ORGANIZER") {
+      return { success: false };
+    }
+    const res = await backendFetch(`/api/tickets/${Number(tokenId)}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return { success: false };
+    const data = await res.json();
+    return {
+      success: true,
+      eventName: data.eventName ?? null,
+      categoryName: data.categoryName ?? null,
+      ownerName: data.ownerName ?? null,
+      venueLocation: data.venueLocation ?? null,
+      startDate: data.startDate ?? null,
+      used: typeof data.used === "boolean" ? data.used : undefined,
+    };
+  } catch {
+    return { success: false };
   }
 }

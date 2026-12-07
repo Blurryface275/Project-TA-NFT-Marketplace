@@ -7,6 +7,7 @@ import {
   verifyDualScanAction,
   readTicketNfcAction,
   verifyNfcTagPayloadAction,
+  lookupScannedTicketAction,
   DualScanState,
 } from "./actions";
 import {
@@ -39,6 +40,10 @@ interface ScannedTicketData {
   tokenId: number;
   eventName?: string;
   categoryName?: string;
+  ownerName?: string | null;
+  venueLocation?: string | null;
+  startDate?: string | null;
+  used?: boolean;
   walletAddress: string;
   owner?: string;
   signedAt?: string;
@@ -352,50 +357,55 @@ export default function VerifyClient() {
   useEffect(() => {
     let isMounted = true;
 
+    const stopScanner = async () => {
+      const scanner = html5QrCodeRef.current;
+      html5QrCodeRef.current = null;
+      if (!scanner) return;
+      try {
+        if (scanner.isScanning) {
+          await scanner.stop();
+        }
+      } catch {}
+      try {
+        scanner.clear();
+      } catch {}
+    };
+
     if (activeTab !== "camera" || !cameraActive) {
-      if (html5QrCodeRef.current) {
-        try {
-          if (html5QrCodeRef.current.isScanning) {
-            html5QrCodeRef.current
-              .stop()
-              .then(() => {
-                html5QrCodeRef.current?.clear();
-                html5QrCodeRef.current = null;
-              })
-              .catch(() => {});
-          } else {
-            html5QrCodeRef.current.clear();
-            html5QrCodeRef.current = null;
-          }
-        } catch {}
-      }
+      void stopScanner();
       return;
     }
+
+    let startTimer: ReturnType<typeof setTimeout> | null = null;
 
     const startScanner = async () => {
       setCameraError(null);
       try {
+        if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+          throw new Error(
+            "Browser tidak mendukung akses kamera atau halaman tidak dibuka lewat HTTPS.",
+          );
+        }
+
         const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import(
           "html5-qrcode"
         );
         if (!isMounted) return;
 
-        let qrCodeScanner = html5QrCodeRef.current;
-        if (!qrCodeScanner) {
-          qrCodeScanner = new Html5Qrcode("qr-reader-container", {
-            formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-            experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-            verbose: false,
-          });
-          html5QrCodeRef.current = qrCodeScanner;
-        }
+        await stopScanner();
+        if (!isMounted) return;
+
+        const qrCodeScanner = new Html5Qrcode("qr-reader-container", {
+          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+          verbose: false,
+        });
+        html5QrCodeRef.current = qrCodeScanner;
 
         const scanConfig = {
-          fps: 20,
+          fps: 15,
           qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-            const side = Math.floor(
-              Math.min(viewfinderWidth, viewfinderHeight) * 0.82,
-            );
+            const minDim = Math.min(viewfinderWidth || 300, viewfinderHeight || 300);
+            const side = Math.max(150, Math.floor(minDim * 0.78));
             return { width: side, height: side };
           },
         };
@@ -458,6 +468,27 @@ export default function VerifyClient() {
               // Beri nada beep bahwa QR berhasil terbaca
               playBeep(true);
 
+              // Lengkapi info manusiawi tiket (nama pemilik, event, lokasi, tanggal, status)
+              void lookupScannedTicketAction(Number(parsed.tokenId)).then(
+                (info) => {
+                  if (!isMounted || !info.success) return;
+                  setScannedData((prev) =>
+                    prev && Number(prev.tokenId) === Number(parsed.tokenId)
+                      ? {
+                          ...prev,
+                          eventName: info.eventName || prev.eventName,
+                          categoryName: info.categoryName || prev.categoryName,
+                          ownerName: info.ownerName ?? prev.ownerName,
+                          venueLocation:
+                            info.venueLocation ?? prev.venueLocation,
+                          startDate: info.startDate ?? prev.startDate,
+                          used: info.used ?? prev.used,
+                        }
+                      : prev,
+                  );
+                },
+              );
+
               // Auto-focus ke input NIK KTP untuk operator tanpa mematikan input textbox
               setTimeout(() => {
                 nikInputElemRef.current?.focus();
@@ -466,26 +497,31 @@ export default function VerifyClient() {
           } catch {}
         };
 
-        const videoConstraint: MediaTrackConstraints = {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        };
-
         try {
           await qrCodeScanner.start(
-            videoConstraint,
+            { facingMode: "environment" },
             scanConfig,
             onScanCallback,
             () => {},
           );
         } catch {
-          await qrCodeScanner.start(
-            { facingMode: "user" },
-            scanConfig,
-            onScanCallback,
-            () => {},
-          );
+          const cameras = await Html5Qrcode.getCameras().catch(() => []);
+          if (!isMounted) return;
+          if (cameras.length > 0) {
+            await qrCodeScanner.start(
+              cameras[0].id,
+              scanConfig,
+              onScanCallback,
+              () => {},
+            );
+          } else {
+            await qrCodeScanner.start(
+              { facingMode: "user" },
+              scanConfig,
+              onScanCallback,
+              () => {},
+            );
+          }
         }
       } catch (err: unknown) {
         if (!isMounted) return;
@@ -498,24 +534,15 @@ export default function VerifyClient() {
       }
     };
 
-    startScanner();
+    // Tunggu 1 frame agar #qr-reader-container sudah visible sebelum start()
+    startTimer = setTimeout(() => {
+      if (isMounted) void startScanner();
+    }, 50);
 
     return () => {
       isMounted = false;
-      if (html5QrCodeRef.current) {
-        try {
-          if (html5QrCodeRef.current.isScanning) {
-            html5QrCodeRef.current
-              .stop()
-              .then(() => {
-                html5QrCodeRef.current?.clear();
-              })
-              .catch(() => {});
-          } else {
-            html5QrCodeRef.current.clear();
-          }
-        } catch {}
-      }
+      if (startTimer) clearTimeout(startTimer);
+      void stopScanner();
     };
   }, [cameraActive, activeTab]);
 
@@ -573,6 +600,10 @@ export default function VerifyClient() {
           nfcProof: res.nfcProof,
           eventName: res.eventName,
           categoryName: res.categoryName,
+          ownerName: res.ownerName ?? null,
+          venueLocation: res.venueLocation ?? null,
+          startDate: res.startDate ?? null,
+          used: res.used,
           signedAt: new Date().toISOString(),
         });
         playBeep(true);
@@ -967,22 +998,48 @@ export default function VerifyClient() {
                   </span>
                 </div>
 
-                <div className="space-y-1 text-xs text-[#736E65] pt-2 border-t border-black/[0.06]">
-                  <div className="flex justify-between">
-                    <span>Alamat dompet:</span>
-                    <span className="font-mono font-medium truncate max-w-[170px] text-[#171717]">
-                      {scannedData.walletAddress}
+                <div className="space-y-1.5 text-xs text-[#736E65] pt-2 border-t border-black/[0.06]">
+                  <div className="flex justify-between gap-2">
+                    <span>Pemilik tiket:</span>
+                    <span className="font-semibold text-right text-[#171717]">
+                      {scannedData.ownerName || "-"}
                     </span>
                   </div>
+                  <div className="flex justify-between gap-2">
+                    <span>Lokasi event:</span>
+                    <span className="font-medium text-right text-[#171717]">
+                      {scannedData.venueLocation || "-"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span>Tanggal &amp; waktu:</span>
+                    <span className="font-medium text-right text-[#171717]">
+                      {formatWibDate(scannedData.startDate) || "-"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2">
+                    <span>Status tiket:</span>
+                    {scannedData.used === undefined ? (
+                      <span className="text-[#171717]">-</span>
+                    ) : scannedData.used ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                        Sudah digunakan
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Aktif (belum dipakai)
+                      </span>
+                    )}
+                  </div>
                   {scannedData.nfcTagUid && (
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-2">
                       <span>UID Kartu NFC:</span>
                       <span className="font-mono font-medium text-[#171717]">
                         {scannedData.nfcTagUid}
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span>Waktu pembacaan:</span>
                     <span className="text-[#171717]">
                       {scannedData.signedAt

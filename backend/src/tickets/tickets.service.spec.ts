@@ -2335,6 +2335,9 @@ describe('TicketsService - getTicket', () => {
       owner: ownerAddr,
       ownerIdentityHash: identityHash,
       purchasedAt: 1800000000,
+      ownerName: null,
+      venueLocation: null,
+      startDate: null,
     });
   });
 
@@ -2583,6 +2586,10 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
       }),
       eventName: 'Soundfest 2027',
       categoryName: 'VIP',
+      ownerName: null,
+      venueLocation: null,
+      startDate: null,
+      used: false,
       readerName: 'ACS ACR122 0',
     });
   });
@@ -2752,6 +2759,10 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
       }),
       eventName: 'Soundfest 2027',
       categoryName: 'VIP',
+      ownerName: null,
+      venueLocation: null,
+      startDate: null,
+      used: false,
     });
   });
 

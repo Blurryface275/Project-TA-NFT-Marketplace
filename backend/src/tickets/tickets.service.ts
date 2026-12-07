@@ -651,6 +651,11 @@ export class TicketsService {
       onChainTicket.categoryName ||
       cachedTicket.order?.ticketCategory?.name ||
       null;
+    const humanDetails = await this.resolveTicketHumanDetails(
+      parsed.tokenId,
+      onChainTicket.owner,
+      cachedTicket,
+    );
 
     return {
       tokenId: parsed.tokenId,
@@ -660,6 +665,62 @@ export class TicketsService {
       eventName:
         onChainTicket.eventName || cachedTicket.event?.eventName || null,
       categoryName,
+      ownerName: humanDetails.ownerName,
+      venueLocation: humanDetails.venueLocation,
+      startDate: humanDetails.startDate,
+      used: Boolean(onChainTicket.used || cachedTicket.used),
+    };
+  }
+
+  private async resolveTicketHumanDetails(
+    tokenId: number,
+    ownerWallet?: string | null,
+    existingCache?: TicketCache | null,
+  ): Promise<{
+    ownerName: string | null;
+    venueLocation: string | null;
+    startDate: string | null;
+  }> {
+    let cache = existingCache ?? null;
+    if (!cache && typeof this.ticketCacheRepository?.findOne === 'function') {
+      try {
+        cache = await this.ticketCacheRepository.findOne({
+          where: { tokenId },
+          relations: { event: true },
+        });
+      } catch {
+        cache = null;
+      }
+    }
+
+    let ownerName: string | null = null;
+    const normalizedWallet = ownerWallet?.trim();
+    if (
+      normalizedWallet &&
+      typeof this.customerRepository?.createQueryBuilder === 'function'
+    ) {
+      try {
+        const customer = await this.customerRepository
+          .createQueryBuilder('c')
+          .leftJoinAndSelect('c.user', 'u')
+          .where('LOWER(c.walletAddress) = LOWER(:wallet)', {
+            wallet: normalizedWallet,
+          })
+          .getOne();
+        ownerName = customer?.user?.name ?? null;
+      } catch {
+        ownerName = null;
+      }
+    }
+
+    const startDate = cache?.event?.startDate
+      ? new Date(cache.event.startDate).toISOString()
+      : null;
+
+    return {
+      ownerName,
+      venueLocation: cache?.event?.venueLocation ?? null,
+      startDate,
     };
   }
 
@@ -1260,6 +1321,9 @@ export class TicketsService {
     eventURI?: string;
     ownerIdentityHash?: `0x${string}` | string;
     purchasedAt?: number;
+    ownerName?: string | null;
+    venueLocation?: string | null;
+    startDate?: string | null;
   }> {
     try {
       // ambil struct TicketInfo langsung dari Sepolia
@@ -1269,6 +1333,11 @@ export class TicketsService {
         functionName: 'getTicket',
         args: [BigInt(tokenId)],
       });
+
+      const humanDetails = await this.resolveTicketHumanDetails(
+        Number(ticket.tokenId ?? tokenId),
+        ticket.owner,
+      );
 
       return {
         tokenId: Number(ticket.tokenId ?? tokenId),
@@ -1283,6 +1352,9 @@ export class TicketsService {
         originalPrice: Number(ticket.originalPrice),
         used: ticket.used,
         purchasedAt: Number(ticket.purchasedAt ?? 0),
+        ownerName: humanDetails.ownerName,
+        venueLocation: humanDetails.venueLocation,
+        startDate: humanDetails.startDate,
       };
     } catch (error: any) {
       throw new BadRequestException('Tiket tidak ditemukan di blockchain');
