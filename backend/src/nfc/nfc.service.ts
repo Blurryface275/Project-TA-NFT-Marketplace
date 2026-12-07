@@ -311,10 +311,22 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  private isMifareClassicCard(
+    reader: NfcReaderLike,
+    card: NfcCardLike,
+  ): boolean {
+    if (typeof reader.authenticate !== 'function') return false;
+    return normalizeTagUid(card?.uid ?? '').length === 8;
+  }
+
   private async readTagBytes(
     reader: NfcReaderLike,
     card: NfcCardLike,
   ): Promise<Buffer> {
+    if (this.isMifareClassicCard(reader, card)) {
+      return this.readMifareClassicBytes(reader, card);
+    }
+
     try {
       const headerBuf = await reader.read(4, 4, 4);
       if (headerBuf.length < 2) {
@@ -341,6 +353,11 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
     card: NfcCardLike,
     data: Buffer,
   ): Promise<void> {
+    if (this.isMifareClassicCard(reader, card)) {
+      await this.writeMifareClassicBytes(reader, card, data);
+      return;
+    }
+
     try {
       await reader.write(4, data, 4);
     } catch (type2Err) {
