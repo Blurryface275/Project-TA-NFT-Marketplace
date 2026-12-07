@@ -11,7 +11,6 @@ import {
   checkTicketStatusAction,
 } from "./actions";
 import type { NfcMode } from "@/lib/nfc-bridge";
-import { writeTicketWithNfcFallback } from "@/lib/nfc-client";
 import {
   Ticket,
   QrCode,
@@ -25,7 +24,6 @@ import {
   Repeat,
   X,
   ShieldCheck,
-  Nfc,
 } from "lucide-react";
 
 export interface TicketData {
@@ -122,8 +120,6 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
 export default function TicketCard({
   ticket,
   events = [],
-  nfcAvailable = false,
-  nfcMode = "none",
 }: TicketCardProps) {
   const currentEvent = events.find(
     (e) => Number(e.onChainEventId || e.id) === ticket.eventId,
@@ -176,9 +172,6 @@ export default function TicketCard({
   const [nonce, setNonce] = useState<number>(() => getCSPRNGNonce());
   const [signedAt, setSignedAt] = useState<string>("");
   const [result, setResult] = useState<RedeemTicketState | null>(null);
-  const [isWritingNfc, setIsWritingNfc] = useState(false);
-  const [nfcSuccess, setNfcSuccess] = useState<string | null>(null);
-  const [nfcError, setNfcError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!showQR || isUsed || timeLeft <= 0) return;
@@ -389,34 +382,6 @@ export default function TicketCard({
       }
     } finally {
       setIsListingResale(false);
-    }
-  };
-
-  const handleWriteNfc = async () => {
-    if (isUsed || isWritingNfc) return;
-    setIsWritingNfc(true);
-    setNfcSuccess(null);
-    setNfcError(null);
-
-    try {
-      const effectiveMode: NfcMode =
-        nfcMode !== "none" ? nfcMode : nfcAvailable ? "server" : "none";
-      const res = await writeTicketWithNfcFallback({
-        tokenId: ticket.tokenId,
-        walletAddress: ticket.owner,
-        mode: effectiveMode,
-      });
-      if (res.success) {
-        setNfcSuccess(res.message || "Tiket berhasil ditulis ke tag NFC");
-      } else {
-        setNfcError(res.message || "Gagal menulis ke tag NFC.");
-      }
-    } catch (err: unknown) {
-      setNfcError(
-        err instanceof Error ? err.message : "Gagal menulis ke tag NFC.",
-      );
-    } finally {
-      setIsWritingNfc(false);
     }
   };
 
@@ -671,52 +636,6 @@ export default function TicketCard({
                 </>
               )}
             </div>
-
-            {nfcAvailable && !isUsed && !isListedOnResale && (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={handleWriteNfc}
-                  disabled={isWritingNfc}
-                  className="w-full bg-white hover:bg-stone-50 text-[#171717] border border-black/[0.08] font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {isWritingNfc ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin text-[#FF5A36]" />
-                      <span>Menulis ke Tag NFC...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Nfc className="w-4 h-4 text-[#FF5A36]" />
-                      <span>Tulis ke Tag NFC</span>
-                    </>
-                  )}
-                </button>
-
-                {isWritingNfc && (
-                  <div className="p-3 rounded-xl bg-[#FBECE7] border border-[#FF5A36]/20 text-[#171717] text-xs flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#FF5A36] shrink-0" />
-                    <span>
-                      Tempelkan kartu/gelang NFC ke reader ACS ACR122 (maks. 15 detik)...
-                    </span>
-                  </div>
-                )}
-
-                {nfcSuccess && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>{nfcSuccess}</span>
-                  </div>
-                )}
-
-                {nfcError && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                    <span>{nfcError}</span>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </div>
       </article>

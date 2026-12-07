@@ -541,11 +541,6 @@ export class TicketsService {
     actor: { walletAddress?: string; organizerUserId?: number },
   ) {
     const ticket = await this.getTicket(tokenId);
-    if (ticket.used) {
-      throw new BadRequestException(
-        'Tiket sudah dipakai, tidak dapat ditulis ke tag NFC.',
-      );
-    }
 
     const cachedTicket = await this.ticketCacheRepository.findOne({
       where: { tokenId },
@@ -592,7 +587,9 @@ export class TicketsService {
       throw new BadRequestException('Data cache tiket belum ditemukan.');
     }
 
-    if (Boolean(cachedTicket.used)) {
+    // Pembeli biasa tidak boleh menulis ulang tiket yang sudah terpakai;
+    // Organizer pemilik event tetap boleh menulis gelang NFC setelah check-in QR + NIK.
+    if (!isOrganizerOwner && (ticket.used || Boolean(cachedTicket.used))) {
       throw new BadRequestException(
         'Tiket sudah dipakai, tidak dapat ditulis ke tag NFC.',
       );
@@ -613,12 +610,6 @@ export class TicketsService {
       );
     }
 
-    if (Boolean(cachedTicket.used)) {
-      throw new BadRequestException(
-        `Tiket #${parsed.tokenId} sudah pernah digunakan.`,
-      );
-    }
-
     if (
       !cachedTicket.nfcTagUid ||
       normalizeTagUid(cachedTicket.nfcTagUid) !== parsed.tagUid
@@ -629,13 +620,10 @@ export class TicketsService {
     }
 
     const onChainTicket = await this.getTicket(parsed.tokenId);
-    if (onChainTicket.used) {
+    if (onChainTicket.used && !Boolean(cachedTicket.used)) {
       await this.ticketCacheRepository.update(
         { tokenId: parsed.tokenId },
         { used: 1, syncedAt: new Date() },
-      );
-      throw new BadRequestException(
-        `Tiket #${parsed.tokenId} sudah pernah digunakan.`,
       );
     }
 

@@ -76,10 +76,18 @@ function VerificationResultCard({
   result,
   onReset,
   resetLabel,
+  nfcAvailable = false,
+  isWritingNfc = false,
+  nfcFeedback = null,
+  onWriteNfc,
 }: {
   result: DualScanState;
   onReset: () => void;
   resetLabel: string;
+  nfcAvailable?: boolean;
+  isWritingNfc?: boolean;
+  nfcFeedback?: { success: boolean; message: string } | null;
+  onWriteNfc?: (tokenId: number) => void;
 }) {
   const purchasedAtText = formatWibDate(result.purchasedAt) ?? "-";
   const kycVerifiedText = formatWibDate(result.kycVerifiedAt);
@@ -190,10 +198,52 @@ function VerificationResultCard({
         </div>
       )}
 
+      {result.success &&
+        nfcAvailable &&
+        result.tokenId !== undefined &&
+        onWriteNfc && (
+          <div className="pt-2 border-t border-emerald-200 space-y-2">
+            <button
+              type="button"
+              onClick={() => onWriteNfc(result.tokenId!)}
+              disabled={isWritingNfc}
+              className="w-full py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+            >
+              {isWritingNfc ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Menulis ke Tag NFC (tempelkan gelang)...</span>
+                </>
+              ) : (
+                <>
+                  <Nfc className="w-3.5 h-3.5" />
+                  <span>Tulis ke Tag NFC (Gelang/Souvenir)</span>
+                </>
+              )}
+            </button>
+            {nfcFeedback && (
+              <div
+                className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 ${
+                  nfcFeedback.success
+                    ? "bg-white border-emerald-300 text-emerald-900"
+                    : "bg-rose-50 border-rose-200 text-rose-800"
+                }`}
+              >
+                {nfcFeedback.success ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                )}
+                <span>{nfcFeedback.message}</span>
+              </div>
+            )}
+          </div>
+        )}
+
       <button
         type="button"
         onClick={onReset}
-        className="w-full mt-3 py-2.5 bg-white border border-black/[0.08] rounded-xl text-[#171717] font-bold text-xs text-center hover:bg-stone-50 transition"
+        className="w-full mt-3 py-2.5 bg-white border border-black/[0.08] rounded-xl text-[#171717] font-bold text-xs text-center hover:bg-stone-50 transition cursor-pointer"
       >
         {resetLabel}
       </button>
@@ -219,6 +269,12 @@ export default function VerifyClient() {
   const [nfcReadError, setNfcReadError] = useState<string | null>(null);
   const [isWritingManualNfc, setIsWritingManualNfc] = useState<boolean>(false);
   const [manualNfcFeedback, setManualNfcFeedback] = useState<{
+    success: boolean;
+    message: string;
+  } | null>(null);
+  const [isWritingPostVerifyNfc, setIsWritingPostVerifyNfc] =
+    useState<boolean>(false);
+  const [postVerifyNfcFeedback, setPostVerifyNfcFeedback] = useState<{
     success: boolean;
     message: string;
   } | null>(null);
@@ -668,6 +724,32 @@ export default function VerifyClient() {
     setIsVerifying(false);
   };
 
+  const handleWritePostVerifyNfc = async (tokenIdNum: number) => {
+    if (!tokenIdNum || isNaN(tokenIdNum) || tokenIdNum <= 0 || isWritingPostVerifyNfc) {
+      return;
+    }
+    setIsWritingPostVerifyNfc(true);
+    setPostVerifyNfcFeedback(null);
+    try {
+      const res = await writeTicketWithNfcFallback({
+        tokenId: tokenIdNum,
+        mode: nfcMode,
+      });
+      setPostVerifyNfcFeedback({
+        success: res.success,
+        message: res.message,
+      });
+    } catch (err: unknown) {
+      setPostVerifyNfcFeedback({
+        success: false,
+        message:
+          err instanceof Error ? err.message : "Gagal menulis ke tag NFC.",
+      });
+    } finally {
+      setIsWritingPostVerifyNfc(false);
+    }
+  };
+
   const handleReset = () => {
     setScannedData(null);
     setNikInput("");
@@ -679,6 +761,7 @@ export default function VerifyClient() {
     setScanError(null);
     setNfcReadError(null);
     setManualNfcFeedback(null);
+    setPostVerifyNfcFeedback(null);
     isVerifyingRef.current = false;
     if (activeTab === "camera") {
       try {
@@ -1066,85 +1149,130 @@ export default function VerifyClient() {
               )}
             </div>
 
-            <form onSubmit={handleProcessDualScanCamera} className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="nik"
-                  className="text-xs font-semibold text-[#171717] flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <UserCheck className="w-3.5 h-3.5 text-[#D94520]" />
-                    <span>NIK KTP Fisik Pengunjung (16 Digit)</span>
+            {scannedData?.signature === "0xnfc" && scannedData.used ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="p-5 rounded-2xl border bg-emerald-50 border-emerald-300 text-emerald-950 text-xs space-y-3"
+              >
+                <div className="flex items-center gap-2 font-black text-sm">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <span>GELANG VALID — SUDAH CHECK-IN (BOLEH KELUAR/MASUK VENUE)</span>
+                </div>
+                <p className="font-semibold text-xs leading-relaxed">
+                  Gelang NFC terverifikasi sah milik pemegang tiket dan sudah melewati pemeriksaan KTP awal. Pengunjung dapat keluar-masuk venue tanpa scan QR ulang.
+                </p>
+                <div className="bg-white/80 border border-emerald-200/80 rounded-xl p-3 space-y-1.5 text-[11px]">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-emerald-800 font-medium">Pemilik Tiket</span>
+                    <span className="font-bold text-emerald-950">{scannedData.ownerName || "-"}</span>
                   </div>
-                  <span className="text-[10px] font-bold text-[#D94520]">
-                    Wajib
-                  </span>
-                </label>
-                <KtpOcrScanner
-                  onNikDetected={handleCameraOcrDetected}
-                  onCameraOpen={stopQrCameraForOcr}
-                  disabled={isVerifying}
-                />
-                {cameraOcrBadge && (
-                  <p className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>{cameraOcrBadge}</span>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-emerald-800 font-medium">Acara &amp; Kategori</span>
+                    <span className="font-bold text-emerald-950">
+                      {[scannedData.eventName, scannedData.categoryName].filter(Boolean).join(" • ") || `#${scannedData.tokenId}`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-emerald-800 font-medium">UID Gelang NFC</span>
+                    <span className="font-mono font-bold text-emerald-950">{scannedData.nfcTagUid || "-"}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="w-full py-2.5 bg-white border border-black/[0.08] rounded-xl text-[#171717] font-bold text-xs text-center hover:bg-stone-50 transition cursor-pointer"
+                >
+                  Tap gelang berikutnya
+                </button>
+              </div>
+            ) : (
+              <>
+                <form onSubmit={handleProcessDualScanCamera} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="nik"
+                      className="text-xs font-semibold text-[#171717] flex items-center justify-between"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <UserCheck className="w-3.5 h-3.5 text-[#D94520]" />
+                        <span>NIK KTP Fisik Pengunjung (16 Digit)</span>
+                      </div>
+                      <span className="text-[10px] font-bold text-[#D94520]">
+                        Wajib
+                      </span>
+                    </label>
+                    <KtpOcrScanner
+                      onNikDetected={handleCameraOcrDetected}
+                      onCameraOpen={stopQrCameraForOcr}
+                      disabled={isVerifying}
+                    />
+                    {cameraOcrBadge && (
+                      <p className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>{cameraOcrBadge}</span>
+                      </p>
+                    )}
+                    <input
+                      ref={nikInputElemRef}
+                      id="nik"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={16}
+                      value={nikInput}
+                      onChange={(e) => {
+                        setNikInput(e.target.value.replace(/\D/g, ""));
+                        setCameraOcrBadge(null);
+                      }}
+                      placeholder="Ketik 16 digit NIK dari KTP fisik (contoh: 3578012345670001)"
+                      className="w-full bg-[#F0EDE4] border border-black/[0.08] rounded-xl px-4 py-3 text-xs font-mono font-medium text-[#171717] placeholder:text-[#736E65]/60 outline-none focus:border-[#D94520] transition"
+                      disabled={isVerifying}
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={
+                      !scannedData ||
+                      nikInput.length !== 16 ||
+                      isVerifying
+                    }
+                    className="w-full py-3 px-4 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isVerifying ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Memverifikasi tiket & identitas masuk...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>Verifikasi masuk venue</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                {scanError && (
+                  <p role="alert" className="text-xs font-semibold text-rose-700">
+                    {scanError}
                   </p>
                 )}
-                <input
-                  ref={nikInputElemRef}
-                  id="nik"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={16}
-                  value={nikInput}
-                  onChange={(e) => {
-                    setNikInput(e.target.value.replace(/\D/g, ""));
-                    setCameraOcrBadge(null);
-                  }}
-                  placeholder="Ketik 16 digit NIK dari KTP fisik (contoh: 3578012345670001)"
-                  className="w-full bg-[#F0EDE4] border border-black/[0.08] rounded-xl px-4 py-3 text-xs font-mono font-medium text-[#171717] placeholder:text-[#736E65]/60 outline-none focus:border-[#D94520] transition"
-                  disabled={isVerifying}
-                />
-              </div>
 
-              <button
-                type="submit"
-                disabled={
-                  !scannedData ||
-                  nikInput.length !== 16 ||
-                  isVerifying
-                }
-                className="w-full py-3 px-4 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {isVerifying ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Memverifikasi tiket & identitas masuk...</span>
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Verifikasi masuk venue</span>
-                  </>
+                {/* High-contrast feedback card */}
+                {verifyResult && (
+                  <VerificationResultCard
+                    result={verifyResult}
+                    onReset={handleReset}
+                    resetLabel="Pindai penonton berikutnya"
+                    nfcAvailable={nfcStatus.available}
+                    isWritingNfc={isWritingPostVerifyNfc}
+                    nfcFeedback={postVerifyNfcFeedback}
+                    onWriteNfc={handleWritePostVerifyNfc}
+                  />
                 )}
-              </button>
-            </form>
-
-            {scanError && (
-              <p role="alert" className="text-xs font-semibold text-rose-700">
-                {scanError}
-              </p>
-            )}
-
-            {/* High-contrast feedback card */}
-            {verifyResult && (
-              <VerificationResultCard
-                result={verifyResult}
-                onReset={handleReset}
-                resetLabel="Pindai penonton berikutnya"
-              />
+              </>
             )}
           </div>
         </div>
@@ -1295,6 +1423,10 @@ export default function VerifyClient() {
               result={verifyResult}
               onReset={handleReset}
               resetLabel="Cari penonton berikutnya"
+              nfcAvailable={nfcStatus.available}
+              isWritingNfc={isWritingPostVerifyNfc}
+              nfcFeedback={postVerifyNfcFeedback}
+              onWriteNfc={handleWritePostVerifyNfc}
             />
           )}
         </div>
