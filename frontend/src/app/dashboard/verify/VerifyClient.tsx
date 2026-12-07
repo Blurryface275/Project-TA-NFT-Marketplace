@@ -34,6 +34,7 @@ import {
   Calendar,
   Ticket,
   Nfc,
+  SwitchCamera,
 } from "lucide-react";
 
 interface ScannedTicketData {
@@ -283,6 +284,9 @@ export default function VerifyClient() {
     null,
   );
   const [cameraActive, setCameraActive] = useState<boolean>(false);
+  const [cameraFacing, setCameraFacing] = useState<"environment" | "user">(
+    "environment",
+  );
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [nikInput, setNikInput] = useState<string>("");
 
@@ -437,6 +441,7 @@ export default function VerifyClient() {
         const scanConfig = {
           fps: 25,
           videoConstraints: {
+            facingMode: cameraFacing,
             width: { ideal: 1280 },
             height: { ideal: 720 },
           },
@@ -528,31 +533,43 @@ export default function VerifyClient() {
           } catch {}
         };
 
+        const cameras = await Html5Qrcode.getCameras().catch(() => []);
+        if (!isMounted) return;
+
+        const targetRegex =
+          cameraFacing === "environment"
+            ? /back|rear|belakang|environment/i
+            : /front|depan|user|selfie/i;
+        const matchedCamera = cameras.find((c) => targetRegex.test(c.label));
+        const fallbackCamera =
+          cameraFacing === "environment"
+            ? cameras[cameras.length - 1]
+            : cameras[0];
+        const chosenCameraId = matchedCamera?.id ?? fallbackCamera?.id;
+
         try {
-          await qrCodeScanner.start(
-            { facingMode: "environment" },
-            scanConfig,
-            onScanCallback,
-            () => {},
-          );
-        } catch {
-          const cameras = await Html5Qrcode.getCameras().catch(() => []);
-          if (!isMounted) return;
-          if (cameras.length > 0) {
+          if (chosenCameraId) {
             await qrCodeScanner.start(
-              cameras[0].id,
-              scanConfig,
+              chosenCameraId,
+              { fps: 25 },
               onScanCallback,
               () => {},
             );
           } else {
             await qrCodeScanner.start(
-              { facingMode: "user" },
+              { facingMode: cameraFacing },
               scanConfig,
               onScanCallback,
               () => {},
             );
           }
+        } catch {
+          await qrCodeScanner.start(
+            { facingMode: cameraFacing },
+            { fps: 25 },
+            onScanCallback,
+            () => {},
+          );
         }
       } catch (err: unknown) {
         if (!isMounted) return;
@@ -575,7 +592,7 @@ export default function VerifyClient() {
       if (startTimer) clearTimeout(startTimer);
       void stopScanner();
     };
-  }, [cameraActive, activeTab]);
+  }, [cameraActive, activeTab, cameraFacing]);
 
   const handleProcessDualScanCamera = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -888,6 +905,27 @@ export default function VerifyClient() {
               </div>
               {activeTab === "camera" ? (
                 <div className="flex items-center gap-2">
+                  {cameraActive && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCameraFacing((prev) =>
+                          prev === "environment" ? "user" : "environment",
+                        )
+                      }
+                      title={
+                        cameraFacing === "environment"
+                          ? "Ganti ke kamera depan"
+                          : "Ganti ke kamera belakang"
+                      }
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer bg-[#F0EDE4] text-[#171717] hover:bg-stone-200"
+                    >
+                      <SwitchCamera className="w-3.5 h-3.5" />
+                      <span>
+                        {cameraFacing === "environment" ? "Belakang" : "Depan"}
+                      </span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setCameraActive((prev) => !prev)}
