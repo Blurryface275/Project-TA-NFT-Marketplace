@@ -49,6 +49,7 @@ interface TapWaiter {
 }
 
 const MIFARE_KEY_TYPE_A = 0x60;
+const MIFARE_KEY_TYPE_B = 0x61;
 const MIFARE_DEFAULT_KEY = 'ffffffffffff';
 const MIFARE_DATA_BLOCKS = [4, 5, 6, 8, 9, 10] as const;
 const MIFARE_BLOCK_SIZE = 16;
@@ -370,6 +371,17 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private async authenticateMifareBlock(
+    reader: NfcReaderLike,
+    block: number,
+  ): Promise<void> {
+    try {
+      await reader.authenticate!(block, MIFARE_KEY_TYPE_A, MIFARE_DEFAULT_KEY);
+    } catch {
+      await reader.authenticate!(block, MIFARE_KEY_TYPE_B, MIFARE_DEFAULT_KEY);
+    }
+  }
+
   private async readMifareClassicBytes(
     reader: NfcReaderLike,
     _card: NfcCardLike,
@@ -380,7 +392,7 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    await reader.authenticate(4, MIFARE_KEY_TYPE_A, MIFARE_DEFAULT_KEY);
+    await this.authenticateMifareBlock(reader, 4);
     const firstBlock = await reader.read(4, MIFARE_BLOCK_SIZE, MIFARE_BLOCK_SIZE);
     if (firstBlock.length < 2) {
       throw new BadRequestException('Header MIFARE Classic tidak valid.');
@@ -404,7 +416,7 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
         break;
       }
       if (block >= 8 && !authenticatedSector2) {
-        await reader.authenticate(8, MIFARE_KEY_TYPE_A, MIFARE_DEFAULT_KEY);
+        await this.authenticateMifareBlock(reader, 8);
         authenticatedSector2 = true;
       }
       const chunk = await reader.read(
@@ -436,7 +448,7 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    await reader.authenticate(4, MIFARE_KEY_TYPE_A, MIFARE_DEFAULT_KEY);
+    await this.authenticateMifareBlock(reader, 4);
 
     let authenticatedSector2 = false;
     const blocksCount = Math.ceil(data.length / MIFARE_BLOCK_SIZE);
@@ -446,7 +458,7 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
         break;
       }
       if (block >= 8 && !authenticatedSector2) {
-        await reader.authenticate(8, MIFARE_KEY_TYPE_A, MIFARE_DEFAULT_KEY);
+        await this.authenticateMifareBlock(reader, 8);
         authenticatedSector2 = true;
       }
 
