@@ -159,6 +159,37 @@ export class TicketsController {
     return this.ticketsService.readTicketFromNfc();
   }
 
+  // Endpoint untuk memverifikasi payload tag NFC yang dibaca oleh bridge lokal laptop
+  // POST http://localhost:3001/api/tickets/nfc/verify-tag
+  @Post('nfc/verify-tag')
+  async verifyNfcTagPayload(
+    @Body() body: { tagUid: string; rawText: string },
+  ) {
+    return this.ticketsService.verifyNfcTagPayload(body);
+  }
+
+  // Endpoint untuk menyiapkan payload HMAC NFC sebelum ditulis oleh bridge lokal laptop
+  // POST http://localhost:3001/api/tickets/:tokenId/nfc-prepare-write
+  @Post(':tokenId/nfc-prepare-write')
+  async prepareNfcWrite(
+    @Param('tokenId', ParseIntPipe) tokenId: number,
+    @Body()
+    body: { tagUid: string; walletAddress?: string; organizerUserId?: number },
+  ) {
+    return this.ticketsService.prepareNfcWrite(tokenId, body);
+  }
+
+  // Endpoint untuk mengonfirmasi penulisan tag NFC dari bridge lokal & menyimpan UID ke cache
+  // POST http://localhost:3001/api/tickets/:tokenId/nfc-confirm-write
+  @Post(':tokenId/nfc-confirm-write')
+  async confirmNfcWrite(
+    @Param('tokenId', ParseIntPipe) tokenId: number,
+    @Body()
+    body: { tagUid: string; walletAddress?: string; organizerUserId?: number },
+  ) {
+    return this.ticketsService.confirmNfcWrite(tokenId, body);
+  }
+
   // Endpoint untuk menulis payload tiket terenkripsi HMAC ke tag NFC
   // POST http://localhost:3001/api/tickets/:tokenId/nfc-write
   @Post(':tokenId/nfc-write')

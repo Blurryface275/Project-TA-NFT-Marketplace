@@ -38,6 +38,7 @@ import { NfcService } from '../nfc/nfc.service';
 import {
   buildNfcTagText,
   computeNfcProof,
+  NfcTicketPayload,
   normalizeTagUid,
   parseAndVerifyNfcTicketText,
 } from '../nfc/nfc-payload';
@@ -524,7 +525,8 @@ export class TicketsService {
     return secret;
   }
 
-  getNfcStatus() {
+  async getNfcStatus() {
+    await this.nfcService?.ensureReaders?.();
     return (
       this.nfcService?.getStatus() ?? {
         available: false,
@@ -534,14 +536,10 @@ export class TicketsService {
     );
   }
 
-  async writeTicketToNfc(
+  private async assertCanWriteTicketNfc(
     tokenId: number,
     actor: { walletAddress?: string; organizerUserId?: number },
   ) {
-    if (!this.nfcService) {
-      throw new BadRequestException('Layanan NFC tidak tersedia.');
-    }
-
     const ticket = await this.getTicket(tokenId);
     if (ticket.used) {
       throw new BadRequestException(
@@ -559,7 +557,11 @@ export class TicketsService {
       ticket.owner.toLowerCase() === actorWallet!.toLowerCase();
 
     let isOrganizerOwner = false;
-    if (!isOwner && actor.organizerUserId !== undefined && actor.organizerUserId !== null) {
+    if (
+      !isOwner &&
+      actor.organizerUserId !== undefined &&
+      actor.organizerUserId !== null
+    ) {
       const organizerRows = await this.orderRepository.manager.query(
         'SELECT id FROM organizers WHERE users_id = ? LIMIT 1',
         [actor.organizerUserId],
@@ -596,50 +598,10 @@ export class TicketsService {
       );
     }
 
-    const secret = this.getNfcSecret();
-    const result = await this.nfcService.writeTicketTag((tagUid) =>
-      buildNfcTagText({
-        tokenId,
-        ownerWallet: ticket.owner,
-        tagUid,
-        secret,
-      }),
-    );
-
-    await this.ticketCacheRepository.update(
-      { tokenId },
-      { nfcTagUid: result.tagUid, syncedAt: new Date() },
-    );
-
-    return {
-      success: true,
-      tokenId,
-      tagUid: result.tagUid,
-      ownerWallet: ticket.owner,
-      readerName: result.readerName,
-    };
+    return { ticket, cachedTicket };
   }
 
-  async readTicketFromNfc() {
-    if (!this.nfcService) {
-      throw new BadRequestException('Layanan NFC tidak tersedia.');
-    }
-
-    const secret = this.getNfcSecret();
-    const { tagUid, rawText, readerName } =
-      await this.nfcService.readTicketTag();
-
-    const parsed = parseAndVerifyNfcTicketText({
-      rawText,
-      tagUid,
-      secret,
-    });
-    if (!parsed) {
-      throw new BadRequestException(
-        'Tag NFC bukan tiket NFTix yang valid atau tanda tangan tidak cocok.',
-      );
-    }
-
+  private async verifyParsedNfcTicket(parsed: NfcTicketPayload) {
     const cachedTicket = await this.ticketCacheRepository.findOne({
       where: { tokenId: parsed.tokenId },
       relations: { event: { ticketCategories: true }, order: true },
@@ -698,8 +660,141 @@ export class TicketsService {
       eventName:
         onChainTicket.eventName || cachedTicket.event?.eventName || null,
       categoryName,
+    };
+  }
+
+  async writeTicketToNfc(
+    tokenId: number,
+    actor: { walletAddress?: string; organizerUserId?: number },
+  ) {
+    if (!this.nfcService) {
+      throw new BadRequestException('Layanan NFC tidak tersedia.');
+    }
+
+    const { ticket } = await this.assertCanWriteTicketNfc(tokenId, actor);
+
+    const secret = this.getNfcSecret();
+    const result = await this.nfcService.writeTicketTag((tagUid) =>
+      buildNfcTagText({
+        tokenId,
+        ownerWallet: ticket.owner,
+        tagUid,
+        secret,
+      }),
+    );
+
+    await this.ticketCacheRepository.update(
+      { tokenId },
+      { nfcTagUid: result.tagUid, syncedAt: new Date() },
+    );
+
+    return {
+      success: true,
+      tokenId,
+      tagUid: result.tagUid,
+      ownerWallet: ticket.owner,
+      readerName: result.readerName,
+    };
+  }
+
+  async prepareNfcWrite(
+    tokenId: number,
+    actor: { tagUid: string; walletAddress?: string; organizerUserId?: number },
+  ) {
+    const normalizedUid = normalizeTagUid(actor.tagUid || '');
+    if (!normalizedUid) {
+      throw new BadRequestException('UID kartu NFC tidak valid.');
+    }
+
+    const { ticket } = await this.assertCanWriteTicketNfc(tokenId, actor);
+    const secret = this.getNfcSecret();
+    const rawText = buildNfcTagText({
+      tokenId,
+      ownerWallet: ticket.owner,
+      tagUid: normalizedUid,
+      secret,
+    });
+
+    return {
+      rawText,
+      tagUid: normalizedUid,
+      ownerWallet: ticket.owner,
+    };
+  }
+
+  async confirmNfcWrite(
+    tokenId: number,
+    actor: { tagUid: string; walletAddress?: string; organizerUserId?: number },
+  ) {
+    const normalizedUid = normalizeTagUid(actor.tagUid || '');
+    if (!normalizedUid) {
+      throw new BadRequestException('UID kartu NFC tidak valid.');
+    }
+
+    const { ticket } = await this.assertCanWriteTicketNfc(tokenId, actor);
+
+    await this.ticketCacheRepository.update(
+      { tokenId },
+      { nfcTagUid: normalizedUid, syncedAt: new Date() },
+    );
+
+    return {
+      success: true,
+      tokenId,
+      tagUid: normalizedUid,
+      ownerWallet: ticket.owner,
+    };
+  }
+
+  async readTicketFromNfc() {
+    if (!this.nfcService) {
+      throw new BadRequestException('Layanan NFC tidak tersedia.');
+    }
+
+    const secret = this.getNfcSecret();
+    const { tagUid, rawText, readerName } =
+      await this.nfcService.readTicketTag();
+
+    const parsed = parseAndVerifyNfcTicketText({
+      rawText,
+      tagUid,
+      secret,
+    });
+    if (!parsed) {
+      throw new BadRequestException(
+        'Tag NFC bukan tiket NFTix yang valid atau tanda tangan tidak cocok.',
+      );
+    }
+
+    const verified = await this.verifyParsedNfcTicket(parsed);
+    return {
+      ...verified,
       readerName,
     };
+  }
+
+  async verifyNfcTagPayload(dto: { tagUid: string; rawText: string }) {
+    const normalizedUid = normalizeTagUid(dto?.tagUid || '');
+    const rawText = dto?.rawText?.trim() || '';
+    if (!normalizedUid || !rawText) {
+      throw new BadRequestException(
+        'UID kartu dan payload tag NFC wajib disertakan.',
+      );
+    }
+
+    const secret = this.getNfcSecret();
+    const parsed = parseAndVerifyNfcTicketText({
+      rawText,
+      tagUid: normalizedUid,
+      secret,
+    });
+    if (!parsed) {
+      throw new BadRequestException(
+        'Tag NFC bukan tiket NFTix yang valid atau tanda tangan tidak cocok.',
+      );
+    }
+
+    return this.verifyParsedNfcTicket(parsed);
   }
 
   // Verifikasi Dual-Scan Gerbang Masuk (Venue Gate Access Control):

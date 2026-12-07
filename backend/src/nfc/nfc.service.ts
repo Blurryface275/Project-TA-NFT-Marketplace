@@ -62,12 +62,18 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
   private readonly readers = new Map<string, NfcReaderLike>();
   private readonly activeCards = new Map<string, NfcTapTarget>();
   private readonly tapWaiters: TapWaiter[] = [];
+  private lastReinitAt = 0;
+  private reinitPromise: Promise<void> | null = null;
 
   onModuleInit(): void {
     if (process.env.NODE_ENV === 'test') {
       return;
     }
 
+    this.initPcscContext();
+  }
+
+  private initPcscContext(): void {
     try {
       // Lazy-require nfc-pcsc so unit/e2e tests never open native PC/SC handles.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -88,6 +94,40 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
       );
       this.nfc = null;
     }
+  }
+
+  async ensureReaders(): Promise<void> {
+    if (this.readers.size > 0 || process.env.NODE_ENV === 'test') {
+      return;
+    }
+    if (this.reinitPromise) {
+      return this.reinitPromise;
+    }
+    if (Date.now() - this.lastReinitAt < 1000) {
+      return;
+    }
+
+    this.lastReinitAt = Date.now();
+    this.reinitPromise = (async () => {
+      this.activeCards.clear();
+      this.readers.clear();
+      try {
+        this.nfc?.close?.();
+      } catch {}
+      this.nfc = null;
+
+      this.initPcscContext();
+
+      // Beri waktu PC/SC Windows (SCardSvr) bangun & mendaftarkan reader USB.
+      const deadline = Date.now() + 400;
+      while (this.readers.size === 0 && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+    })().finally(() => {
+      this.reinitPromise = null;
+    });
+
+    return this.reinitPromise;
   }
 
   onModuleDestroy(): void {
@@ -220,7 +260,23 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private getTargetTap(timeoutMs = 15000): Promise<NfcTapTarget> {
+  async waitForTapUid(
+    timeoutMs = 15000,
+  ): Promise<{ tagUid: string; readerName: string }> {
+    const tap = await this.getTargetTap(timeoutMs);
+    if (!tap.uid) {
+      throw new BadRequestException('UID kartu NFC tidak terbaca.');
+    }
+
+    return {
+      tagUid: tap.uid,
+      readerName: tap.readerName,
+    };
+  }
+
+  private async getTargetTap(timeoutMs = 15000): Promise<NfcTapTarget> {
+    await this.ensureReaders();
+
     if (this.readers.size === 0) {
       throw new BadRequestException(
         'Reader NFC ACS ACR122 tidak terdeteksi di server lokal.',

@@ -9,8 +9,9 @@ import {
   cancelResaleListingAction,
   ResaleActionState,
   checkTicketStatusAction,
-  writeTicketNfcAction,
 } from "./actions";
+import type { NfcMode } from "@/lib/nfc-bridge";
+import { writeTicketWithNfcFallback } from "@/lib/nfc-client";
 import {
   Ticket,
   QrCode,
@@ -97,6 +98,7 @@ interface TicketCardProps {
   ticket: TicketData;
   events?: EventData[];
   nfcAvailable?: boolean;
+  nfcMode?: NfcMode;
 }
 
 function getCSPRNGNonce(): number {
@@ -121,6 +123,7 @@ export default function TicketCard({
   ticket,
   events = [],
   nfcAvailable = false,
+  nfcMode = "none",
 }: TicketCardProps) {
   const currentEvent = events.find(
     (e) => Number(e.onChainEventId || e.id) === ticket.eventId,
@@ -396,9 +399,12 @@ export default function TicketCard({
     setNfcError(null);
 
     try {
-      const res = await writeTicketNfcAction({
+      const effectiveMode: NfcMode =
+        nfcMode !== "none" ? nfcMode : nfcAvailable ? "server" : "none";
+      const res = await writeTicketWithNfcFallback({
         tokenId: ticket.tokenId,
         walletAddress: ticket.owner,
+        mode: effectiveMode,
       });
       if (res.success) {
         setNfcSuccess(res.message || "Tiket berhasil ditulis ke tag NFC");

@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import TicketCard, { TicketData, EventData } from "./TicketCard";
-import { getNfcStatusAction } from "./actions";
+import type { NfcMode } from "@/lib/nfc-bridge";
+import { detectNfcMode } from "@/lib/nfc-client";
 import Link from "next/link";
 import { Ticket, PlusCircle, CheckCircle2, Lock, ArrowUpRight } from "lucide-react";
 
@@ -16,13 +17,13 @@ export default function TicketListClient({
   events,
 }: TicketListClientProps) {
   const [filter, setFilter] = useState<"ALL" | "ACTIVE" | "USED">("ALL");
-  const [nfcAvailable, setNfcAvailable] = useState(false);
+  const [nfcMode, setNfcMode] = useState<NfcMode>("none");
 
   useEffect(() => {
     let active = true;
-    getNfcStatusAction()
-      .then((status) => {
-        if (active) setNfcAvailable(status.available);
+    detectNfcMode()
+      .then(({ mode }) => {
+        if (active) setNfcMode(mode);
       })
       .catch(() => {});
     return () => {
@@ -154,7 +155,8 @@ export default function TicketListClient({
               key={ticket.tokenId}
               ticket={ticket}
               events={events}
-              nfcAvailable={nfcAvailable}
+              nfcAvailable={nfcMode !== "none"}
+              nfcMode={nfcMode}
             />
           ))}
         </div>

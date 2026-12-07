@@ -149,3 +149,68 @@ export async function readTicketNfcAction(): Promise<{
     };
   }
 }
+
+export async function verifyNfcTagPayloadAction(payload: {
+  tagUid: string;
+  rawText: string;
+}): Promise<{
+  success: boolean;
+  message?: string;
+  tokenId?: number;
+  walletAddress?: string;
+  tagUid?: string;
+  nfcProof?: string;
+  eventName?: string;
+  categoryName?: string;
+}> {
+  try {
+    const session = await getSession();
+    if (!session?.userId || session.role !== "ORGANIZER") {
+      return {
+        success: false,
+        message:
+          "Akses ditolak: hanya organizer yang boleh memverifikasi tag NFC di gerbang.",
+      };
+    }
+
+    const response = await backendFetch("/api/tickets/nfc/verify-tag", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        tagUid: payload.tagUid,
+        rawText: payload.rawText,
+      }),
+      cache: "no-store",
+    });
+
+    const data = await response.json();
+    if (!response.ok || data?.success === false) {
+      return {
+        success: false,
+        message: data?.message || "Gagal memverifikasi payload tag NFC.",
+      };
+    }
+
+    return {
+      success: true,
+      tokenId:
+        data.tokenId !== undefined ? Number(data.tokenId) : undefined,
+      walletAddress: data.walletAddress,
+      tagUid: data.tagUid,
+      nfcProof: data.nfcProof,
+      eventName: data.eventName,
+      categoryName: data.categoryName,
+    };
+  } catch (error: unknown) {
+    console.error("[VERIFY NFC TAG PAYLOAD ERROR]:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Koneksi ke backend verifikasi NFC gagal.",
+    };
+  }
+}

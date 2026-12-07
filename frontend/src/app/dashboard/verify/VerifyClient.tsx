@@ -6,12 +6,15 @@ import type { Html5Qrcode } from "html5-qrcode";
 import {
   verifyDualScanAction,
   readTicketNfcAction,
+  verifyNfcTagPayloadAction,
   DualScanState,
 } from "./actions";
 import {
-  getNfcStatusAction,
-  writeTicketNfcAction,
-} from "../tickets/actions";
+  readLocalNfcBridge,
+  type NfcMode,
+  type NfcStatus,
+} from "@/lib/nfc-bridge";
+import { detectNfcMode, writeTicketWithNfcFallback } from "@/lib/nfc-client";
 import KtpOcrScanner from "./KtpOcrScanner";
 import { warmupKtpOcrWorker } from "@/lib/ktp-ocr";
 import { formatTicketId } from "@/lib/utils";
@@ -200,11 +203,13 @@ export default function VerifyClient() {
   const [activeTab, setActiveTab] = useState<"camera" | "nfc" | "manual">(
     "camera",
   );
-  const [nfcStatus, setNfcStatus] = useState<{
-    available: boolean;
-    readers: string[];
-    activeCardUid: string | null;
-  }>({ available: false, readers: [], activeCardUid: null });
+  const [nfcStatus, setNfcStatus] = useState<NfcStatus>({
+    available: false,
+    readers: [],
+    activeCardUid: null,
+  });
+  const [nfcMode, setNfcMode] = useState<NfcMode>("none");
+  const [isCheckingNfc, setIsCheckingNfc] = useState<boolean>(false);
   const [isReadingNfc, setIsReadingNfc] = useState<boolean>(false);
   const [nfcReadError, setNfcReadError] = useState<string | null>(null);
   const [isWritingManualNfc, setIsWritingManualNfc] = useState<boolean>(false);
@@ -258,11 +263,28 @@ export default function VerifyClient() {
     void warmupKtpOcrWorker();
   }, []);
 
+  const refreshNfcStatus = useCallback(async () => {
+    setIsCheckingNfc(true);
+    try {
+      const { mode, status } = await detectNfcMode();
+      setNfcMode(mode);
+      setNfcStatus(status);
+    } catch {
+      setNfcMode("none");
+      setNfcStatus({ available: false, readers: [], activeCardUid: null });
+    } finally {
+      setIsCheckingNfc(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
-    getNfcStatusAction()
-      .then((status) => {
-        if (active) setNfcStatus(status);
+    detectNfcMode()
+      .then(({ mode, status }) => {
+        if (active) {
+          setNfcMode(mode);
+          setNfcStatus(status);
+        }
       })
       .catch(() => {});
     return () => {
@@ -532,7 +554,16 @@ export default function VerifyClient() {
     setScanError(null);
 
     try {
-      const res = await readTicketNfcAction();
+      const res =
+        nfcMode === "bridge"
+          ? await (async () => {
+              const bridgeRead = await readLocalNfcBridge();
+              return verifyNfcTagPayloadAction({
+                tagUid: bridgeRead.tagUid,
+                rawText: bridgeRead.rawText,
+              });
+            })()
+          : await readTicketNfcAction();
       if (res.success && res.tokenId) {
         setScannedData({
           tokenId: res.tokenId,
@@ -562,7 +593,7 @@ export default function VerifyClient() {
     } finally {
       setIsReadingNfc(false);
     }
-  }, [isReadingNfc]);
+  }, [isReadingNfc, nfcMode]);
 
   useEffect(() => {
     if (activeTab !== "nfc") {
@@ -589,7 +620,10 @@ export default function VerifyClient() {
     setManualNfcFeedback(null);
 
     try {
-      const res = await writeTicketNfcAction({ tokenId: tokenIdNum });
+      const res = await writeTicketWithNfcFallback({
+        tokenId: tokenIdNum,
+        mode: nfcMode,
+      });
       setManualNfcFeedback({
         success: res.success,
         message: res.message,
@@ -869,28 +903,44 @@ export default function VerifyClient() {
                   <p className="text-[11px] text-[#736E65]">
                     {nfcStatus.available
                       ? "Tempelkan kartu atau gelang NFC pengunjung ke permukaan reader."
-                      : "Hubungkan perangkat reader ACS ACR122 melalui USB, lalu muat ulang halaman."}
+                      : "Hubungkan perangkat reader ACS ACR122 melalui USB. Jika web dibuka dari VPS, jalankan npm run nfc:bridge di laptop yang terhubung ke ACS ACR122."}
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleReadNfc}
-                  disabled={!nfcStatus.available || isReadingNfc}
-                  className="px-4 py-2.5 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  {isReadingNfc ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Menunggu tap kartu NFC...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Nfc className="w-4 h-4" />
-                      <span>Tunggu Tap Kartu NFC</span>
-                    </>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleReadNfc}
+                    disabled={!nfcStatus.available || isReadingNfc}
+                    className="px-4 py-2.5 rounded-xl bg-[#D94520] hover:bg-[#BF3B19] text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isReadingNfc ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Menunggu tap kartu NFC...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Nfc className="w-4 h-4" />
+                        <span>Tunggu Tap Kartu NFC</span>
+                      </>
+                    )}
+                  </button>
+
+                  {!nfcStatus.available && (
+                    <button
+                      type="button"
+                      onClick={() => void refreshNfcStatus()}
+                      disabled={isCheckingNfc}
+                      className="px-3.5 py-2.5 rounded-xl bg-white border border-black/[0.08] hover:bg-stone-50 text-[#171717] text-xs font-semibold transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${isCheckingNfc ? "animate-spin" : ""}`}
+                      />
+                      <span>Cek ulang reader</span>
+                    </button>
                   )}
-                </button>
+                </div>
 
                 {nfcReadError && (
                   <div className="w-full p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 text-left">

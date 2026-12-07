@@ -2671,4 +2671,96 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
     ).rejects.toThrow(BadRequestException);
     expect(writeContractMock).not.toHaveBeenCalled();
   });
+
+  it('prepareNfcWrite validates ownership and returns signed rawText for normalized tagUid', async () => {
+    const result = await service.prepareNfcWrite(7, {
+      tagUid: '04:a1:b2:c3:d4:e5:f6',
+      walletAddress: ownerWallet,
+    });
+
+    expect(result).toEqual({
+      rawText: buildNfcTagText({
+        tokenId: 7,
+        ownerWallet,
+        tagUid: activeTagUid,
+        secret: nfcSecret,
+      }),
+      tagUid: activeTagUid,
+      ownerWallet,
+    });
+  });
+
+  it('prepareNfcWrite throws ForbiddenException for non-owner and rejects invalid tagUid', async () => {
+    await expect(
+      service.prepareNfcWrite(7, {
+        tagUid: '   ',
+        walletAddress: ownerWallet,
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.prepareNfcWrite(7, {
+        tagUid: activeTagUid,
+        walletAddress: otherWallet,
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('confirmNfcWrite updates nfcTagUid in ticket_cache for authorized actor', async () => {
+    const newUid = '04:11:22:33:44:55:66';
+    const result = await service.confirmNfcWrite(7, {
+      tagUid: newUid,
+      walletAddress: ownerWallet,
+    });
+
+    expect(result).toEqual({
+      success: true,
+      tokenId: 7,
+      tagUid: '04112233445566',
+      ownerWallet,
+    });
+    expect(ticketCacheRepository.update).toHaveBeenCalledWith(
+      { tokenId: 7 },
+      expect.objectContaining({
+        nfcTagUid: '04112233445566',
+      }),
+    );
+  });
+
+  it('verifyNfcTagPayload verifies rawText + tagUid and returns ticket payload', async () => {
+    const rawText = buildNfcTagText({
+      tokenId: 7,
+      ownerWallet,
+      tagUid: activeTagUid,
+      secret: nfcSecret,
+    });
+
+    const result = await service.verifyNfcTagPayload({
+      tagUid: '04:a1:b2:c3:d4:e5:f6',
+      rawText,
+    });
+
+    expect(result).toEqual({
+      tokenId: 7,
+      walletAddress: ownerWallet,
+      tagUid: activeTagUid,
+      nfcProof: computeNfcProof({
+        tokenId: 7,
+        ownerWallet,
+        tagUid: activeTagUid,
+        secret: nfcSecret,
+      }),
+      eventName: 'Soundfest 2027',
+      categoryName: 'VIP',
+    });
+  });
+
+  it('verifyNfcTagPayload rejects invalid signature or mismatched tagUid', async () => {
+    await expect(
+      service.verifyNfcTagPayload({
+        tagUid: activeTagUid,
+        rawText: 'NFTIX1|7|0x1111111111111111111111111111111111111111|0000000000000000',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

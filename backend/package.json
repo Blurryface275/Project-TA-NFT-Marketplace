@@ -23,7 +23,8 @@
     "db:fresh": "ts-node src/database/seeds/seed.ts --fresh",
     "db:sync-onchain": "ts-node src/database/seeds/sync-onchain.ts",
     "db:sync-identities": "ts-node src/database/seeds/sync-onchain.ts --identities-only",
-    "deploy:contract": "ts-node src/database/seeds/deploy-contract.ts"
+    "deploy:contract": "ts-node src/database/seeds/deploy-contract.ts",
+    "nfc:bridge": "ts-node src/nfc/nfc-bridge.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.3.2",

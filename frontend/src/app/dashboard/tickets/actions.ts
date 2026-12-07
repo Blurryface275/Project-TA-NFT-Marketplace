@@ -307,3 +307,116 @@ export async function writeTicketNfcAction(payload: {
     };
   }
 }
+
+export async function prepareTicketNfcWriteAction(payload: {
+  tokenId: number;
+  tagUid: string;
+  walletAddress?: string;
+}): Promise<{
+  success: boolean;
+  message?: string;
+  rawText?: string;
+  tagUid?: string;
+  ownerWallet?: string;
+}> {
+  const session = await getSession();
+  if (!session?.userId) {
+    return { success: false, message: "Sesi login berakhir." };
+  }
+
+  try {
+    const response = await backendFetch(
+      `/api/tickets/${payload.tokenId}/nfc-prepare-write`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tagUid: payload.tagUid,
+          walletAddress: payload.walletAddress,
+          organizerUserId:
+            session.role === "ORGANIZER" ? Number(session.userId) : undefined,
+        }),
+        cache: "no-store",
+      },
+    );
+
+    const data = await response.json();
+    if (!response.ok || data?.success === false) {
+      return {
+        success: false,
+        message: data?.message || "Gagal menyiapkan payload NFC.",
+      };
+    }
+
+    return {
+      success: true,
+      rawText: data.rawText,
+      tagUid: data.tagUid,
+      ownerWallet: data.ownerWallet,
+    };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Gagal menyiapkan payload NFC.",
+    };
+  }
+}
+
+export async function confirmTicketNfcWriteAction(payload: {
+  tokenId: number;
+  tagUid: string;
+  walletAddress?: string;
+}): Promise<{
+  success: boolean;
+  message: string;
+  tagUid?: string;
+}> {
+  const session = await getSession();
+  if (!session?.userId) {
+    return { success: false, message: "Sesi login berakhir." };
+  }
+
+  try {
+    const response = await backendFetch(
+      `/api/tickets/${payload.tokenId}/nfc-confirm-write`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tagUid: payload.tagUid,
+          walletAddress: payload.walletAddress,
+          organizerUserId:
+            session.role === "ORGANIZER" ? Number(session.userId) : undefined,
+        }),
+        cache: "no-store",
+      },
+    );
+
+    const data = await response.json();
+    if (!response.ok || data?.success === false) {
+      return {
+        success: false,
+        message: data?.message || "Gagal mengonfirmasi penulisan tag NFC.",
+      };
+    }
+
+    return {
+      success: true,
+      message: "Tiket berhasil ditulis ke kartu/gelang NFC!",
+      tagUid: data.tagUid,
+    };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal mengonfirmasi penulisan tag NFC.",
+    };
+  }
+}
