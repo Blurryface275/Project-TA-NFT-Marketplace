@@ -21,6 +21,7 @@ describe('TicketsController', () => {
     prepareNfcWrite: jest.Mock;
     confirmNfcWrite: jest.Mock;
     verifyNfcTagPayload: jest.Mock;
+    provisionNfcHce: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -37,6 +38,7 @@ describe('TicketsController', () => {
       prepareNfcWrite: jest.fn(),
       confirmNfcWrite: jest.fn(),
       verifyNfcTagPayload: jest.fn(),
+      provisionNfcHce: jest.fn(),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -267,6 +269,27 @@ describe('TicketsController', () => {
       expect(mockTicketsService.verifyNfcTagPayload).toHaveBeenCalledWith({
         tagUid: '04AABBCC',
         rawText: 'NFTIX1|7|0x1234567890abcdef1234567890abcdef12345678|abcd1234abcd1234',
+      });
+    });
+
+    it('POST /api/tickets/:tokenId/nfc-hce-provision delegates to provisionNfcHce', async () => {
+      const result = {
+        tokenId: 7,
+        hceTagId: 'HCE0123456789ABCDEF',
+        rawText: 'NFTIXH1|7|0x1234567890abcdef1234567890abcdef12345678|HCE0123456789ABCDEF|abcd1234abcd1234',
+        deepLinkUrl: 'nftix://nfc/import?payload=NFTIXH1%7C7',
+      };
+      mockTicketsService.provisionNfcHce.mockResolvedValue(result);
+
+      const res = await request(app.getHttpServer())
+        .post('/api/tickets/7/nfc-hce-provision')
+        .set('x-internal-key', 'test-internal-api-key')
+        .send({ walletAddress: '0x1234567890abcdef1234567890abcdef12345678' })
+        .expect(201);
+
+      expect(res.body).toEqual(result);
+      expect(mockTicketsService.provisionNfcHce).toHaveBeenCalledWith(7, {
+        walletAddress: '0x1234567890abcdef1234567890abcdef12345678',
       });
     });
   });

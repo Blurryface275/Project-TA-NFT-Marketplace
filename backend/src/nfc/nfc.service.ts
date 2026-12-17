@@ -6,6 +6,8 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import {
+  NFC_HCE_AID,
+  NFC_HCE_PAYLOAD_PREFIX,
   decodeLengthPrefixedNfcBuffer,
   encodeLengthPrefixedNfcBuffer,
   normalizeTagUid,
@@ -28,6 +30,7 @@ export interface NfcReaderLike {
     keyType: number,
     key: string | Buffer,
   ): Promise<void>;
+  transmit?(data: Buffer, maxResponseLength: number): Promise<Buffer>;
 }
 
 interface NfcInstanceLike {
@@ -238,10 +241,59 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  async tryReadHcePayload(
+    reader: NfcReaderLike,
+  ): Promise<{ tagUid: string; rawText: string } | null> {
+    if (typeof reader.transmit !== 'function') {
+      return null;
+    }
+
+    const selectApdu = Buffer.from(`00A4040008${NFC_HCE_AID}00`, 'hex');
+    try {
+      const response = await reader.transmit(selectApdu, 256);
+      if (!response || response.length < 2) {
+        return null;
+      }
+
+      const sw1 = response[response.length - 2];
+      const sw2 = response[response.length - 1];
+      if (sw1 !== 0x90 || sw2 !== 0x00) {
+        return null;
+      }
+
+      const rawText = response.subarray(0, response.length - 2).toString('utf8');
+      if (!rawText.startsWith(`${NFC_HCE_PAYLOAD_PREFIX}|`)) {
+        return null;
+      }
+
+      const parts = rawText.split('|');
+      const hceTagId = parts[3];
+      if (!hceTagId || !/^HCE[0-9A-F]{16}$/i.test(hceTagId)) {
+        return null;
+      }
+
+      return {
+        tagUid: normalizeTagUid(hceTagId),
+        rawText,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async readTicketTag(
     timeoutMs = 15000,
   ): Promise<{ tagUid: string; rawText: string; readerName: string }> {
     const tap = await this.getTargetTap(timeoutMs);
+    const hceResult = await this.tryReadHcePayload(tap.reader);
+    if (hceResult) {
+      return {
+        tagUid: hceResult.tagUid,
+        rawText: hceResult.rawText,
+        readerName: tap.readerName,
+      };
+    }
+
     if (!tap.uid) {
       throw new BadRequestException('UID kartu NFC tidak terbaca.');
     }

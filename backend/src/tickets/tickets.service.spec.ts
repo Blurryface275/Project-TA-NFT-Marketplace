@@ -11,7 +11,7 @@ import { TicketCategory } from '../events/entities/ticket-category.entity';
 import { MailService } from '../auth/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NfcService } from '../nfc/nfc.service';
-import { buildNfcTagText, computeNfcProof } from '../nfc/nfc-payload';
+import { buildNfcTagText, computeNfcHceProof, computeNfcProof } from '../nfc/nfc-payload';
 import { Order, OrderStatus } from './entities/order.entity';
 import { ResaleListing, ResaleStatus } from './entities/resale-listing.entity';
 import { TicketCache } from './entities/ticket-cache.entity';
@@ -330,6 +330,7 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
         id: '1',
         eventsId: 'EVT-1',
         price: 120000,
+        event: { onChainEventId: '1' },
       },
     } as unknown as Order;
 
@@ -384,20 +385,168 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
       amount: 1,
       midtransTransactionId: null,
       customer: { walletAddress: `0x${'a'.repeat(40)}`, user: {} },
-      ticketCategory: { id: '1', eventsId: 3, price: 100000 },
+      ticketCategory: { id: '1', eventsId: 3, price: 100000, event: { onChainEventId: '42' } },
     } as unknown as Order;
 
     const result = await service.processPaidOrder(order, 'TRX-OK-1');
 
     expect(mintSpy).toHaveBeenCalledTimes(1);
+    // Kontrak memakai on_chain_event_id (42), MySQL tetap memakai events.id (3)
+    expect(mintSpy.mock.calls[0][0].eventId).toBe(42);
     expect(ticketCacheRepository.save).toHaveBeenCalledWith(
-      expect.objectContaining({ tokenId: 7, ordersId: 'ORDER-OK-1' }),
+      expect.objectContaining({ tokenId: 7, ordersId: 'ORDER-OK-1', eventsId: 3 }),
     );
     expect(orderRepository.update).toHaveBeenLastCalledWith(
-      { id: 'ORDER-OK-1' },
+      { id: 'ORDER-OK-1', status: OrderStatus.MINTING },
       { status: OrderStatus.PAID, txHash: '0xabc' },
     );
     expect(result.status).toBe('success');
+  });
+
+  describe('payment status check against Midtrans (webhook did not arrive)', () => {
+    const makeOrder = (ageMinutes: number) =>
+      ({
+        id: 'ORDER-CHECK-1',
+        status: OrderStatus.PENDING,
+        createdAt: new Date(Date.now() - ageMinutes * 60 * 1000),
+      }) as unknown as Order;
+    const midtransSays = (body: object) =>
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue({ ok: true, json: async () => body } as Response);
+
+    beforeEach(() => {
+      orderRepository.update.mockResolvedValue({ affected: 1 });
+    });
+
+    it('mints when Midtrans says the order is settled', async () => {
+      midtransSays({ transaction_status: 'settlement', transaction_id: 'TRX-1' });
+      const paidSpy = jest
+        .spyOn(service, 'processPaidOrder')
+        .mockResolvedValue({ status: 'success' } as any);
+      const order = makeOrder(1);
+      await service.reconcileMidtransOrder(order);
+      expect(paidSpy).toHaveBeenCalledWith(order, 'TRX-1');
+    });
+
+    it('cancels an expired unpaid order without promising a refund', async () => {
+      midtransSays({ transaction_status: 'expire', transaction_id: 'TRX-1' });
+      orderRepository.findOne.mockResolvedValue(makeOrder(11));
+      orderRepository.update.mockImplementation(async (_where, patch) => {
+        orderRepository.findOne.mockResolvedValue({ ...makeOrder(11), ...patch });
+        return { affected: 1 };
+      });
+      const result = await service.getOrderStatus('ORDER-CHECK-1');
+      expect(result.status).toBe(OrderStatus.CANCELLED);
+      expect((result as any).message).toContain('Tidak ada dana');
+    });
+
+    it('cancels an order whose payment method was never chosen, only after the reservation ends', async () => {
+      midtransSays({ status_code: '404' });
+      const fresh = makeOrder(11);
+      await service.reconcileMidtransOrder(fresh);
+      expect(fresh.status).toBe(OrderStatus.PENDING);
+
+      const old = makeOrder(13);
+      await service.reconcileMidtransOrder(old);
+      expect(old.status).toBe(OrderStatus.CANCELLED);
+    });
+
+    it('does not overwrite an order that was paid in the meantime', async () => {
+      midtransSays({ transaction_status: 'expire' });
+      orderRepository.update.mockResolvedValue({ affected: 0 });
+      const order = makeOrder(11);
+      await service.reconcileMidtransOrder(order);
+      expect(order.status).toBe(OrderStatus.PENDING);
+      expect(orderRepository.update).toHaveBeenCalledWith(
+        { id: order.id, status: OrderStatus.PENDING },
+        expect.anything(),
+      );
+      expect(orderRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('reports an expired resale payment as cancelled, also on the next check', async () => {
+      midtransSays({ transaction_status: 'expire', gross_amount: '107500.00' });
+      const listing: any = {
+        id: 1,
+        status: ResaleStatus.LOCKED,
+        ticketCacheTokenId: 77,
+        buyerWallet: `0x${'a'.repeat(40)}`,
+        buyerMidtransTransactionId: 'RESALE-77-1',
+        lockedPrice: 100000,
+        adminFee: 7500,
+      };
+      resaleListingRepository.findOne.mockImplementation(async ({ where }) =>
+        where.id || listing.buyerMidtransTransactionId ? listing : null,
+      );
+      expect((await service.getOrderStatus('RESALE-77-1')).status).toBe('cancelled');
+      expect(listing.status).toBe(ResaleStatus.ACTIVE);
+      expect((await service.getOrderStatus('RESALE-77-1')).status).toBe('cancelled');
+    });
+  });
+
+  describe('mint tx already sent', () => {
+    const makeOrder = () =>
+      ({
+        id: 'ORDER-SENT-1',
+        status: OrderStatus.PENDING,
+        totalPrice: 107500,
+        adminFee: 7500,
+        customer: { walletAddress: `0x${'a'.repeat(40)}`, user: {} },
+        ticketCategory: { id: '1', eventsId: 3, price: 100000, event: { onChainEventId: '42' } },
+      }) as unknown as Order;
+    let refundSpy: jest.SpyInstance;
+    const setReceipt = (getTransactionReceipt: jest.Mock) => {
+      (service as any).publicClient = { getTransactionReceipt };
+    };
+
+    beforeEach(() => {
+      jest.spyOn(console, 'log').mockImplementation(() => {});
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      orderRepository.update.mockResolvedValue({ affected: 1 });
+      refundSpy = jest
+        .spyOn(service as any, 'refundMidtransTransaction')
+        .mockResolvedValue({ refunded: true, detail: '' });
+      jest
+        .spyOn(service as any, 'readMintReceipt')
+        .mockReturnValue({ txHash: '0xabc', tokenId: 7, seatNumber: 1 });
+      jest.spyOn(service, 'mintTicket').mockImplementation(async (_dto, onTxSent) => {
+        await onTxSent?.('0xabc');
+        throw new Error('receipt timeout');
+      });
+    });
+
+    it('finalizes instead of refunding when the chain says success', async () => {
+      setReceipt(jest.fn().mockResolvedValue({ status: 'success', logs: [] }));
+      const order = makeOrder();
+      expect((await service.processPaidOrder(order)).status).toBe('success');
+      expect(order.status).toBe(OrderStatus.PAID);
+      expect(refundSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps MINTING without refund when MySQL cannot store the minted ticket', async () => {
+      setReceipt(jest.fn().mockResolvedValue({ status: 'success', logs: [] }));
+      ticketCacheRepository.save.mockRejectedValue(new Error('db down'));
+      const order = makeOrder();
+      expect((await service.processPaidOrder(order)).status).toBe('pending_confirmation');
+      expect(order.status).toBe(OrderStatus.MINTING);
+      expect(refundSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps MINTING without refund when the receipt is still unknown', async () => {
+      setReceipt(jest.fn().mockRejectedValue(new Error('not found')));
+      const order = makeOrder();
+      expect((await service.processPaidOrder(order)).status).toBe('pending_confirmation');
+      expect(order.status).toBe(OrderStatus.MINTING);
+      expect(refundSpy).not.toHaveBeenCalled();
+    });
+
+    it('refunds when the chain says reverted', async () => {
+      setReceipt(jest.fn().mockResolvedValue({ status: 'reverted', logs: [] }));
+      const order = makeOrder();
+      expect((await service.processPaidOrder(order)).status).toBe('refunded');
+      expect(refundSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('emails a purchase receipt to the buyer after the order is PAID', async () => {
@@ -423,7 +572,7 @@ describe('TicketsService - Midtrans webhook & idempotency', () => {
         adminFee: 7500,
         midtransTransactionId: null,
         customer: { walletAddress: `0x${'a'.repeat(40)}`, user: {} },
-        ticketCategory: { id: '1', eventsId: 3, price: 100000 },
+        ticketCategory: { id: '1', eventsId: 3, price: 100000, event: { onChainEventId: '42' } },
       } as unknown as Order,
       'TRX-OK-2',
     );
@@ -494,6 +643,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
   let waitForTransactionReceiptMock: jest.Mock;
   let queryBuilderExecuteMock: jest.Mock;
   let orderManagerQuery: jest.Mock;
+  let resaleListingRepository: { findOne: jest.Mock };
 
   const organizerUserId = 99;
   const ownerWallet = '0xAbCdEf0123456789AbCdEf0123456789AbCdEf01';
@@ -564,6 +714,9 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
 
   beforeEach(async () => {
     queryBuilderExecuteMock = jest.fn().mockResolvedValue({ affected: 1 });
+    resaleListingRepository = {
+      findOne: jest.fn().mockResolvedValue(null),
+    };
     // organizer users_id 99 -> organizers.id 5, dan event milik organizer 5
     orderManagerQuery = jest.fn(async (sql: string) =>
       sql.includes('FROM organizers') ? [{ id: 5 }] : [{ id: 1, organizers_id: 5 }],
@@ -625,7 +778,7 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
         },
         {
           provide: getRepositoryToken(ResaleListing),
-          useValue: {},
+          useValue: resaleListingRepository,
         },
         {
           provide: getRepositoryToken(Customer),
@@ -914,6 +1067,23 @@ describe('TicketsService - verifyDualScanGate WebAuthn verification', () => {
     ).rejects.toThrow(BadRequestException);
 
     expect(ticketCacheRepository.createQueryBuilder).not.toHaveBeenCalled();
+  });
+
+  it('rejects gate check-in while the ticket is listed for resale', async () => {
+    resaleListingRepository.findOne.mockResolvedValue({ id: 'L1', status: ResaleStatus.ACTIVE });
+
+    await expect(
+      service.verifyDualScanGate({
+        tokenId: 7,
+        walletAddress: '',
+        signedAt: new Date().toISOString(),
+        signature: '0xmanual',
+        nik: validNik,
+        organizerUserId,
+      }),
+    ).rejects.toThrow('sedang dijual di pasar resale');
+    expect(queryBuilderExecuteMock).not.toHaveBeenCalled();
+    expect(writeContractMock).not.toHaveBeenCalled();
   });
 
   it('allows valid 0xmanual mode when walletAddress is empty and NIK matches', async () => {
@@ -1353,6 +1523,33 @@ describe('TicketsService - getUserTickets categoryId & relations', () => {
     service = module.get<TicketsService>(TicketsService);
   });
 
+  it('finalizes a TRANSFERRING resale whose NFT already reached the buyer', async () => {
+    const buyer = `0x${'b'.repeat(40)}`;
+    const listing = {
+      id: 'L1',
+      status: ResaleStatus.TRANSFERRING,
+      ticketCacheTokenId: 7,
+      buyerWallet: buyer,
+      sellerWallet: `0x${'c'.repeat(40)}`,
+      lockedPrice: 100000,
+      buyerMidtransTransactionId: 'RESALE-7-1',
+    };
+    resaleListingRepository.find.mockImplementation(async ({ where }) =>
+      where.status === ResaleStatus.TRANSFERRING ? [listing] : [],
+    );
+    const save = jest.fn();
+    const update = jest.fn();
+    Object.assign(resaleListingRepository, { findOne: jest.fn().mockResolvedValue(listing), save });
+    Object.assign(ticketCacheRepository, { update, findOne: jest.fn().mockResolvedValue(null) });
+    ticketCacheRepository.find.mockResolvedValue([]);
+    jest.spyOn(service, 'getTicket').mockResolvedValue({ owner: buyer } as any);
+
+    await service.getUserTickets(buyer);
+
+    expect(update).toHaveBeenCalledWith({ tokenId: 7 }, expect.objectContaining({ ownerWallet: buyer }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ status: ResaleStatus.SOLD }));
+  });
+
   it('loads order and event.ticketCategories relations and returns persisted categoryId instead of hardcoded 1', async () => {
     const wallet = '0xAbCdEf0123456789AbCdEf0123456789AbCdEf01';
     ticketCacheRepository.find.mockResolvedValue([
@@ -1679,6 +1876,16 @@ describe('TicketsService - primary 1-ticket limit & quota concurrency', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('rejects purchase once the event has started', async () => {
+    const event = await eventsService.findOne();
+    eventsService.findOne.mockResolvedValue({ ...event, startDate: new Date(Date.now() - 1000) });
+
+    await expect(
+      service.createSnapTransaction({ eventId: 100, categoryId: 1, walletAddress: buyerA } as any),
+    ).rejects.toThrow('Event sudah dimulai');
+    expect(ordersState).toHaveLength(0);
+  });
+
   it('enforces 1 ticket per wallet per event across ticket_cache, active orders, and LOCKED resale listings, while allowing repurchase after selling via resale', async () => {
     const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
@@ -1738,7 +1945,7 @@ describe('TicketsService - primary 1-ticket limit & quota concurrency', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('marks order FAILED and releases quota when Midtrans Snap fails after commit', async () => {
+  it('marks order CANCELLED and releases quota when Midtrans Snap fails after commit', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: false,
       json: async () => ({ error_message: 'Midtrans down' }),
@@ -1754,7 +1961,7 @@ describe('TicketsService - primary 1-ticket limit & quota concurrency', () => {
     ).rejects.toThrow(BadRequestException);
 
     expect(ordersState).toHaveLength(1);
-    expect(ordersState[0].status).toBe(OrderStatus.FAILED);
+    expect(ordersState[0].status).toBe(OrderStatus.CANCELLED);
   });
 
   it('prevents concurrent Promise.allSettled primary buyers from exceeding quota = 1', async () => {
@@ -1827,7 +2034,7 @@ describe('TicketsService - resale sequential ticket-ID lock & concurrency', () =
     tokenId: number;
     eventsId: number;
     ownerWallet: string;
-    event: { id: number; eventName: string };
+    event: { id: number; eventName: string; startDate?: Date };
   };
   let customersState: Array<{
     id: number;
@@ -2058,6 +2265,62 @@ describe('TicketsService - resale sequential ticket-ID lock & concurrency', () =
       service.createResaleSnapTransaction('LISTING-1', buyer1),
     ).rejects.toThrow(BadRequestException);
     expect(listingState.status).toBe(ResaleStatus.ACTIVE);
+  });
+
+  it('rejects resale purchase once the event has started', async () => {
+    ticketState.event.startDate = new Date(Date.now() - 1000);
+
+    await expect(
+      service.createResaleSnapTransaction('LISTING-1', buyer1),
+    ).rejects.toThrow('Event sudah dimulai');
+    expect(listingState.status).toBe(ResaleStatus.ACTIVE);
+  });
+
+  describe('executeResale tx sent but waiting for the receipt fails', () => {
+    let refundSpy: jest.SpyInstance;
+    const run = () =>
+      service.handleResaleWebhook('RESALE-77-1-a', 'settlement', 'accept', 'TRX-1', 210000);
+    const setChain = (owner: string, getTransactionReceipt: jest.Mock) => {
+      jest.spyOn(service, 'getTicket').mockResolvedValue({ owner } as any);
+      (service as any).publicClient.getTransactionReceipt = getTransactionReceipt;
+    };
+
+    beforeEach(() => {
+      Object.assign(listingState, {
+        status: ResaleStatus.LOCKED,
+        lockedUntil: new Date(Date.now() + 300_000),
+        buyerWallet: buyer1,
+        adminFee: 10000,
+        buyerMidtransTransactionId: 'RESALE-77-1-a',
+      });
+      writeContractMock.mockResolvedValue('0xhash');
+      waitForTransactionReceiptMock.mockRejectedValue(new Error('receipt timeout'));
+      refundSpy = jest
+        .spyOn(service as any, 'refundMidtransTransaction')
+        .mockResolvedValue({ refunded: true, detail: '' });
+    });
+
+    it('marks SOLD without refund or resend when the buyer already owns the NFT', async () => {
+      setChain(buyer1, jest.fn());
+      expect((await run()).status).toBe('success');
+      expect(writeContractMock).toHaveBeenCalledTimes(1);
+      expect(refundSpy).not.toHaveBeenCalled();
+      expect(listingState.status).toBe(ResaleStatus.SOLD);
+    });
+
+    it('stays TRANSFERRING without refund when the result is unknown', async () => {
+      setChain(sellerWallet, jest.fn().mockRejectedValue(new Error('not found')));
+      expect((await run()).status).toBe('pending_confirmation');
+      expect(refundSpy).not.toHaveBeenCalled();
+      expect(listingState.status).toBe(ResaleStatus.TRANSFERRING);
+    });
+
+    it('refunds and reactivates the listing when the tx reverted', async () => {
+      setChain(sellerWallet, jest.fn().mockResolvedValue({ status: 'reverted' }));
+      await run();
+      expect(refundSpy).toHaveBeenCalledTimes(1);
+      expect(listingState.status).toBe(ResaleStatus.ACTIVE);
+    });
   });
 
   it('serializes concurrent Promise.allSettled createResaleSnapTransaction on same tokenId so buyer1 locks cleanly and buyer2 never overwrites', async () => {
@@ -2368,6 +2631,7 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
   let waitForTransactionReceiptMock: jest.Mock;
   let queryBuilderExecuteMock: jest.Mock;
   let orderManagerQuery: jest.Mock;
+  let resaleListingRepository: { findOne: jest.Mock };
 
   const organizerUserId = 99;
   const ownerWallet = '0xAbCdEf0123456789AbCdEf0123456789AbCdEf01';
@@ -2380,6 +2644,9 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
 
   beforeEach(async () => {
     queryBuilderExecuteMock = jest.fn().mockResolvedValue({ affected: 1 });
+    resaleListingRepository = {
+      findOne: jest.fn().mockResolvedValue(null),
+    };
     orderManagerQuery = jest.fn(async (sql: string) =>
       sql.includes('FROM organizers')
         ? [{ id: 5 }]
@@ -2453,7 +2720,10 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
           provide: getRepositoryToken(TicketCache),
           useValue: ticketCacheRepository,
         },
-        { provide: getRepositoryToken(ResaleListing), useValue: {} },
+        {
+          provide: getRepositoryToken(ResaleListing),
+          useValue: resaleListingRepository,
+        },
         {
           provide: getRepositoryToken(Customer),
           useValue: customerRepository,
@@ -2773,5 +3043,94 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
         rawText: 'NFTIX1|7|0x1111111111111111111111111111111111111111|0000000000000000',
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('provisionNfcHce updates nfcTagUid to HCE... and returns deepLinkUrl', async () => {
+    const result = await service.provisionNfcHce(7, {
+      walletAddress: ownerWallet,
+    });
+
+    expect(result.tokenId).toBe(7);
+    expect(result.hceTagId).toMatch(/^HCE[0-9A-F]{16}$/);
+    expect(result.rawText).toContain(`NFTIXH1|7|${ownerWallet.toLowerCase()}|${result.hceTagId}|`);
+    expect(result.deepLinkUrl).toBe(
+      `nftix://nfc/import?payload=${encodeURIComponent(result.rawText)}`,
+    );
+    expect(ticketCacheRepository.update).toHaveBeenCalledWith(
+      { tokenId: 7 },
+      expect.objectContaining({
+        nfcTagUid: result.hceTagId,
+      }),
+    );
+  });
+
+  it('provisionNfcHce rejects listed ticket', async () => {
+    resaleListingRepository.findOne.mockResolvedValueOnce({
+      id: 99,
+      ticketCacheTokenId: 7,
+      status: ResaleStatus.ACTIVE,
+    });
+
+    await expect(
+      service.provisionNfcHce(7, { walletAddress: ownerWallet }),
+    ).rejects.toThrow(BadRequestException);
+    expect(ticketCacheRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('verifyDualScanGate in 0xnfc mode validates HCE tagUid with computeNfcHceProof', async () => {
+    const hceTagId = 'HCE0123456789ABCDEF';
+    ticketCacheRepository.findOne.mockResolvedValue({
+      tokenId: 7,
+      eventsId: 10,
+      nfcTagUid: hceTagId,
+    });
+
+    const nfcProof = computeNfcHceProof({
+      tokenId: 7,
+      ownerWallet,
+      hceTagId,
+      secret: nfcSecret,
+    });
+
+    const res = await service.verifyDualScanGate({
+      tokenId: 7,
+      walletAddress: ownerWallet,
+      signature: '0xnfc',
+      nfcTagUid: hceTagId,
+      nfcProof,
+      nik: validNik,
+      organizerUserId,
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.verificationMethod).toBe('Tag NFC + KTP Fisik');
+    expect(writeContractMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        functionName: 'markUsed',
+        args: [7n],
+      }),
+    );
+  });
+
+  it('verifyDualScanGate in 0xnfc mode rejects tampered HCE proof', async () => {
+    const hceTagId = 'HCE0123456789ABCDEF';
+    ticketCacheRepository.findOne.mockResolvedValue({
+      tokenId: 7,
+      eventsId: 10,
+      nfcTagUid: hceTagId,
+    });
+
+    await expect(
+      service.verifyDualScanGate({
+        tokenId: 7,
+        walletAddress: ownerWallet,
+        signature: '0xnfc',
+        nfcTagUid: hceTagId,
+        nfcProof: '0000000000000000',
+        nik: validNik,
+        organizerUserId,
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(writeContractMock).not.toHaveBeenCalled();
   });
 });

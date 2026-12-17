@@ -17,6 +17,7 @@ import { MintTicketDto } from './dto/mint-ticket.dto';
 import { RedeemTicketDto } from './dto/redeem-ticket.dto';
 import { CreateSnapDto } from './dto/create-snap.dto';
 import { DualScanVerifyDto } from './dto/dual-scan-verify.dto';
+import { ProvisionNfcHceDto } from './dto/provision-nfc-hce.dto';
 
 @UseGuards(InternalApiGuard)
 @Controller('tickets')
@@ -199,6 +200,16 @@ export class TicketsController {
     @Body() body: { walletAddress?: string; organizerUserId?: number },
   ) {
     return this.ticketsService.writeTicketToNfc(tokenId, body);
+  }
+
+  // Endpoint untuk memprovision payload HCE NFC HP & mengembalikan deep link
+  // POST http://localhost:3001/api/tickets/:tokenId/nfc-hce-provision
+  @Post(':tokenId/nfc-hce-provision')
+  async provisionNfcHce(
+    @Param('tokenId', ParseIntPipe) tokenId: number,
+    @Body() body: ProvisionNfcHceDto,
+  ) {
+    return this.ticketsService.provisionNfcHce(tokenId, body);
   }
 
   // Antrean penulisan NFC otomatis (ketika HP lolos QR+NIK, laptop bridge menuliskan ke kartu NFC)

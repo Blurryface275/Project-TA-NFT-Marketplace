@@ -59,3 +59,9 @@ design/whiteboard/
 
 # Arsip dokumen lama (catatan, rencana, penjelasan lama). Disimpan lokal saja.
 unused-files/
+
+# Hasil build Android (NFC companion)
+.gradle/
+android-nfc-companion/build/
+android-nfc-companion/app/build/
+android-nfc-companion/local.properties

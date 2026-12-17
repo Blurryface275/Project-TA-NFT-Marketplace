@@ -64,7 +64,7 @@ Login cukup pakai email + password. Passkey dipakai lagi nanti waktu bikin QR ti
 8. Kontrak ngecek tanda tangan, nonce, kuota, dan `maxPerWallet`, lalu nyetak NFT ke dompet pembeli dengan `originalPrice` terkunci.
 9. Kalau sukses: order `paid`, tiket masuk `ticket_cache` lengkap dengan nomor kursi.
 10. Kalau cetak gagal: dana di-refund lewat Midtrans dan order jadi `refunded`.
-11. Kalau ga dibayar sampai lewat waktu: order `cancelled` / `failed` dan kuotanya balik lagi.
+11. Kalau ga dibayar sampai lewat waktu: order `cancelled` dan kuotanya balik lagi.
 
 ```mermaid
 sequenceDiagram

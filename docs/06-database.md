@@ -73,8 +73,8 @@ Katalog cuma nampilin event yang `ACTIVE`.
 | `pending` | Tagihan Midtrans udah dibuat, nunggu dibayar |
 | `minting` | Udah bayar, transaksi cetak lagi dikirim |
 | `paid` | Tiket udah tercetak |
-| `failed` | Pembayaran gagal, atau refund gagal dan perlu diproses manual |
-| `cancelled` | Ga dibayar sampai kedaluwarsa |
+| `failed` | Udah dibayar, tapi refund otomatis gagal dan perlu diproses manual |
+| `cancelled` | Ga dibayar: batal, ditolak, atau kedaluwarsa |
 | `refunded` | Cetak gagal setelah bayar, uangnya dikembalikan |
 
 **`resale_listings.status`**

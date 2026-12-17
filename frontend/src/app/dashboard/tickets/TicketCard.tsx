@@ -9,8 +9,8 @@ import {
   cancelResaleListingAction,
   ResaleActionState,
   checkTicketStatusAction,
+  provisionTicketNfcHceAction,
 } from "./actions";
-import type { NfcMode } from "@/lib/nfc-bridge";
 import {
   Ticket,
   QrCode,
@@ -24,6 +24,7 @@ import {
   Repeat,
   X,
   ShieldCheck,
+  Nfc,
 } from "lucide-react";
 
 export interface TicketData {
@@ -95,8 +96,6 @@ export function getCategoryMeta(categoryId: number, tokenId: number) {
 interface TicketCardProps {
   ticket: TicketData;
   events?: EventData[];
-  nfcAvailable?: boolean;
-  nfcMode?: NfcMode;
 }
 
 function getCSPRNGNonce(): number {
@@ -368,6 +367,44 @@ export default function TicketCard({
   };
 
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [isProvisioningNfc, setIsProvisioningNfc] = useState(false);
+  const [nfcHceStatus, setNfcHceStatus] = useState<{
+    success: boolean;
+    message: string;
+  } | null>(null);
+
+  const handleProvisionNfcHce = async () => {
+    if (isUsed || isListedOnResale || isProvisioningNfc) return;
+    setIsProvisioningNfc(true);
+    setNfcHceStatus(null);
+
+    try {
+      const res = await provisionTicketNfcHceAction(ticket.tokenId);
+      if (res.success && res.deepLinkUrl) {
+        setNfcHceStatus({
+          success: true,
+          message:
+            "Membuka NFTix NFC Companion... Jika belum terpasang, instal aplikasi companion Android terlebih dahulu.",
+        });
+        window.location.href = res.deepLinkUrl;
+      } else {
+        setNfcHceStatus({
+          success: false,
+          message: res.message || "Gagal menyiapkan tiket untuk NFC HP.",
+        });
+      }
+    } catch (err: unknown) {
+      setNfcHceStatus({
+        success: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : "Gagal menyiapkan tiket untuk NFC HP.",
+      });
+    } finally {
+      setIsProvisioningNfc(false);
+    }
+  };
 
   const handleCancelResale = async () => {
     setShowCancelConfirm(false);
@@ -636,6 +673,44 @@ export default function TicketCard({
                 </>
               )}
             </div>
+
+            {!isUsed && !isListedOnResale && (
+              <button
+                type="button"
+                onClick={handleProvisionNfcHce}
+                disabled={isProvisioningNfc}
+                className="w-full bg-white hover:bg-[#FFF5F2] text-[#FF5A36] border border-[#FF5A36]/30 font-semibold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isProvisioningNfc ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Menyiapkan NFC HP...</span>
+                  </>
+                ) : (
+                  <>
+                    <Nfc className="w-4 h-4" />
+                    <span>Simpan ke NFC HP</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {nfcHceStatus && (
+              <div
+                className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${
+                  nfcHceStatus.success
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-rose-50 border-rose-200 text-rose-800"
+                }`}
+              >
+                {nfcHceStatus.success ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                )}
+                <span>{nfcHceStatus.message}</span>
+              </div>
+            )}
           </div>
         </div>
       </article>

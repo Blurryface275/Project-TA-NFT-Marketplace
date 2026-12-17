@@ -18,7 +18,14 @@ import { EventsService } from '../events/events.service';
 import { CreateSnapDto } from './dto/create-snap.dto';
 import { DualScanVerifyDto } from './dto/dual-scan-verify.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository, MoreThan, In, IsNull } from 'typeorm';
+import {
+  EntityManager,
+  Repository,
+  MoreThan,
+  LessThan,
+  In,
+  IsNull,
+} from 'typeorm';
 import { Order, OrderStatus } from './entities/order.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import * as crypto from 'crypto';
@@ -36,8 +43,11 @@ import {
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NfcService } from '../nfc/nfc.service';
 import {
+  buildNfcHceText,
   buildNfcTagText,
+  computeNfcHceProof,
   computeNfcProof,
+  generateHceTagId,
   NfcTicketPayload,
   normalizeTagUid,
   parseAndVerifyNfcTicketText,
@@ -49,6 +59,9 @@ const PAYMENT_EXPIRY_MINUTES = 10;
 // dibuat beberapa detik SETELAH createdAt/lockedUntil diset. Jadi loket Midtrans
 // selalu tutup lebih dulu sebelum kuota/listing dilepas ke pembeli lain.
 const RESERVATION_TTL_MS = (PAYMENT_EXPIRY_MINUTES + 2) * 60 * 1000;
+
+const PAYMENT_CANCELLED_MESSAGE =
+  'Pembayaran dibatalkan atau kedaluwarsa. Tidak ada dana yang diterima.';
 
 // Biaya admin (Rp5.000 + 2,5%) per transaksi: pembelian reguler, pembeli resale, dan penjual resale
 const getAdminFee = (price: number) => 5000 + Math.round(price * 0.025);
@@ -63,7 +76,11 @@ export class TicketsService {
   private readonly ticketLocks = new Map<number, Promise<void>>();
   private failedResaleOrders = new Map<
     string,
-    { status: 'refunded' | 'failed'; message: string; amount: number }
+    {
+      status: 'refunded' | 'failed' | 'cancelled';
+      message: string;
+      amount: number;
+    }
   >();
 
   private readonly pendingNfcWriteQueue = new Map<
@@ -155,16 +172,27 @@ export class TicketsService {
     };
   }
 
-  // Order reguler batal / kedaluwarsa / ditolak sebelum dibayar
-  private notifyOrderFailed(order: Order): void {
+  // Order reguler batal / kedaluwarsa / ditolak sebelum dibayar. FAILED khusus refund yang gagal.
+  // Hanya dari PENDING, supaya kabar terlambat tidak menimpa order yang sudah dibayar.
+  private async cancelUnpaidOrder(
+    order: Order,
+    transactionId?: string | null,
+  ): Promise<void> {
+    const result = await this.orderRepository.update(
+      { id: order.id, status: OrderStatus.PENDING },
+      {
+        status: OrderStatus.CANCELLED,
+        midtransTransactionId:
+          transactionId || order.midtransTransactionId || null,
+      },
+    );
+    if (!result.affected) return;
+    order.status = OrderStatus.CANCELLED;
     this.notificationsService?.notify(
       { customerId: order.customersId },
       {
         type: NotificationType.PURCHASE_FAILED,
-        title:
-          order.status === OrderStatus.CANCELLED
-            ? 'Pesanan dibatalkan'
-            : 'Pembayaran tidak berhasil',
+        title: 'Pesanan dibatalkan',
         message: `Pesanan ${order.id.slice(0, 8)} tidak diproses karena pembayaran batal atau kedaluwarsa. Kuota tiket sudah dilepas.`,
         link: '/dashboard/orders',
         referenceId: order.id,
@@ -421,33 +449,47 @@ export class TicketsService {
     // });
 
     const receipt = await this.waitForSuccess(hash);
+    return {
+      success: true,
+      recipient: dto.walletAddress,
+      ...this.readMintReceipt(hash, receipt.logs),
+    };
+  }
+
+  // Ambil nomor tiket & kursi dari log TicketMinted
+  private readMintReceipt(
+    hash: `0x${string}`,
+    receiptLogs: Parameters<typeof parseEventLogs>[0]['logs'],
+  ) {
     const logs = parseEventLogs({
       abi: TICKET_CONTRACT_ABI,
       eventName: 'TicketMinted',
-      logs: receipt.logs,
+      logs: receiptLogs,
     });
-
     if (!logs[0]?.args?.tokenId) {
       throw new InternalServerErrorException(
         `Event TicketMinted tidak ditemukan di tx ${hash}`,
       );
     }
-    const mintedTokenId = Number(logs[0].args.tokenId);
-
-    const seatNumber = logs[0]?.args?.seatNumber
-      ? Number(logs[0].args.seatNumber)
-      : null;
     return {
-      success: true,
-      tokenId: mintedTokenId,
-      recipient: dto.walletAddress,
       txHash: hash,
-      seatNumber,
+      tokenId: Number(logs[0].args.tokenId),
+      seatNumber: logs[0].args.seatNumber
+        ? Number(logs[0].args.seatNumber)
+        : null,
     };
   }
 
   async redeemTicket(tokenId: number, walletAddress: string) {
+    return this.withTicketLock(tokenId, () =>
+      this.redeemTicketLocked(tokenId, walletAddress),
+    );
+  }
+
+  private async redeemTicketLocked(tokenId: number, walletAddress: string) {
     try {
+      await this.assertNotOnResale(tokenId);
+
       console.log(
         ' [TicketsService] Redeem tiket dengan ID: ' +
           tokenId +
@@ -924,6 +966,50 @@ export class TicketsService {
     };
   }
 
+  async provisionNfcHce(
+    tokenId: number,
+    actor: { walletAddress?: string },
+  ) {
+    // Owner-only: do not pass organizerUserId so organizers cannot bypass the used-ticket guard.
+    const { ticket } = await this.assertCanWriteTicketNfc(tokenId, {
+      walletAddress: actor.walletAddress,
+    });
+    const activeListing = await this.resaleListingRepository.findOne({
+      where: [
+        { ticketCacheTokenId: tokenId, status: ResaleStatus.PENDING },
+        { ticketCacheTokenId: tokenId, status: ResaleStatus.ACTIVE },
+        { ticketCacheTokenId: tokenId, status: ResaleStatus.LOCKED },
+        { ticketCacheTokenId: tokenId, status: ResaleStatus.CANCELLING },
+        { ticketCacheTokenId: tokenId, status: ResaleStatus.TRANSFERRING },
+      ],
+    });
+    if (activeListing) {
+      throw new BadRequestException(
+        'Tiket sedang dijual di marketplace, tidak dapat disimpan ke NFC HP.',
+      );
+    }
+
+    const hceTagId = generateHceTagId();
+    const rawText = buildNfcHceText({
+      tokenId,
+      ownerWallet: ticket.owner,
+      hceTagId,
+      secret: this.getNfcSecret(),
+    });
+
+    await this.ticketCacheRepository.update(
+      { tokenId },
+      { nfcTagUid: hceTagId, syncedAt: new Date() },
+    );
+
+    return {
+      tokenId,
+      hceTagId,
+      rawText,
+      deepLinkUrl: `nftix://nfc/import?payload=${encodeURIComponent(rawText)}`,
+    };
+  }
+
   async readTicketFromNfc() {
     if (!this.nfcService) {
       throw new BadRequestException('Layanan NFC tidak tersedia.');
@@ -979,7 +1065,31 @@ export class TicketsService {
   // 1. Validasi Dynamic QR Code WebAuthn (anti-screenshot, expiry 60 detik)
   // 2. Validasi KTP Fisik via HMAC hash NIK on-chain (UU PDP Compliance)
   // 3. Eksekusi markUsed(tokenId) di smart contract
+  // Pakai lock yang sama dengan listing/beli resale: tiket tidak bisa dijual dan dipakai bersamaan
   async verifyDualScanGate(dto: DualScanVerifyDto) {
+    return this.withTicketLock(dto.tokenId, () => this.checkInTicket(dto));
+  }
+
+  // Tiket yang masih dijual tidak boleh dipakai masuk, supaya pembeli resale tidak membayar tiket hangus
+  private async assertNotOnResale(tokenId: number) {
+    const listing = await this.resaleListingRepository.findOne({
+      where: {
+        ticketCacheTokenId: tokenId,
+        status: In([
+          ResaleStatus.ACTIVE,
+          ResaleStatus.LOCKED,
+          ResaleStatus.TRANSFERRING,
+        ]),
+      },
+    });
+    if (listing) {
+      throw new BadRequestException(
+        `Tiket #${tokenId} sedang dijual di pasar resale. Pemilik harus membatalkan listing dulu.`,
+      );
+    }
+  }
+
+  private async checkInTicket(dto: DualScanVerifyDto) {
     try {
       const walletTrimmed = dto.walletAddress?.trim() || '';
       const isManualMode = dto.signature === '0xmanual' && !walletTrimmed;
@@ -1010,12 +1120,19 @@ export class TicketsService {
             'Verifikasi KTP Wajib: Masukkan 16 digit NIK fisik pengunjung.',
           );
         }
-        const expectedProof = computeNfcProof({
-          tokenId: dto.tokenId,
-          ownerWallet: walletTrimmed,
-          tagUid: nfcTagUid,
-          secret: this.getNfcSecret(),
-        });
+        const expectedProof = /^HCE[0-9A-F]{16}$/i.test(nfcTagUid)
+          ? computeNfcHceProof({
+              tokenId: dto.tokenId,
+              ownerWallet: walletTrimmed,
+              hceTagId: nfcTagUid,
+              secret: this.getNfcSecret(),
+            })
+          : computeNfcProof({
+              tokenId: dto.tokenId,
+              ownerWallet: walletTrimmed,
+              tagUid: nfcTagUid,
+              secret: this.getNfcSecret(),
+            });
         const actualBuf = Buffer.from(nfcProof.toLowerCase(), 'utf8');
         const expectedBuf = Buffer.from(expectedProof.toLowerCase(), 'utf8');
         if (
@@ -1078,6 +1195,8 @@ export class TicketsService {
           `Tiket #${dto.tokenId} sudah pernah digunakan (ALREADY USED). Akses masuk ditolak!`,
         );
       }
+
+      await this.assertNotOnResale(dto.tokenId);
 
       // Ambil data tiket on-chain untuk cek status pemakaian & kepemilikan dompet
       const ticket = await this.getTicket(dto.tokenId);
@@ -1553,27 +1672,37 @@ export class TicketsService {
 
   // Mengambil seluruh tiket milik dompet dari database cache lokal (MySQL)
   async getUserTickets(walletAddress: string) {
-    // Sinkronkan order PAID milik user ini yang belum tercatat di ticket_cache (self-healing)
+    // Pulihkan order yang berhenti di MINTING (server mati / receipt gagal dibaca).
+    // Hanya order lama, supaya tidak balapan dengan proses mint yang masih berjalan.
     const customer = await this.customerRepository.findOne({
       where: { walletAddress },
     });
     if (customer) {
-      const paidOrders = await this.orderRepository.find({
-        where: { customersId: customer.id, status: OrderStatus.PAID },
-        relations: { ticketCategory: true, customer: true },
+      const stuckOrders = await this.orderRepository.find({
+        where: {
+          customersId: customer.id,
+          status: OrderStatus.MINTING,
+          createdAt: LessThan(new Date(Date.now() - 2 * RESERVATION_TTL_MS)),
+        },
+        relations: { ticketCategory: true, customer: { user: true } },
       });
-      for (const po of paidOrders) {
-        const hasTicket = await this.ticketCacheRepository.findOne({
-          where: { ordersId: po.id },
-        });
-        if (!hasTicket) {
-          try {
-            await this.processPaidOrder(po);
-          } catch (e) {
-            console.error(`Gagal mint tiket tertunda untuk order ${po.id}:`, e);
-          }
+      for (const order of stuckOrders) {
+        if (order.txHash) {
+          await this.settleSentMint(
+            order,
+            order.txHash as `0x${string}`,
+            'Transaksi mint revert di blockchain',
+          );
         }
       }
+    }
+
+    // Pulihkan resale yang berhenti di TRANSFERRING padahal NFT sudah pindah ke wallet ini
+    const stuckTransfers = await this.resaleListingRepository.find({
+      where: { buyerWallet: walletAddress, status: ResaleStatus.TRANSFERRING },
+    });
+    for (const r of stuckTransfers) {
+      await this.recoverStuckResale(r.id, r.ticketCacheTokenId);
     }
 
     // Sinkronkan transaksi resale yang masih berstatus LOCKED milik wallet ini jika sudah settlement di Midtrans
@@ -1694,6 +1823,13 @@ export class TicketsService {
     if (event.chainStatus !== EventChainStatus.ACTIVE) {
       throw new BadRequestException(
         'Event belum aktif di blockchain, tiket belum dapat dibeli.',
+      );
+    }
+
+    // Batas beli = waktu event mulai (saleEndTime hanya akhir sesi flash sale, sisa kuota tetap dijual)
+    if (new Date(event.startDate) <= new Date()) {
+      throw new BadRequestException(
+        'Event sudah dimulai atau selesai, tiket tidak dapat dibeli lagi.',
       );
     }
 
@@ -1859,7 +1995,7 @@ export class TicketsService {
     } catch (snapErr) {
       await this.orderRepository.update(
         { id: savedOrder.id, status: OrderStatus.PENDING },
-        { status: OrderStatus.FAILED },
+        { status: OrderStatus.CANCELLED },
       );
       throw snapErr;
     }
@@ -1892,16 +2028,15 @@ export class TicketsService {
       if (isPaymentSuccess) {
         await this.processPaidOrder(order, midtransData.transaction_id);
       } else if (
-        ['cancel', 'expire', 'deny'].includes(midtransData.transaction_status)
+        ['cancel', 'expire', 'deny'].includes(
+          midtransData.transaction_status,
+        ) ||
+        // Midtrans belum punya transaksinya = metode bayar tidak pernah dipilih.
+        // Setelah loket tutup, order ini tidak mungkin dibayar lagi.
+        (midtransData.status_code === '404' &&
+          Date.now() - order.createdAt.getTime() > RESERVATION_TTL_MS)
       ) {
-        order.status =
-          midtransData.transaction_status === 'cancel'
-            ? OrderStatus.CANCELLED
-            : OrderStatus.FAILED;
-        order.midtransTransactionId =
-          midtransData.transaction_id || order.midtransTransactionId || null;
-        await this.orderRepository.save(order);
-        this.notifyOrderFailed(order);
+        await this.cancelUnpaidOrder(order, midtransData.transaction_id);
       }
     } catch (error) {
       console.error(
@@ -1972,33 +2107,39 @@ export class TicketsService {
         relations: { ticketCache: { event: true } },
       });
 
+      if (listing?.status === ResaleStatus.LOCKED) {
+        await this.reconcileMidtransResale(listing);
+      }
+
+      // Dicek setelah rekonsiliasi: pembayaran bisa baru ketahuan batal/gagal di langkah itu
+      const failedInfo = this.failedResaleOrders.get(orderId);
+      if (failedInfo) {
+        return {
+          orderId,
+          status: failedInfo.status,
+          refunded: failedInfo.status === 'refunded',
+          message: failedInfo.message,
+          amount: 1,
+          totalPrice: failedInfo.amount,
+        };
+      }
       if (!listing) {
-        const failedInfo = this.failedResaleOrders.get(orderId);
-        if (failedInfo) {
-          return {
-            orderId,
-            status: failedInfo.status,
-            refunded: failedInfo.status === 'refunded',
-            message: failedInfo.message,
-            amount: 1,
-            totalPrice: failedInfo.amount,
-          };
-        }
         throw new BadRequestException(
           `Order resale #${orderId} tidak ditemukan`,
         );
       }
 
-      if (listing.status === ResaleStatus.LOCKED) {
-        await this.reconcileMidtransResale(listing);
-      }
+      // Samakan dengan status order reguler supaya halaman pesanan cukup mengenal satu daftar status
+      const orderStatusByResale: Partial<Record<ResaleStatus, OrderStatus>> = {
+        [ResaleStatus.LOCKED]: OrderStatus.PENDING,
+        [ResaleStatus.TRANSFERRING]: OrderStatus.MINTING,
+        [ResaleStatus.SOLD]: OrderStatus.PAID,
+      };
 
       return {
         orderId,
         status:
-          listing.status === ResaleStatus.SOLD
-            ? OrderStatus.PAID
-            : listing.status.toLowerCase(),
+          orderStatusByResale[listing.status] ?? listing.status.toLowerCase(),
         midtransTransactionId: listing.buyerMidtransTransactionId,
         amount: 1,
         totalPrice:
@@ -2030,15 +2171,14 @@ export class TicketsService {
       }
     }
 
-    const isFailedOrRefunded =
-      order.status === OrderStatus.REFUNDED ||
-      order.status === OrderStatus.FAILED;
     const failureMessage =
       order.status === OrderStatus.REFUNDED
         ? 'Transaksi Gagal — Dana Anda telah dikembalikan otomatis.'
         : order.status === OrderStatus.FAILED
           ? 'Transaksi Gagal — Pengembalian dana sedang diproses manual.'
-          : undefined;
+          : order.status === OrderStatus.CANCELLED
+            ? PAYMENT_CANCELLED_MESSAGE
+            : undefined;
 
     return {
       orderId: order.id,
@@ -2048,7 +2188,7 @@ export class TicketsService {
       amount: order.amount,
       totalPrice: order.totalPrice,
       createdAt: order.createdAt,
-      ...(isFailedOrRefunded
+      ...(failureMessage
         ? {
             refunded: order.status === OrderStatus.REFUNDED,
             message: failureMessage,
@@ -2101,10 +2241,13 @@ export class TicketsService {
       transactionId || order.midtransTransactionId || null;
 
     // Pastikan relasi customer (beserta user) dan ticketCategory tersedia jika order belum di-load secara lengkap
-    if (!order.customer || !order.customer.user || !order.ticketCategory) {
+    if (!order.customer?.user || !order.ticketCategory?.event) {
       const fullOrder = await this.orderRepository.findOne({
         where: { id: order.id },
-        relations: { customer: { user: true }, ticketCategory: true },
+        relations: {
+          customer: { user: true },
+          ticketCategory: { event: true },
+        },
       });
       if (fullOrder) {
         order.customer = fullOrder.customer;
@@ -2112,65 +2255,29 @@ export class TicketsService {
       }
     }
 
+    let sentHash: `0x${string}` | null = null;
     try {
       console.log(
         `[TicketsService] Memulai minting on-chain untuk order #${order.id}...`,
       );
-      // Tanpa retry: gagal sekali langsung ke catch -> refund
+      // Tanpa retry: retry bisa mencetak tiket kedua kalau tx pertama sebenarnya lolos
       const mintResult = await this.mintTicket(
         {
           walletAddress: order.customer.walletAddress!,
-          eventId: order.ticketCategory.eventsId,
+          // ID event di kontrak, bukan events.id MySQL
+          eventId: Number(order.ticketCategory.event.onChainEventId),
           categoryId: Number(order.ticketCategory.id),
           quantity: order.amount,
         },
-        (hash) =>
-          this.orderRepository.update({ id: order.id }, { txHash: hash }),
-      );
-      order.txHash = mintResult.txHash;
-
-      // Simpan juga ke tabel ticket_cache sesuai ERD supaya query tiket & resale ga perlu looping RPC terus
-      if (mintResult.tokenId) {
-        await this.ticketCacheRepository.save({
-          tokenId: mintResult.tokenId,
-          ownerWallet: order.customer.walletAddress!.toLowerCase(),
-          originalPrice: Number(order.ticketCategory.price),
-          used: 0,
-          syncedAt: new Date(),
-          eventsId: order.ticketCategory.eventsId,
-          ordersId: order.id,
-          seatNumber: mintResult.seatNumber,
-        });
-        console.log(
-          `[TicketsService] Berhasil minting tiket #${mintResult.tokenId} untuk order #${order.id}`,
-        );
-      }
-
-      // Mint sukses on-chain -> status final PAID
-      order.status = OrderStatus.PAID;
-      await this.orderRepository.update(
-        { id: order.id },
-        { status: OrderStatus.PAID, txHash: mintResult.txHash },
-      );
-
-      this.notificationsService?.notify(
-        { customerId: order.customersId },
-        {
-          type: NotificationType.PURCHASE_SUCCESS,
-          title: 'Pembelian tiket berhasil',
-          message: `Tiket ${order.ticketCategory?.name ?? 'event'} #${mintResult.tokenId ?? '-'} sudah dicetak ke dompetmu.`,
-          link: '/dashboard/tickets',
-          referenceId: order.id,
+        (hash) => {
+          sentHash = hash;
+          return this.orderRepository.update(
+            { id: order.id },
+            { txHash: hash },
+          );
         },
       );
-
-      this.sendPurchaseReceipt('Pembelian Tiket', order.id, {
-        orderId: order.id,
-        ticketPrice: Number(order.totalPrice) - Number(order.adminFee),
-        adminFee: Number(order.adminFee),
-        tokenId: mintResult.tokenId ?? null,
-        txHash: mintResult.txHash,
-      });
+      await this.finalizeMint(order, mintResult);
 
       return {
         status: 'success',
@@ -2181,12 +2288,96 @@ export class TicketsService {
       };
     } catch (err: any) {
       console.error('Minting on-chain gagal setelah pembayaran karena ', err);
-      const result = await this.refundPaidOrder(
-        order,
-        err?.message || 'Minting on-chain gagal',
-      );
+      const reason = err?.message || 'Minting on-chain gagal';
+      // Transaksi belum terkirim -> pasti tidak ada tiket, aman refund.
+      // Sudah terkirim -> hasilnya ditentukan blockchain, bukan oleh error di sini.
+      const result = sentHash
+        ? await this.settleSentMint(order, sentHash, reason)
+        : await this.refundPaidOrder(order, reason);
       return { ...result, error: err?.message };
     }
+  }
+
+  // Mint sukses on-chain: simpan tiket ke ticket_cache, lalu MINTING -> PAID.
+  // Aman dipanggil ulang: tokenId adalah primary key dan status hanya berpindah sekali.
+  private async finalizeMint(
+    order: Order,
+    mint: { txHash: string; tokenId: number; seatNumber: number | null },
+  ) {
+    await this.ticketCacheRepository.save({
+      tokenId: mint.tokenId,
+      ownerWallet: order.customer.walletAddress!.toLowerCase(),
+      originalPrice: Number(order.ticketCategory.price),
+      used: 0,
+      syncedAt: new Date(),
+      eventsId: order.ticketCategory.eventsId,
+      ordersId: order.id,
+      seatNumber: mint.seatNumber,
+    });
+    const finalized = await this.orderRepository.update(
+      { id: order.id, status: OrderStatus.MINTING },
+      { status: OrderStatus.PAID, txHash: mint.txHash },
+    );
+    order.status = OrderStatus.PAID;
+    order.txHash = mint.txHash;
+    if (!finalized.affected) return; // sudah difinalkan proses lain, jangan kirim nota dua kali
+
+    this.notificationsService?.notify(
+      { customerId: order.customersId },
+      {
+        type: NotificationType.PURCHASE_SUCCESS,
+        title: 'Pembelian tiket berhasil',
+        message: `Tiket ${order.ticketCategory.name ?? 'event'} #${mint.tokenId} sudah dicetak ke dompetmu.`,
+        link: '/dashboard/tickets',
+        referenceId: order.id,
+      },
+    );
+    this.sendPurchaseReceipt('Pembelian Tiket', order.id, {
+      orderId: order.id,
+      ticketPrice: Number(order.totalPrice) - Number(order.adminFee),
+      adminFee: Number(order.adminFee),
+      tokenId: mint.tokenId,
+      txHash: mint.txHash,
+    });
+  }
+
+  // Tentukan nasib order yang transaksi mint-nya SUDAH terkirim, berdasarkan receipt di blockchain:
+  // revert -> refund, sukses -> finalkan, belum diketahui -> tetap MINTING (dicek lagi di getUserTickets).
+  private async settleSentMint(
+    order: Order,
+    hash: `0x${string}`,
+    reason: string,
+  ) {
+    const receipt = await this.publicClient
+      .getTransactionReceipt({ hash })
+      .catch(() => null);
+    if (receipt?.status === 'reverted') {
+      return this.refundPaidOrder(order, reason);
+    }
+    if (receipt) {
+      try {
+        await this.finalizeMint(
+          order,
+          this.readMintReceipt(hash, receipt.logs),
+        );
+        return {
+          status: 'success',
+          orderId: order.id,
+          message: 'Tiket telah dicetak on-chain',
+        };
+      } catch (err) {
+        console.error(
+          `[TicketsService] Mint order ${order.id} sukses on-chain tapi gagal disimpan:`,
+          err,
+        );
+      }
+    }
+    return {
+      status: 'pending_confirmation',
+      orderId: order.id,
+      message:
+        'Pembayaran diterima, hasil pencetakan tiket sedang dipastikan di blockchain.',
+    };
   }
 
   // Kirim nota pembelian ke email pembeli. Tidak di-await supaya webhook Midtrans tidak menunggu SMTP,
@@ -2415,13 +2606,7 @@ export class TicketsService {
     if (isPaymentSuccess) {
       return this.processPaidOrder(order, payload.transaction_id || null);
     } else if (['cancel', 'expire', 'deny'].includes(transaction_status)) {
-      order.status =
-        transaction_status === 'cancel'
-          ? OrderStatus.CANCELLED
-          : OrderStatus.FAILED;
-      order.midtransTransactionId = payload.transaction_id || null;
-      await this.orderRepository.save(order);
-      this.notifyOrderFailed(order);
+      await this.cancelUnpaidOrder(order, payload.transaction_id);
 
       return {
         status: 'cancelled_or_failed',
@@ -2510,31 +2695,13 @@ export class TicketsService {
       }
 
       // Pastikan data tiket sudah ada di tabel ticket_cache MySQL (karena resale_listings punya FK ke ticket_cache)
-      let cache = await this.ticketCacheRepository.findOne({
+      const cache = await this.ticketCacheRepository.findOne({
         where: { tokenId },
       });
-
       if (!cache) {
-        // Kalau tiket lama belum sempat masuk ticket_cache, kita sinkronkan dulu dari order terakhir yang paid
-        const latestOrder = await this.orderRepository.findOne({
-          where: { status: OrderStatus.PAID },
-          order: { createdAt: 'DESC' },
-        });
-        if (!latestOrder) {
-          throw new BadRequestException(
-            'Data order asal untuk ticket_cache belum ditemukan',
-          );
-        }
-
-        cache = await this.ticketCacheRepository.save({
-          tokenId,
-          ownerWallet: onChainTicket.owner.toLowerCase(),
-          originalPrice: onChainTicket.originalPrice,
-          used: onChainTicket.used ? 1 : 0,
-          syncedAt: new Date(),
-          eventsId: onChainTicket.eventId,
-          ordersId: latestOrder.id,
-        });
+        throw new BadRequestException(
+          'Data tiket belum tersinkron. Buka halaman Tiket Saya lalu coba lagi.',
+        );
       }
 
       // MySQL dulu: simpan listing PENDING dengan lockedPrice = originalPrice (Zero-Markup Price Lock)
@@ -2722,11 +2889,11 @@ export class TicketsService {
       .createQueryBuilder('listing')
       .leftJoinAndSelect('listing.ticketCache', 'ticketCache')
       .leftJoinAndSelect('ticketCache.event', 'event')
-      .where('listing.status = :active', { active: ResaleStatus.ACTIVE })
-      .orWhere('(listing.status = :locked AND listing.lockedUntil < :now)', {
-        locked: ResaleStatus.LOCKED,
-        now,
-      })
+      .where(
+        '(listing.status = :active OR (listing.status = :locked AND listing.lockedUntil < :now))',
+        { active: ResaleStatus.ACTIVE, locked: ResaleStatus.LOCKED, now },
+      )
+      .andWhere('event.startDate > :now', { now })
       .orderBy('listing.listedAt', 'DESC')
       .getMany();
   }
@@ -2826,6 +2993,12 @@ export class TicketsService {
         });
         if (!ticketCache) {
           throw new BadRequestException('Data tiket resale tidak ditemukan');
+        }
+        // Sama dengan syarat EventAlreadyPassed di MarketplaceContract, dicek sebelum pembeli membayar
+        if (new Date(ticketCache.event?.startDate) <= now) {
+          throw new BadRequestException(
+            'Event sudah dimulai atau selesai, tiket resale tidak dapat dibeli lagi.',
+          );
         }
 
         // 3. Validasi 1 dompet maksimal 1 tiket per event across ticket_cache, orders, & resale_listings
@@ -2969,6 +3142,116 @@ export class TicketsService {
     };
   }
 
+  // Cek hasil executeResale langsung di blockchain sebelum memutuskan refund
+  private async getResaleOutcome(
+    tokenId: number,
+    buyerWallet: string,
+    hash: `0x${string}` | null,
+  ): Promise<'transferred' | 'failed' | 'unknown'> {
+    const owner = await this.getTicket(tokenId)
+      .then((t) => t.owner.toLowerCase())
+      .catch(() => null);
+    if (owner === buyerWallet.toLowerCase()) return 'transferred';
+    if (!hash) return owner ? 'failed' : 'unknown';
+
+    const receipt = await this.publicClient
+      .getTransactionReceipt({ hash })
+      .catch(() => null);
+    if (!receipt) return 'unknown';
+    return receipt.status === 'success' ? 'transferred' : 'failed';
+  }
+
+  // NFT sudah pindah on-chain: catat pemilik baru, lalu TRANSFERRING -> SOLD.
+  // Pemilik ditulis lebih dulu supaya kegagalan di tengah tetap TRANSFERRING dan bisa dipulihkan.
+  private async finalizeResale(
+    listing: ResaleListing,
+    hash: `0x${string}` | null,
+  ) {
+    const buyerWalletLower = listing.buyerWallet!.toLowerCase();
+    const midtransOrderId = listing.buyerMidtransTransactionId!;
+
+    await this.ticketCacheRepository.update(
+      { tokenId: listing.ticketCacheTokenId },
+      { ownerWallet: buyerWalletLower, syncedAt: new Date() },
+    );
+
+    // Catat dana bersih penjual (simulasi, tanpa pencairan)
+    const soldPrice = Math.round(Number(listing.lockedPrice));
+    listing.status = ResaleStatus.SOLD;
+    listing.sellerFee = getAdminFee(soldPrice);
+    listing.sellerProceeds = Math.max(0, soldPrice - listing.sellerFee);
+    await this.resaleListingRepository.save(listing);
+
+    this.sendPurchaseReceipt(
+      'Pembelian Resale',
+      null,
+      {
+        orderId: midtransOrderId,
+        ticketPrice: soldPrice,
+        adminFee: Number(listing.adminFee) || 0,
+        tokenId: listing.ticketCacheTokenId,
+        txHash: hash,
+      },
+      buyerWalletLower,
+    );
+    this.notificationsService?.notify(
+      { wallet: listing.sellerWallet },
+      {
+        type: NotificationType.RESALE_SOLD,
+        title: 'Tiket resale terjual',
+        message: `Tiket #${listing.ticketCacheTokenId} terjual Rp${soldPrice.toLocaleString('id-ID')}. Dana bersih setelah biaya admin: Rp${listing.sellerProceeds.toLocaleString('id-ID')}.`,
+        link: '/dashboard/tickets',
+        referenceId: listing.id,
+      },
+    );
+    this.notificationsService?.notify(
+      { wallet: buyerWalletLower },
+      {
+        type: NotificationType.RESALE_PURCHASED,
+        title: 'Pembelian tiket resale berhasil',
+        message: `Tiket #${listing.ticketCacheTokenId} sudah dipindahkan ke dompetmu.`,
+        link: '/dashboard/tickets',
+        referenceId: midtransOrderId,
+      },
+    );
+
+    return {
+      status: 'success',
+      message:
+        'Pembayaran resale sukses dan NFT telah berpindah tangan secara on-chain',
+      tokenId: listing.ticketCacheTokenId,
+      newOwner: buyerWalletLower,
+      txHash: hash,
+    };
+  }
+
+  // shortcut: hash executeResale tidak disimpan, jadi yang dipulihkan otomatis hanya transfer yang
+  // terbukti sukses; kalau NFT belum pindah, listing tetap TRANSFERRING dan perlu dicek manual.
+  private async recoverStuckResale(listingId: string, tokenId: number) {
+    await this.withTicketLock(tokenId, async () => {
+      const listing = await this.resaleListingRepository.findOne({
+        where: { id: listingId },
+      });
+      if (
+        listing?.status !== ResaleStatus.TRANSFERRING ||
+        !listing.buyerWallet
+      ) {
+        return;
+      }
+      const outcome = await this.getResaleOutcome(
+        tokenId,
+        listing.buyerWallet,
+        null,
+      );
+      if (outcome === 'transferred') await this.finalizeResale(listing, null);
+    }).catch((err) =>
+      console.error(
+        `[TicketsService] Gagal memulihkan resale ${listingId}:`,
+        err,
+      ),
+    );
+  }
+
   // 5. Method buat memproses webhook / rekonsiliasi Midtrans khusus transaksi Pasar Sekunder (RESALE-)
   async handleResaleWebhook(
     midtransOrderId: string,
@@ -3059,92 +3342,56 @@ export class TicketsService {
         listing.status = ResaleStatus.TRANSFERRING;
         listing.lockedUntil = null;
         await this.resaleListingRepository.save(listing);
+        let hash: `0x${string}` | null = null;
         try {
           // Eksekusi pemindahan NFT on-chain dari penjual ke pembeli baru via MarketplaceContract.executeResale
           console.log(
             `[TicketsService] Mengeksekusi executeResale untuk tokenId #${listing.ticketCacheTokenId} ke ${buyerWalletLower}...`,
           );
-          const hash = await this.executeWithRetry(
-            async () => {
-              const txHash = await this.walletClient.writeContract({
-                address: this.marketplaceAddress,
-                abi: MARKETPLACE_CONTRACT_ABI,
-                functionName: 'executeResale',
-                args: [
-                  BigInt(listing.ticketCacheTokenId),
-                  buyerWalletLower as `0x${string}`,
-                ],
-              });
-              await this.waitForSuccess(txHash);
-              return txHash;
-            },
-            2,
-            2000,
+          // Yang diulang hanya PENGIRIMAN. Setelah punya hash, transaksi tidak pernah dikirim lagi.
+          hash = await this.executeWithRetry(() =>
+            this.walletClient.writeContract({
+              address: this.marketplaceAddress,
+              abi: MARKETPLACE_CONTRACT_ABI,
+              functionName: 'executeResale',
+              args: [
+                BigInt(listing.ticketCacheTokenId),
+                buyerWalletLower as `0x${string}`,
+              ],
+            }),
           );
-
-          // Update status listing jadi SOLD + catat dana bersih penjual (simulasi, tanpa pencairan)
-          const soldPrice = Math.round(Number(listing.lockedPrice));
-          listing.status = ResaleStatus.SOLD;
-          listing.sellerFee = getAdminFee(soldPrice);
-          listing.sellerProceeds = Math.max(0, soldPrice - listing.sellerFee);
-          await this.resaleListingRepository.save(listing);
-
-          // Update juga alamat pemilik baru (ternormalisasi lowercase) di tabel ticket_cache MySQL
-          await this.ticketCacheRepository.update(
-            { tokenId: listing.ticketCacheTokenId },
-            {
-              ownerWallet: buyerWalletLower,
-              syncedAt: new Date(),
-            },
-          );
-
-          this.sendPurchaseReceipt(
-            'Pembelian Resale',
-            null,
-            {
-              orderId: midtransOrderId,
-              ticketPrice: soldPrice,
-              adminFee: Number(listing.adminFee) || 0,
-              tokenId: listing.ticketCacheTokenId,
-              txHash: hash,
-            },
-            buyerWalletLower,
-          );
-
-          this.notificationsService?.notify(
-            { wallet: listing.sellerWallet },
-            {
-              type: NotificationType.RESALE_SOLD,
-              title: 'Tiket resale terjual',
-              message: `Tiket #${listing.ticketCacheTokenId} terjual Rp${soldPrice.toLocaleString('id-ID')}. Dana bersih setelah biaya admin: Rp${listing.sellerProceeds.toLocaleString('id-ID')}.`,
-              link: '/dashboard/tickets',
-              referenceId: listing.id,
-            },
-          );
-          this.notificationsService?.notify(
-            { wallet: buyerWalletLower },
-            {
-              type: NotificationType.RESALE_PURCHASED,
-              title: 'Pembelian tiket resale berhasil',
-              message: `Tiket #${listing.ticketCacheTokenId} sudah dipindahkan ke dompetmu.`,
-              link: '/dashboard/tickets',
-              referenceId: midtransOrderId,
-            },
-          );
-
-          return {
-            status: 'success',
-            message:
-              'Pembayaran resale sukses dan NFT telah berpindah tangan secara on-chain',
-            tokenId: listing.ticketCacheTokenId,
-            newOwner: buyerWalletLower,
-            txHash: hash,
-          };
+          await this.waitForSuccess(hash!);
+          return await this.finalizeResale(listing, hash);
         } catch (err: any) {
           console.error(
             'Eksekusi executeResale on-chain gagal setelah pembayaran:',
             err,
           );
+          // Jangan refund sebelum blockchain memastikan NFT tidak pindah
+          const outcome = await this.getResaleOutcome(
+            listing.ticketCacheTokenId,
+            buyerWalletLower,
+            hash,
+          );
+          if (outcome === 'transferred') {
+            try {
+              return await this.finalizeResale(listing, hash);
+            } catch (saveErr) {
+              console.error(
+                `[TicketsService] Resale ${listing.id} sukses on-chain tapi gagal disimpan:`,
+                saveErr,
+              );
+            }
+          }
+          if (outcome !== 'failed') {
+            return {
+              status: 'pending_confirmation',
+              orderId: midtransOrderId,
+              message:
+                'Pembayaran diterima, perpindahan tiket sedang dipastikan di blockchain.',
+            };
+          }
+
           const refundAmount =
             Number(listing.lockedPrice) + (Number(listing.adminFee) || 0);
           const refundResult = await this.refundMidtransTransaction(
@@ -3219,7 +3466,11 @@ export class TicketsService {
         }
       } else if (['cancel', 'expire', 'deny'].includes(transactionStatus)) {
         // Kalau pembayaran batal atau kedaluwarsa, buka kembali lock (status kembali ACTIVE)
-        const cancelledBuyer = listing.buyerWallet;
+        this.failedResaleOrders.set(midtransOrderId, {
+          status: 'cancelled',
+          message: PAYMENT_CANCELLED_MESSAGE,
+          amount: Number(listing.lockedPrice) + (Number(listing.adminFee) || 0),
+        });
         listing.status = ResaleStatus.ACTIVE;
         listing.lockedUntil = null;
         listing.buyerWallet = null;

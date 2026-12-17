@@ -420,3 +420,58 @@ export async function confirmTicketNfcWriteAction(payload: {
     };
   }
 }
+
+export async function provisionTicketNfcHceAction(tokenId: number): Promise<{
+  success: boolean;
+  message: string;
+  hceTagId?: string;
+  deepLinkUrl?: string;
+}> {
+  const session = await getSession();
+  if (!session?.walletAddress) {
+    return {
+      success: false,
+      message:
+        "Alamat dompet tidak ditemukan. Silahkan login atau aktifkan dompet terlebih dahulu.",
+    };
+  }
+
+  try {
+    const response = await backendFetch(
+      `/api/tickets/${Number(tokenId)}/nfc-hce-provision`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          walletAddress: session.walletAddress,
+        }),
+        cache: "no-store",
+      },
+    );
+
+    const data = await response.json();
+    if (!response.ok || data?.success === false) {
+      return {
+        success: false,
+        message: data?.message || "Gagal menyiapkan tiket untuk NFC HP.",
+      };
+    }
+
+    return {
+      success: true,
+      message: data?.message || "Tiket siap disimpan ke NFC HP.",
+      hceTagId: data.hceTagId,
+      deepLinkUrl: data.deepLinkUrl,
+    };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Gagal menyiapkan tiket untuk NFC HP.",
+    };
+  }
+}
