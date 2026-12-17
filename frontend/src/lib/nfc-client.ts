@@ -1,15 +1,8 @@
-import {
-  confirmTicketNfcWriteAction,
-  getNfcStatusAction,
-  prepareTicketNfcWriteAction,
-  writeTicketNfcAction,
-} from "@/app/dashboard/tickets/actions";
+import { getNfcStatusAction } from "@/app/dashboard/tickets/actions";
 import {
   checkLocalNfcBridgeStatus,
   NfcMode,
   NfcStatus,
-  tapLocalNfcBridge,
-  writeLocalNfcBridge,
 } from "./nfc-bridge";
 
 const EMPTY_STATUS: NfcStatus = {
@@ -36,55 +29,4 @@ export async function detectNfcMode(): Promise<{
   } catch {
     return { mode: "none", status: bridgeStatus ?? EMPTY_STATUS };
   }
-}
-
-export async function writeTicketWithNfcFallback(params: {
-  tokenId: number;
-  walletAddress?: string;
-  mode: NfcMode;
-}): Promise<{
-  success: boolean;
-  message: string;
-  tagUid?: string;
-  readerName?: string;
-}> {
-  if (params.mode === "bridge") {
-    const tap = await tapLocalNfcBridge();
-    const prepared = await prepareTicketNfcWriteAction({
-      tokenId: params.tokenId,
-      tagUid: tap.tagUid,
-      walletAddress: params.walletAddress,
-    });
-    if (!prepared.success || !prepared.rawText) {
-      return {
-        success: false,
-        message: prepared.message || "Gagal menyiapkan payload NFC.",
-      };
-    }
-
-    const written = await writeLocalNfcBridge(prepared.rawText);
-    const confirmed = await confirmTicketNfcWriteAction({
-      tokenId: params.tokenId,
-      tagUid: written.tagUid,
-      walletAddress: params.walletAddress,
-    });
-    if (!confirmed.success) {
-      return {
-        success: false,
-        message: confirmed.message || "Gagal mengonfirmasi penulisan tag NFC.",
-      };
-    }
-
-    return {
-      success: true,
-      message: confirmed.message,
-      tagUid: written.tagUid,
-      readerName: written.readerName,
-    };
-  }
-
-  return writeTicketNfcAction({
-    tokenId: params.tokenId,
-    walletAddress: params.walletAddress,
-  });
 }

@@ -17,9 +17,6 @@ describe('TicketsController', () => {
     getUserTickets: jest.Mock;
     getNfcStatus: jest.Mock;
     readTicketFromNfc: jest.Mock;
-    writeTicketToNfc: jest.Mock;
-    prepareNfcWrite: jest.Mock;
-    confirmNfcWrite: jest.Mock;
     verifyNfcTagPayload: jest.Mock;
     provisionNfcHce: jest.Mock;
   };
@@ -34,9 +31,6 @@ describe('TicketsController', () => {
       getUserTickets: jest.fn(),
       getNfcStatus: jest.fn(),
       readTicketFromNfc: jest.fn(),
-      writeTicketToNfc: jest.fn(),
-      prepareNfcWrite: jest.fn(),
-      confirmNfcWrite: jest.fn(),
       verifyNfcTagPayload: jest.fn(),
       provisionNfcHce: jest.fn(),
     };
@@ -178,71 +172,6 @@ describe('TicketsController', () => {
 
       expect(res.body).toEqual(payload);
       expect(mockTicketsService.readTicketFromNfc).toHaveBeenCalledTimes(1);
-    });
-
-    it('POST /api/tickets/:tokenId/nfc-write delegates to writeTicketToNfc', async () => {
-      const result = { success: true, tokenId: 7, tagUid: '04AABBCC' };
-      mockTicketsService.writeTicketToNfc.mockResolvedValue(result);
-
-      const res = await request(app.getHttpServer())
-        .post('/api/tickets/7/nfc-write')
-        .set('x-internal-key', 'test-internal-api-key')
-        .send({ walletAddress: '0x1234567890abcdef1234567890abcdef12345678' })
-        .expect(201);
-
-      expect(res.body).toEqual(result);
-      expect(mockTicketsService.writeTicketToNfc).toHaveBeenCalledWith(7, {
-        walletAddress: '0x1234567890abcdef1234567890abcdef12345678',
-      });
-    });
-
-    it('POST /api/tickets/:tokenId/nfc-prepare-write delegates to prepareNfcWrite', async () => {
-      const result = {
-        rawText: 'NFTIX1|7|0x1234567890abcdef1234567890abcdef12345678|abcd1234abcd1234',
-        tagUid: '04AABBCC',
-        ownerWallet: '0x1234567890abcdef1234567890abcdef12345678',
-      };
-      mockTicketsService.prepareNfcWrite.mockResolvedValue(result);
-
-      const res = await request(app.getHttpServer())
-        .post('/api/tickets/7/nfc-prepare-write')
-        .set('x-internal-key', 'test-internal-api-key')
-        .send({
-          tagUid: '04AABBCC',
-          walletAddress: '0x1234567890abcdef1234567890abcdef12345678',
-        })
-        .expect(201);
-
-      expect(res.body).toEqual(result);
-      expect(mockTicketsService.prepareNfcWrite).toHaveBeenCalledWith(7, {
-        tagUid: '04AABBCC',
-        walletAddress: '0x1234567890abcdef1234567890abcdef12345678',
-      });
-    });
-
-    it('POST /api/tickets/:tokenId/nfc-confirm-write delegates to confirmNfcWrite', async () => {
-      const result = {
-        success: true,
-        tokenId: 7,
-        tagUid: '04AABBCC',
-        ownerWallet: '0x1234567890abcdef1234567890abcdef12345678',
-      };
-      mockTicketsService.confirmNfcWrite.mockResolvedValue(result);
-
-      const res = await request(app.getHttpServer())
-        .post('/api/tickets/7/nfc-confirm-write')
-        .set('x-internal-key', 'test-internal-api-key')
-        .send({
-          tagUid: '04AABBCC',
-          walletAddress: '0x1234567890abcdef1234567890abcdef12345678',
-        })
-        .expect(201);
-
-      expect(res.body).toEqual(result);
-      expect(mockTicketsService.confirmNfcWrite).toHaveBeenCalledWith(7, {
-        tagUid: '04AABBCC',
-        walletAddress: '0x1234567890abcdef1234567890abcdef12345678',
-      });
     });
 
     it('POST /api/tickets/nfc/verify-tag delegates to verifyNfcTagPayload', async () => {

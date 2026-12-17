@@ -58,36 +58,6 @@ export async function checkLocalNfcBridgeStatus(): Promise<NfcStatus | null> {
   }
 }
 
-export async function tapLocalNfcBridge(): Promise<{
-  tagUid: string;
-  readerName: string;
-}> {
-  const res = await fetch(`${NFC_BRIDGE_URL}/tap`, {
-    method: "POST",
-    cache: "no-store",
-  });
-  return parseBridgeJson<{ tagUid: string; readerName: string }>(
-    res,
-    "Gagal membaca UID kartu NFC dari bridge lokal.",
-  );
-}
-
-export async function writeLocalNfcBridge(rawText: string): Promise<{
-  tagUid: string;
-  readerName: string;
-}> {
-  const res = await fetch(`${NFC_BRIDGE_URL}/write`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ rawText }),
-    cache: "no-store",
-  });
-  return parseBridgeJson<{ tagUid: string; readerName: string }>(
-    res,
-    "Gagal menulis payload ke tag NFC melalui bridge lokal.",
-  );
-}
-
 export async function readLocalNfcBridge(): Promise<{
   tagUid: string;
   rawText: string;

@@ -4,7 +4,6 @@ import { NfcService } from './nfc.service';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.NFC_BRIDGE_PORT || 3939);
-const MAX_BODY_BYTES = 64 * 1024;
 
 function setCorsHeaders(res: http.ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -21,45 +20,6 @@ function sendJson(
   setCorsHeaders(res);
   res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(payload));
-}
-
-function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let totalBytes = 0;
-
-    req.on('data', (chunk: Buffer) => {
-      totalBytes += chunk.length;
-      if (totalBytes > MAX_BODY_BYTES) {
-        req.destroy();
-        reject(new Error('Payload terlalu besar.'));
-        return;
-      }
-      chunks.push(chunk);
-    });
-
-    req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (!raw) {
-        resolve({});
-        return;
-      }
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          reject(new Error('Body JSON harus berupa objek.'));
-          return;
-        }
-        resolve(parsed as Record<string, unknown>);
-      } catch {
-        reject(new Error('Body JSON tidak valid.'));
-      }
-    });
-
-    req.on('error', (err) => {
-      reject(err);
-    });
-  });
 }
 
 function resolveErrorResponse(err: unknown): { status: number; message: string } {
@@ -103,39 +63,6 @@ async function main(): Promise<void> {
       if (req.method === 'GET' && urlPath === '/status') {
         await nfcService.ensureReaders();
         sendJson(res, 200, nfcService.getStatus());
-        return;
-      }
-
-      if (req.method === 'POST' && urlPath === '/tap') {
-        const result = await nfcService.waitForTapUid(15000);
-        sendJson(res, 200, result);
-        return;
-      }
-
-      if (req.method === 'POST' && urlPath === '/write') {
-        let body: Record<string, unknown>;
-        try {
-          body = await readJsonBody(req);
-        } catch (parseErr) {
-          sendJson(res, 400, {
-            message:
-              parseErr instanceof Error
-                ? parseErr.message
-                : 'Body JSON tidak valid.',
-          });
-          return;
-        }
-
-        const rawText = body.rawText;
-        if (typeof rawText !== 'string' || rawText.trim().length === 0) {
-          sendJson(res, 400, {
-            message: 'Field rawText wajib berupa string non-kosong.',
-          });
-          return;
-        }
-
-        const result = await nfcService.writeTicketTag(() => rawText, 15000);
-        sendJson(res, 200, result);
         return;
       }
 

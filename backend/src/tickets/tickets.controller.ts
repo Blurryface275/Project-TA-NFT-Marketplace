@@ -170,38 +170,6 @@ export class TicketsController {
     return this.ticketsService.verifyNfcTagPayload(body);
   }
 
-  // Endpoint untuk menyiapkan payload HMAC NFC sebelum ditulis oleh bridge lokal laptop
-  // POST http://localhost:3001/api/tickets/:tokenId/nfc-prepare-write
-  @Post(':tokenId/nfc-prepare-write')
-  async prepareNfcWrite(
-    @Param('tokenId', ParseIntPipe) tokenId: number,
-    @Body()
-    body: { tagUid: string; walletAddress?: string; organizerUserId?: number },
-  ) {
-    return this.ticketsService.prepareNfcWrite(tokenId, body);
-  }
-
-  // Endpoint untuk mengonfirmasi penulisan tag NFC dari bridge lokal & menyimpan UID ke cache
-  // POST http://localhost:3001/api/tickets/:tokenId/nfc-confirm-write
-  @Post(':tokenId/nfc-confirm-write')
-  async confirmNfcWrite(
-    @Param('tokenId', ParseIntPipe) tokenId: number,
-    @Body()
-    body: { tagUid: string; walletAddress?: string; organizerUserId?: number },
-  ) {
-    return this.ticketsService.confirmNfcWrite(tokenId, body);
-  }
-
-  // Endpoint untuk menulis payload tiket terenkripsi HMAC ke tag NFC
-  // POST http://localhost:3001/api/tickets/:tokenId/nfc-write
-  @Post(':tokenId/nfc-write')
-  async writeTicketToNfc(
-    @Param('tokenId', ParseIntPipe) tokenId: number,
-    @Body() body: { walletAddress?: string; organizerUserId?: number },
-  ) {
-    return this.ticketsService.writeTicketToNfc(tokenId, body);
-  }
-
   // Endpoint untuk memprovision payload HCE NFC HP & mengembalikan deep link
   // POST http://localhost:3001/api/tickets/:tokenId/nfc-hce-provision
   @Post(':tokenId/nfc-hce-provision')
@@ -210,22 +178,6 @@ export class TicketsController {
     @Body() body: ProvisionNfcHceDto,
   ) {
     return this.ticketsService.provisionNfcHce(tokenId, body);
-  }
-
-  // Antrean penulisan NFC otomatis (ketika HP lolos QR+NIK, laptop bridge menuliskan ke kartu NFC)
-  @Get('nfc/pending-writes')
-  getPendingNfcWrites(
-    @Query('organizerUserId', ParseIntPipe) organizerUserId: number,
-  ) {
-    return this.ticketsService.getPendingNfcWrites(organizerUserId);
-  }
-
-  @Post('nfc/pending-writes/:tokenId/dismiss')
-  dismissPendingNfcWrite(
-    @Param('tokenId', ParseIntPipe) tokenId: number,
-    @Body('organizerUserId', ParseIntPipe) organizerUserId: number,
-  ) {
-    return this.ticketsService.dismissPendingNfcWrite(organizerUserId, tokenId);
   }
 
   // Endpoint admin untuk melihat riwayat pembelian tiket (timestamp on-chain) dengan filter event/global

@@ -1,6 +1,5 @@
 import * as crypto from 'crypto';
 
-export const NFC_PAYLOAD_PREFIX = 'NFTIX1';
 export const NFC_HCE_PAYLOAD_PREFIX = 'NFTIXH1';
 export const NFC_HCE_AID = 'F04E465449583031';
 
@@ -14,20 +13,6 @@ export interface NfcTicketPayload {
 
 export function normalizeTagUid(uid: string): string {
   return uid.trim().replace(/[:\-\s]/g, '').toUpperCase();
-}
-
-export function computeNfcProof(params: {
-  tokenId: number;
-  ownerWallet: string;
-  tagUid: string;
-  secret: string;
-}): string {
-  const message = `${params.tokenId}:${params.ownerWallet.toLowerCase()}:${normalizeTagUid(params.tagUid)}`;
-  return crypto
-    .createHmac('sha256', params.secret)
-    .update(message)
-    .digest('hex')
-    .slice(0, 16);
 }
 
 export function generateHceTagId(): string {
@@ -58,39 +43,6 @@ export function buildNfcHceText(params: {
   return `${NFC_HCE_PAYLOAD_PREFIX}|${params.tokenId}|${params.ownerWallet.toLowerCase()}|${normalizeTagUid(params.hceTagId)}|${proof}`;
 }
 
-export function buildNfcTagText(params: {
-  tokenId: number;
-  ownerWallet: string;
-  tagUid: string;
-  secret: string;
-}): string {
-  const proof = computeNfcProof(params);
-  return `${NFC_PAYLOAD_PREFIX}|${params.tokenId}|${params.ownerWallet.toLowerCase()}|${proof}`;
-}
-
-export function encodeLengthPrefixedNfcBuffer(text: string): Buffer {
-  const textBytes = Buffer.from(text, 'utf8');
-  if (textBytes.length > 0xffff) {
-    throw new Error('NFC payload exceeds maximum 2-byte length header');
-  }
-  const totalPaddedLength = Math.ceil((2 + textBytes.length) / 4) * 4;
-  const buf = Buffer.alloc(totalPaddedLength, 0x00);
-  buf.writeUInt16BE(textBytes.length, 0);
-  textBytes.copy(buf, 2);
-  return buf;
-}
-
-export function decodeLengthPrefixedNfcBuffer(buf: Buffer): string | null {
-  if (!buf || buf.length < 2) {
-    return null;
-  }
-  const len = buf.readUInt16BE(0);
-  if (len <= 0 || 2 + len > buf.length) {
-    return null;
-  }
-  return buf.subarray(2, 2 + len).toString('utf8');
-}
-
 function parsePositiveTokenId(tokenIdStr: string): number | null {
   if (!/^\d+$/.test(tokenIdStr)) {
     return null;
@@ -110,62 +62,15 @@ function verifyProofTimingSafe(expectedProof: string, proofRaw: string): boolean
 
 export function parseAndVerifyNfcTicketText(params: {
   rawText: string;
-  tagUid: string;
   secret: string;
 }): NfcTicketPayload | null {
-  if (params.rawText.startsWith(`${NFC_HCE_PAYLOAD_PREFIX}|`)) {
-    const parts = params.rawText.split('|');
-    if (parts.length !== 5) {
-      return null;
-    }
-
-    const [prefix, tokenIdStr, ownerWalletRaw, hceTagIdRaw, proofRaw] = parts;
-    if (prefix !== NFC_HCE_PAYLOAD_PREFIX) {
-      return null;
-    }
-
-    const tokenId = parsePositiveTokenId(tokenIdStr);
-    if (!tokenId) {
-      return null;
-    }
-
-    if (
-      !/^0x[0-9a-fA-F]{40}$/.test(ownerWalletRaw) ||
-      !/^HCE[0-9A-F]{16}$/i.test(hceTagIdRaw) ||
-      !/^[0-9a-fA-F]{16}$/.test(proofRaw)
-    ) {
-      return null;
-    }
-
-    const ownerWallet = ownerWalletRaw.toLowerCase();
-    const hceTagId = normalizeTagUid(hceTagIdRaw);
-    const expectedProof = computeNfcHceProof({
-      tokenId,
-      ownerWallet,
-      hceTagId,
-      secret: params.secret,
-    });
-
-    if (!verifyProofTimingSafe(expectedProof, proofRaw)) {
-      return null;
-    }
-
-    return {
-      tokenId,
-      ownerWallet,
-      tagUid: hceTagId,
-      proof: proofRaw.toLowerCase(),
-      isHce: true,
-    };
-  }
-
   const parts = params.rawText.split('|');
-  if (parts.length !== 4) {
+  if (parts.length !== 5) {
     return null;
   }
 
-  const [prefix, tokenIdStr, ownerWalletRaw, proofRaw] = parts;
-  if (prefix !== NFC_PAYLOAD_PREFIX) {
+  const [prefix, tokenIdStr, ownerWalletRaw, hceTagIdRaw, proofRaw] = parts;
+  if (prefix !== NFC_HCE_PAYLOAD_PREFIX) {
     return null;
   }
 
@@ -176,21 +81,18 @@ export function parseAndVerifyNfcTicketText(params: {
 
   if (
     !/^0x[0-9a-fA-F]{40}$/.test(ownerWalletRaw) ||
+    !/^HCE[0-9A-F]{16}$/i.test(hceTagIdRaw) ||
     !/^[0-9a-fA-F]{16}$/.test(proofRaw)
   ) {
     return null;
   }
 
   const ownerWallet = ownerWalletRaw.toLowerCase();
-  const normalizedUid = normalizeTagUid(params.tagUid);
-  if (!normalizedUid) {
-    return null;
-  }
-
-  const expectedProof = computeNfcProof({
+  const hceTagId = normalizeTagUid(hceTagIdRaw);
+  const expectedProof = computeNfcHceProof({
     tokenId,
     ownerWallet,
-    tagUid: normalizedUid,
+    hceTagId,
     secret: params.secret,
   });
 
@@ -201,7 +103,8 @@ export function parseAndVerifyNfcTicketText(params: {
   return {
     tokenId,
     ownerWallet,
-    tagUid: normalizedUid,
+    tagUid: hceTagId,
     proof: proofRaw.toLowerCase(),
+    isHce: true,
   };
 }

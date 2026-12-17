@@ -8,8 +8,6 @@ import {
 import {
   NFC_HCE_AID,
   NFC_HCE_PAYLOAD_PREFIX,
-  decodeLengthPrefixedNfcBuffer,
-  encodeLengthPrefixedNfcBuffer,
   normalizeTagUid,
 } from './nfc-payload';
 
@@ -23,13 +21,6 @@ export interface NfcReaderLike {
   name: string;
   autoProcessing?: boolean;
   on(event: string, listener: (...args: any[]) => void): this;
-  read(blockNumber: number, length: number, blockSize?: number): Promise<Buffer>;
-  write(blockNumber: number, data: Buffer, blockSize?: number): Promise<void>;
-  authenticate?(
-    blockNumber: number,
-    keyType: number,
-    key: string | Buffer,
-  ): Promise<void>;
   transmit?(data: Buffer, maxResponseLength: number): Promise<Buffer>;
 }
 
@@ -50,14 +41,6 @@ interface TapWaiter {
   reject: (err: Error) => void;
   timer: NodeJS.Timeout;
 }
-
-const MIFARE_KEY_TYPE_A = 0x60;
-const MIFARE_KEY_TYPE_B = 0x61;
-const MIFARE_DEFAULT_KEY = 'ffffffffffff';
-const MIFARE_DATA_BLOCKS = [4, 5, 6, 8, 9, 10] as const;
-const MIFARE_BLOCK_SIZE = 16;
-const MAX_TYPE2_PAYLOAD_BYTES = 512;
-const MAX_MIFARE_PAYLOAD_BYTES = MIFARE_DATA_BLOCKS.length * MIFARE_BLOCK_SIZE - 2;
 
 @Injectable()
 export class NfcService implements OnModuleInit, OnModuleDestroy {
@@ -247,34 +230,6 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async writeTicketTag(
-    buildTextForUid: (tagUid: string) => string,
-    timeoutMs = 15000,
-  ): Promise<{ tagUid: string; readerName: string }> {
-    const tap = await this.getTargetTap(timeoutMs);
-    if (!tap.uid) {
-      throw new BadRequestException('UID kartu NFC tidak terbaca.');
-    }
-
-    const expectedText = buildTextForUid(tap.uid);
-    const encodedBuffer = encodeLengthPrefixedNfcBuffer(expectedText);
-
-    await this.writeTagBytes(tap.reader, tap.card, encodedBuffer);
-
-    const readBackBuffer = await this.readTagBytes(tap.reader, tap.card);
-    const decodedText = decodeLengthPrefixedNfcBuffer(readBackBuffer);
-    if (decodedText !== expectedText) {
-      throw new BadRequestException(
-        'Verifikasi baca-ulang kartu NFC gagal: payload tidak sesuai.',
-      );
-    }
-
-    return {
-      tagUid: tap.uid,
-      readerName: tap.readerName,
-    };
-  }
-
   async tryReadHcePayload(
     reader: NfcReaderLike,
   ): Promise<{ tagUid: string; rawText: string } | null> {
@@ -328,37 +283,9 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
       };
     }
 
-    if (!tap.uid) {
-      throw new BadRequestException('UID kartu NFC tidak terbaca.');
-    }
-
-    const readBuffer = await this.readTagBytes(tap.reader, tap.card);
-    const rawText = decodeLengthPrefixedNfcBuffer(readBuffer);
-    if (!rawText) {
-      throw new BadRequestException(
-        'Kartu NFC kosong atau format payload tiket tidak valid.',
-      );
-    }
-
-    return {
-      tagUid: tap.uid,
-      rawText,
-      readerName: tap.readerName,
-    };
-  }
-
-  async waitForTapUid(
-    timeoutMs = 15000,
-  ): Promise<{ tagUid: string; readerName: string }> {
-    const tap = await this.getTargetTap(timeoutMs);
-    if (!tap.uid) {
-      throw new BadRequestException('UID kartu NFC tidak terbaca.');
-    }
-
-    return {
-      tagUid: tap.uid,
-      readerName: tap.readerName,
-    };
+    throw new BadRequestException(
+      'Yang ditempel bukan HP dengan tiket NFTix aktif. Buka aplikasi NFTix NFC di HP, lalu tempel lagi.',
+    );
   }
 
   private async getTargetTap(timeoutMs = 15000): Promise<NfcTapTarget> {
@@ -388,7 +315,7 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
           }
           reject(
             new BadRequestException(
-              'Waktu tunggu tap kartu NFC habis (15 detik). Silakan tempelkan kartu ke reader.',
+              'Waktu tunggu tap NFC habis (15 detik). Tempelkan HP ke reader.',
             ),
           );
         }, timeoutMs),
@@ -396,165 +323,5 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
 
       this.tapWaiters.push(waiter);
     });
-  }
-
-  private isMifareClassicCard(
-    reader: NfcReaderLike,
-    card: NfcCardLike,
-  ): boolean {
-    if (typeof reader.authenticate !== 'function') return false;
-    return normalizeTagUid(card?.uid ?? '').length === 8;
-  }
-
-  private async readTagBytes(
-    reader: NfcReaderLike,
-    card: NfcCardLike,
-  ): Promise<Buffer> {
-    if (this.isMifareClassicCard(reader, card)) {
-      return this.readMifareClassicBytes(reader, card);
-    }
-
-    try {
-      const headerBuf = await reader.read(4, 4, 4);
-      if (headerBuf.length < 2) {
-        throw new Error('Header panjang payload NFC terlalu pendek');
-      }
-      const payloadLen = headerBuf.readUInt16BE(0);
-      if (payloadLen <= 0 || payloadLen > MAX_TYPE2_PAYLOAD_BYTES) {
-        throw new Error(`Panjang payload NFC tidak valid: ${payloadLen}`);
-      }
-      const totalPaddedLen = Math.ceil((2 + payloadLen) / 4) * 4;
-      return await reader.read(4, totalPaddedLen, 4);
-    } catch (type2Err) {
-      if (typeof reader.authenticate !== 'function') {
-        throw new BadRequestException(
-          `Gagal membaca kartu NFC: ${type2Err instanceof Error ? type2Err.message : String(type2Err)}`,
-        );
-      }
-      return this.readMifareClassicBytes(reader, card);
-    }
-  }
-
-  private async writeTagBytes(
-    reader: NfcReaderLike,
-    card: NfcCardLike,
-    data: Buffer,
-  ): Promise<void> {
-    if (this.isMifareClassicCard(reader, card)) {
-      await this.writeMifareClassicBytes(reader, card, data);
-      return;
-    }
-
-    try {
-      await reader.write(4, data, 4);
-    } catch (type2Err) {
-      if (typeof reader.authenticate !== 'function') {
-        throw new BadRequestException(
-          `Gagal menulis ke kartu NFC: ${type2Err instanceof Error ? type2Err.message : String(type2Err)}`,
-        );
-      }
-      await this.writeMifareClassicBytes(reader, card, data);
-    }
-  }
-
-  private async authenticateMifareBlock(
-    reader: NfcReaderLike,
-    block: number,
-  ): Promise<void> {
-    try {
-      await reader.authenticate!(block, MIFARE_KEY_TYPE_A, MIFARE_DEFAULT_KEY);
-    } catch {
-      await reader.authenticate!(block, MIFARE_KEY_TYPE_B, MIFARE_DEFAULT_KEY);
-    }
-  }
-
-  private async readMifareClassicBytes(
-    reader: NfcReaderLike,
-    _card: NfcCardLike,
-  ): Promise<Buffer> {
-    if (typeof reader.authenticate !== 'function') {
-      throw new BadRequestException(
-        'Reader tidak mendukung autentikasi MIFARE Classic.',
-      );
-    }
-
-    await this.authenticateMifareBlock(reader, 4);
-    const firstBlock = await reader.read(4, MIFARE_BLOCK_SIZE, MIFARE_BLOCK_SIZE);
-    if (firstBlock.length < 2) {
-      throw new BadRequestException('Header MIFARE Classic tidak valid.');
-    }
-
-    const payloadLen = firstBlock.readUInt16BE(0);
-    if (payloadLen <= 0 || payloadLen > MAX_MIFARE_PAYLOAD_BYTES) {
-      throw new BadRequestException(
-        'Kartu MIFARE Classic kosong atau payload melebihi kapasitas.',
-      );
-    }
-
-    const totalBytesNeeded = 2 + payloadLen;
-    const blocksNeeded = Math.ceil(totalBytesNeeded / MIFARE_BLOCK_SIZE);
-    const chunks: Buffer[] = [firstBlock];
-
-    let authenticatedSector2 = false;
-    for (let i = 1; i < blocksNeeded; i += 1) {
-      const block = MIFARE_DATA_BLOCKS[i];
-      if (block === undefined) {
-        break;
-      }
-      if (block >= 8 && !authenticatedSector2) {
-        await this.authenticateMifareBlock(reader, 8);
-        authenticatedSector2 = true;
-      }
-      const chunk = await reader.read(
-        block,
-        MIFARE_BLOCK_SIZE,
-        MIFARE_BLOCK_SIZE,
-      );
-      chunks.push(chunk);
-    }
-
-    return Buffer.concat(chunks);
-  }
-
-  private async writeMifareClassicBytes(
-    reader: NfcReaderLike,
-    _card: NfcCardLike,
-    data: Buffer,
-  ): Promise<void> {
-    if (typeof reader.authenticate !== 'function') {
-      throw new BadRequestException(
-        'Reader tidak mendukung autentikasi MIFARE Classic.',
-      );
-    }
-
-    const maxBytes = MIFARE_DATA_BLOCKS.length * MIFARE_BLOCK_SIZE;
-    if (data.length > maxBytes) {
-      throw new BadRequestException(
-        `Ukuran payload NFC (${data.length} byte) melebihi kapasitas MIFARE Classic (${maxBytes} byte).`,
-      );
-    }
-
-    await this.authenticateMifareBlock(reader, 4);
-
-    let authenticatedSector2 = false;
-    const blocksCount = Math.ceil(data.length / MIFARE_BLOCK_SIZE);
-    for (let i = 0; i < blocksCount; i += 1) {
-      const block = MIFARE_DATA_BLOCKS[i];
-      if (block === undefined) {
-        break;
-      }
-      if (block >= 8 && !authenticatedSector2) {
-        await this.authenticateMifareBlock(reader, 8);
-        authenticatedSector2 = true;
-      }
-
-      const slice = data.subarray(
-        i * MIFARE_BLOCK_SIZE,
-        (i + 1) * MIFARE_BLOCK_SIZE,
-      );
-      const blockBuf = Buffer.alloc(MIFARE_BLOCK_SIZE, 0x00);
-      slice.copy(blockBuf, 0);
-      await reader.write(block, blockBuf, MIFARE_BLOCK_SIZE);
-    }
   }
 }

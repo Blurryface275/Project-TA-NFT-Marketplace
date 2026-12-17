@@ -2,8 +2,6 @@ import { EventEmitter } from 'events';
 import {
   NFC_HCE_AID,
   buildNfcHceText,
-  buildNfcTagText,
-  encodeLengthPrefixedNfcBuffer,
   generateHceTagId,
 } from './nfc-payload';
 import { NfcReaderLike, NfcService } from './nfc.service';
@@ -12,41 +10,7 @@ class MockHceCapableReader extends EventEmitter implements NfcReaderLike {
   name = 'ACS ACR122 HCE 0';
   autoProcessing = false;
   public lastApdu: Buffer | null = null;
-  public pages = new Map<number, Buffer>();
   public transmitImpl?: (data: Buffer, maxResponseLength: number) => Promise<Buffer>;
-
-  async read(
-    blockNumber: number,
-    length: number,
-    blockSize = 4,
-  ): Promise<Buffer> {
-    const out = Buffer.alloc(length, 0x00);
-    const totalPages = Math.ceil(length / blockSize);
-    for (let i = 0; i < totalPages; i += 1) {
-      const pageBuf =
-        this.pages.get(blockNumber + i) ?? Buffer.alloc(blockSize, 0x00);
-      pageBuf.copy(
-        out,
-        i * blockSize,
-        0,
-        Math.min(blockSize, length - i * blockSize),
-      );
-    }
-    return out;
-  }
-
-  async write(
-    blockNumber: number,
-    data: Buffer,
-    blockSize = 4,
-  ): Promise<void> {
-    const totalPages = Math.ceil(data.length / blockSize);
-    for (let i = 0; i < totalPages; i += 1) {
-      const pageBuf = Buffer.alloc(blockSize, 0x00);
-      data.copy(pageBuf, 0, i * blockSize, (i + 1) * blockSize);
-      this.pages.set(blockNumber + i, pageBuf);
-    }
-  }
 
   async transmit(data: Buffer, maxResponseLength: number): Promise<Buffer> {
     this.lastApdu = data;
@@ -92,62 +56,6 @@ describe('NfcService HCE APDU support', () => {
     service.onModuleDestroy();
   });
 
-  it('falls back to physical tag read when transmit returns 6A 82', async () => {
-    const service = new NfcService();
-    const reader = new MockHceCapableReader();
-    service.registerReader(reader);
-
-    const physicalUid = '04AABBCC112233';
-    const physicalText = buildNfcTagText({
-      tokenId: 12,
-      ownerWallet: wallet,
-      tagUid: physicalUid,
-      secret,
-    });
-    await reader.write(4, encodeLengthPrefixedNfcBuffer(physicalText), 4);
-
-    reader.transmitImpl = async () => Buffer.from([0x6a, 0x82]);
-    reader.emit('card', { uid: physicalUid });
-
-    const result = await service.readTicketTag(1000);
-    expect(result).toEqual({
-      tagUid: physicalUid,
-      rawText: physicalText,
-      readerName: reader.name,
-    });
-
-    service.onModuleDestroy();
-  });
-
-  it('falls back to physical tag read when transmit throws an error', async () => {
-    const service = new NfcService();
-    const reader = new MockHceCapableReader();
-    service.registerReader(reader);
-
-    const physicalUid = '04DDEEFF445566';
-    const physicalText = buildNfcTagText({
-      tokenId: 99,
-      ownerWallet: wallet,
-      tagUid: physicalUid,
-      secret,
-    });
-    await reader.write(4, encodeLengthPrefixedNfcBuffer(physicalText), 4);
-
-    reader.transmitImpl = async () => {
-      throw new Error('APDU transmit unsupported');
-    };
-    reader.emit('card', { uid: physicalUid });
-
-    const result = await service.readTicketTag(1000);
-    expect(result).toEqual({
-      tagUid: physicalUid,
-      rawText: physicalText,
-      readerName: reader.name,
-    });
-
-    service.onModuleDestroy();
-  });
-
   // Event 'card' tanpa uid = perilaku asli nfc-pcsc saat autoProcessing false
   it('reads the UID itself, then reads the ticket from a phone', async () => {
     const service = new NfcService();
@@ -179,16 +87,16 @@ describe('NfcService HCE APDU support', () => {
     service.onModuleDestroy();
   });
 
-  it('still writes a wristband whose UID the service reads itself', async () => {
+  it('rejects a card that is not a phone with an active ticket', async () => {
     const service = new NfcService();
     const reader = new MockHceCapableReader();
     service.registerReader(reader);
-    reader.transmitImpl = async () => Buffer.from('04AABBCC1122339000', 'hex');
+    reader.transmitImpl = async () => Buffer.from([0x6a, 0x82]);
+    reader.emit('card', { uid: '04AABBCC112233' });
 
-    const pending = service.writeTicketTag((uid) => `tag:${uid}`, 1000);
-    reader.emit('card', { type: 'TAG_ISO_14443_3' });
-
-    await expect(pending).resolves.toMatchObject({ tagUid: '04AABBCC112233' });
+    await expect(service.readTicketTag(1000)).rejects.toThrow(
+      'bukan HP dengan tiket NFTix aktif',
+    );
     service.onModuleDestroy();
   });
 

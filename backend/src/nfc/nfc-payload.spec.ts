@@ -2,16 +2,14 @@ import {
   NFC_HCE_AID,
   NFC_HCE_PAYLOAD_PREFIX,
   buildNfcHceText,
-  buildNfcTagText,
   computeNfcHceProof,
   generateHceTagId,
   parseAndVerifyNfcTicketText,
 } from './nfc-payload';
 
-describe('nfc-payload HCE & backward compatibility', () => {
+describe('nfc-payload HCE', () => {
   const secret = 'test-nfc-hce-secret';
   const wallet = '0xAbCdEf1234567890abcdef1234567890aBcDeF12';
-  const physicalUid = '04:ab-cd 12:34:56:78';
 
   it('exports expected HCE constants and generates 19-char HCE tag IDs', () => {
     expect(NFC_HCE_PAYLOAD_PREFIX).toBe('NFTIXH1');
@@ -40,7 +38,6 @@ describe('nfc-payload HCE & backward compatibility', () => {
 
     const verified = parseAndVerifyNfcTicketText({
       rawText: text,
-      tagUid: '',
       secret,
     });
 
@@ -72,7 +69,6 @@ describe('nfc-payload HCE & backward compatibility', () => {
     expect(
       parseAndVerifyNfcTicketText({
         rawText: `${parts[0]}|8|${parts[2]}|${parts[3]}|${parts[4]}`,
-        tagUid: hceTagId,
         secret,
       }),
     ).toBeNull();
@@ -81,7 +77,6 @@ describe('nfc-payload HCE & backward compatibility', () => {
     expect(
       parseAndVerifyNfcTicketText({
         rawText: `${parts[0]}|${parts[1]}|0x0000000000000000000000000000000000000001|${parts[3]}|${parts[4]}`,
-        tagUid: hceTagId,
         secret,
       }),
     ).toBeNull();
@@ -90,7 +85,6 @@ describe('nfc-payload HCE & backward compatibility', () => {
     expect(
       parseAndVerifyNfcTicketText({
         rawText: `${parts[0]}|${parts[1]}|${parts[2]}|HCEFFFFFFFFFFFFFFFF|${parts[4]}`,
-        tagUid: hceTagId,
         secret,
       }),
     ).toBeNull();
@@ -99,7 +93,6 @@ describe('nfc-payload HCE & backward compatibility', () => {
     expect(
       parseAndVerifyNfcTicketText({
         rawText: `${parts[0]}|${parts[1]}|${parts[2]}|BAD123|${parts[4]}`,
-        tagUid: hceTagId,
         secret,
       }),
     ).toBeNull();
@@ -108,7 +101,6 @@ describe('nfc-payload HCE & backward compatibility', () => {
     expect(
       parseAndVerifyNfcTicketText({
         rawText: validText,
-        tagUid: hceTagId,
         secret: 'wrong-secret',
       }),
     ).toBeNull();
@@ -117,32 +109,9 @@ describe('nfc-payload HCE & backward compatibility', () => {
     expect(
       parseAndVerifyNfcTicketText({
         rawText: `${parts[0]}|${parts[1]}|${parts[2]}|${parts[3]}`,
-        tagUid: hceTagId,
         secret,
       }),
     ).toBeNull();
   });
 
-  it('keeps NFTIX1 physical tag parsing and verification intact', () => {
-    const physicalText = buildNfcTagText({
-      tokenId: 42,
-      ownerWallet: wallet,
-      tagUid: physicalUid,
-      secret,
-    });
-
-    const verified = parseAndVerifyNfcTicketText({
-      rawText: physicalText,
-      tagUid: physicalUid,
-      secret,
-    });
-
-    expect(verified).toEqual({
-      tokenId: 42,
-      ownerWallet: wallet.toLowerCase(),
-      tagUid: '04ABCD12345678',
-      proof: expect.stringMatching(/^[0-9a-f]{16}$/),
-    });
-    expect(verified?.isHce).toBeUndefined();
-  });
 });

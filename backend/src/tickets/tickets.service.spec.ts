@@ -11,7 +11,7 @@ import { TicketCategory } from '../events/entities/ticket-category.entity';
 import { MailService } from '../auth/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NfcService } from '../nfc/nfc.service';
-import { buildNfcTagText, computeNfcHceProof, computeNfcProof } from '../nfc/nfc-payload';
+import { buildNfcHceText, computeNfcHceProof } from '../nfc/nfc-payload';
 import { Order, OrderStatus } from './entities/order.entity';
 import { ResaleListing, ResaleStatus } from './entities/resale-listing.entity';
 import { TicketCache } from './entities/ticket-cache.entity';
@@ -2611,7 +2611,7 @@ describe('TicketsService - getTicket', () => {
   });
 });
 
-describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
+describe('TicketsService - NFC phone read & 0xnfc dual-scan gate', () => {
   let service: TicketsService;
   let ticketCacheRepository: {
     findOne: jest.Mock;
@@ -2623,7 +2623,6 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
   };
   let nfcService: {
     getStatus: jest.Mock;
-    writeTicketTag: jest.Mock;
     readTicketTag: jest.Mock;
   };
   let readContractMock: jest.Mock;
@@ -2640,7 +2639,7 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
   const nikPepper = 'test-nik-pepper-0123456789abcdef0123';
   const nfcSecret = 'test-nfc-hmac-secret-0123456789abcdef';
   const validNikHash = hashNik(validNik, nikPepper);
-  const activeTagUid = '04A1B2C3D4E5F6';
+  const activeTagUid = 'HCE0123456789ABCDEF';
 
   beforeEach(async () => {
     queryBuilderExecuteMock = jest.fn().mockResolvedValue({ affected: 1 });
@@ -2681,13 +2680,6 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
         available: true,
         readers: ['ACS ACR122 0'],
         activeCardUid: activeTagUid,
-      }),
-      writeTicketTag: jest.fn().mockImplementation(async (buildTextForUid) => {
-        buildTextForUid(activeTagUid);
-        return {
-          tagUid: activeTagUid,
-          readerName: 'ACS ACR122 0',
-        };
       }),
       readTicketTag: jest.fn(),
     };
@@ -2778,62 +2770,11 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
     };
   });
 
-  it('writeTicketToNfc succeeds for ticket owner and updates nfcTagUid in ticket_cache', async () => {
-    const result = await service.writeTicketToNfc(7, {
-      walletAddress: ownerWallet,
-    });
-
-    expect(result).toEqual({
-      success: true,
-      tokenId: 7,
-      tagUid: activeTagUid,
-      ownerWallet,
-      readerName: 'ACS ACR122 0',
-    });
-    expect(nfcService.writeTicketTag).toHaveBeenCalledTimes(1);
-    expect(ticketCacheRepository.update).toHaveBeenCalledWith(
-      { tokenId: 7 },
-      expect.objectContaining({
-        nfcTagUid: activeTagUid,
-        syncedAt: expect.any(Date),
-      }),
-    );
-  });
-
-  it('writeTicketToNfc throws ForbiddenException for non-owner', async () => {
-    await expect(
-      service.writeTicketToNfc(7, { walletAddress: otherWallet }),
-    ).rejects.toThrow(ForbiddenException);
-    expect(nfcService.writeTicketTag).not.toHaveBeenCalled();
-  });
-
-  it('writeTicketToNfc rejects already-used ticket', async () => {
-    readContractMock.mockResolvedValueOnce({
-      tokenId: 7n,
-      eventId: 1n,
-      categoryId: 2n,
-      eventName: 'Soundfest 2027',
-      categoryName: 'VIP',
-      organizerName: 'NFTix Org',
-      eventURI: 'ipfs://meta',
-      originalPrice: 500000n,
-      used: true,
-      owner: ownerWallet,
-      ownerIdentityHash: validNikHash,
-      purchasedAt: 1800000000n,
-    });
-
-    await expect(
-      service.writeTicketToNfc(7, { walletAddress: ownerWallet }),
-    ).rejects.toThrow(BadRequestException);
-    expect(nfcService.writeTicketTag).not.toHaveBeenCalled();
-  });
-
   it('readTicketFromNfc returns verified ticket payload and nfcProof for active tag', async () => {
-    const rawText = buildNfcTagText({
+    const rawText = buildNfcHceText({
       tokenId: 7,
       ownerWallet,
-      tagUid: activeTagUid,
+      hceTagId: activeTagUid,
       secret: nfcSecret,
     });
     nfcService.readTicketTag.mockResolvedValue({
@@ -2848,10 +2789,10 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
       tokenId: 7,
       walletAddress: ownerWallet,
       tagUid: activeTagUid,
-      nfcProof: computeNfcProof({
+      nfcProof: computeNfcHceProof({
         tokenId: 7,
         ownerWallet,
-        tagUid: activeTagUid,
+        hceTagId: activeTagUid,
         secret: nfcSecret,
       }),
       eventName: 'Soundfest 2027',
@@ -2865,11 +2806,11 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
   });
 
   it('readTicketFromNfc rejects outdated nfcTagUid after resale or rewrite', async () => {
-    const oldTagUid = '04FFEEDDCCBBAA';
-    const rawText = buildNfcTagText({
+    const oldTagUid = 'HCE00000000000000AA';
+    const rawText = buildNfcHceText({
       tokenId: 7,
       ownerWallet,
-      tagUid: oldTagUid,
+      hceTagId: oldTagUid,
       secret: nfcSecret,
     });
     nfcService.readTicketTag.mockResolvedValue({
@@ -2883,55 +2824,12 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
     );
   });
 
-  it('verifyDualScanGate in 0xnfc mode verifies HMAC, nfcTagUid, KTP NIK, calls markUsed, and returns Tag NFC + KTP Fisik', async () => {
-    const nfcProof = computeNfcProof({
-      tokenId: 7,
-      ownerWallet,
-      tagUid: activeTagUid,
-      secret: nfcSecret,
-    });
-
-    const res = await service.verifyDualScanGate({
-      tokenId: 7,
-      walletAddress: ownerWallet,
-      signature: '0xnfc',
-      nfcTagUid: activeTagUid,
-      nfcProof,
-      nik: validNik,
-      organizerUserId,
-    });
-
-    expect(res.success).toBe(true);
-    expect(res.verificationMethod).toBe('Tag NFC + KTP Fisik');
-    expect(writeContractMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        functionName: 'markUsed',
-        args: [7n],
-      }),
-    );
-  });
-
-  it('verifyDualScanGate in 0xnfc mode rejects tampered nfcProof', async () => {
-    await expect(
-      service.verifyDualScanGate({
-        tokenId: 7,
-        walletAddress: ownerWallet,
-        signature: '0xnfc',
-        nfcTagUid: activeTagUid,
-        nfcProof: '0000000000000000',
-        nik: validNik,
-        organizerUserId,
-      }),
-    ).rejects.toThrow(BadRequestException);
-    expect(writeContractMock).not.toHaveBeenCalled();
-  });
-
   it('verifyDualScanGate in 0xnfc mode rejects mismatched nfcTagUid against ticket_cache', async () => {
-    const wrongUid = '04998877665544';
-    const nfcProof = computeNfcProof({
+    const wrongUid = 'HCE0000000000000044';
+    const nfcProof = computeNfcHceProof({
       tokenId: 7,
       ownerWallet,
-      tagUid: wrongUid,
+      hceTagId: wrongUid,
       secret: nfcSecret,
     });
 
@@ -2949,71 +2847,16 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
     expect(writeContractMock).not.toHaveBeenCalled();
   });
 
-  it('prepareNfcWrite validates ownership and returns signed rawText for normalized tagUid', async () => {
-    const result = await service.prepareNfcWrite(7, {
-      tagUid: '04:a1:b2:c3:d4:e5:f6',
-      walletAddress: ownerWallet,
-    });
-
-    expect(result).toEqual({
-      rawText: buildNfcTagText({
-        tokenId: 7,
-        ownerWallet,
-        tagUid: activeTagUid,
-        secret: nfcSecret,
-      }),
-      tagUid: activeTagUid,
-      ownerWallet,
-    });
-  });
-
-  it('prepareNfcWrite throws ForbiddenException for non-owner and rejects invalid tagUid', async () => {
-    await expect(
-      service.prepareNfcWrite(7, {
-        tagUid: '   ',
-        walletAddress: ownerWallet,
-      }),
-    ).rejects.toThrow(BadRequestException);
-
-    await expect(
-      service.prepareNfcWrite(7, {
-        tagUid: activeTagUid,
-        walletAddress: otherWallet,
-      }),
-    ).rejects.toThrow(ForbiddenException);
-  });
-
-  it('confirmNfcWrite updates nfcTagUid in ticket_cache for authorized actor', async () => {
-    const newUid = '04:11:22:33:44:55:66';
-    const result = await service.confirmNfcWrite(7, {
-      tagUid: newUid,
-      walletAddress: ownerWallet,
-    });
-
-    expect(result).toEqual({
-      success: true,
-      tokenId: 7,
-      tagUid: '04112233445566',
-      ownerWallet,
-    });
-    expect(ticketCacheRepository.update).toHaveBeenCalledWith(
-      { tokenId: 7 },
-      expect.objectContaining({
-        nfcTagUid: '04112233445566',
-      }),
-    );
-  });
-
   it('verifyNfcTagPayload verifies rawText + tagUid and returns ticket payload', async () => {
-    const rawText = buildNfcTagText({
+    const rawText = buildNfcHceText({
       tokenId: 7,
       ownerWallet,
-      tagUid: activeTagUid,
+      hceTagId: activeTagUid,
       secret: nfcSecret,
     });
 
     const result = await service.verifyNfcTagPayload({
-      tagUid: '04:a1:b2:c3:d4:e5:f6',
+      tagUid: activeTagUid,
       rawText,
     });
 
@@ -3021,10 +2864,10 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
       tokenId: 7,
       walletAddress: ownerWallet,
       tagUid: activeTagUid,
-      nfcProof: computeNfcProof({
+      nfcProof: computeNfcHceProof({
         tokenId: 7,
         ownerWallet,
-        tagUid: activeTagUid,
+        hceTagId: activeTagUid,
         secret: nfcSecret,
       }),
       eventName: 'Soundfest 2027',
@@ -3103,7 +2946,7 @@ describe('TicketsService - NFC write, read & 0xnfc dual-scan gate', () => {
     });
 
     expect(res.success).toBe(true);
-    expect(res.verificationMethod).toBe('Tag NFC + KTP Fisik');
+    expect(res.verificationMethod).toBe('Tiket NFC di HP + KTP Fisik');
     expect(writeContractMock).toHaveBeenCalledWith(
       expect.objectContaining({
         functionName: 'markUsed',

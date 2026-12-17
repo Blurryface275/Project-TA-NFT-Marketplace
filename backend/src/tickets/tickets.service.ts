@@ -44,9 +44,7 @@ import { NotificationType } from '../notifications/entities/notification.entity'
 import { NfcService } from '../nfc/nfc.service';
 import {
   buildNfcHceText,
-  buildNfcTagText,
   computeNfcHceProof,
-  computeNfcProof,
   generateHceTagId,
   NfcTicketPayload,
   normalizeTagUid,
@@ -81,17 +79,6 @@ export class TicketsService {
       message: string;
       amount: number;
     }
-  >();
-
-  private readonly pendingNfcWriteQueue = new Map<
-    number,
-    Array<{
-      tokenId: number;
-      eventName: string | null;
-      categoryName: string | null;
-      ownerName: string | null;
-      queuedAt: string;
-    }>
   >();
 
   constructor(
@@ -589,63 +576,22 @@ export class TicketsService {
     );
   }
 
-  private async assertCanWriteTicketNfc(
-    tokenId: number,
-    actor: { walletAddress?: string; organizerUserId?: number },
-  ) {
+  // Hanya pemilik tiket yang boleh menyimpan tiketnya ke HP, dan hanya sebelum dipakai
+  private async assertCanWriteTicketNfc(tokenId: number, walletAddress?: string) {
     const ticket = await this.getTicket(tokenId);
-
     const cachedTicket = await this.ticketCacheRepository.findOne({
       where: { tokenId },
     });
 
-    const actorWallet = actor.walletAddress?.trim();
-    const isOwner =
-      Boolean(actorWallet) &&
-      ticket.owner.toLowerCase() === actorWallet!.toLowerCase();
-
-    let isOrganizerOwner = false;
-    if (
-      !isOwner &&
-      actor.organizerUserId !== undefined &&
-      actor.organizerUserId !== null
-    ) {
-      const organizerRows = await this.orderRepository.manager.query(
-        'SELECT id FROM organizers WHERE users_id = ? LIMIT 1',
-        [actor.organizerUserId],
-      );
-      const eventRows = cachedTicket?.eventsId
-        ? await this.orderRepository.manager.query(
-            'SELECT id, organizers_id FROM events WHERE id = ? LIMIT 1',
-            [cachedTicket.eventsId],
-          )
-        : await this.orderRepository.manager.query(
-            'SELECT id, organizers_id FROM events WHERE on_chain_event_id = ? LIMIT 1',
-            [String(ticket.eventId)],
-          );
-
-      isOrganizerOwner =
-        Boolean(organizerRows && organizerRows.length > 0) &&
-        Boolean(eventRows && eventRows.length > 0) &&
-        Number(eventRows[0].organizers_id) === Number(organizerRows[0].id);
+    const actorWallet = walletAddress?.trim();
+    if (!actorWallet || ticket.owner.toLowerCase() !== actorWallet.toLowerCase()) {
+      throw new ForbiddenException('Anda tidak berhak menyimpan tiket ini ke HP.');
     }
-
-    if (!isOwner && !isOrganizerOwner) {
-      throw new ForbiddenException(
-        'Anda tidak berhak menulis tiket ini ke tag NFC.',
-      );
-    }
-
     if (!cachedTicket) {
       throw new BadRequestException('Data cache tiket belum ditemukan.');
     }
-
-    // Pembeli biasa tidak boleh menulis ulang tiket yang sudah terpakai;
-    // Organizer pemilik event tetap boleh menulis gelang NFC setelah check-in QR + NIK.
-    if (!isOrganizerOwner && (ticket.used || Boolean(cachedTicket.used))) {
-      throw new BadRequestException(
-        'Tiket sudah dipakai, tidak dapat ditulis ke tag NFC.',
-      );
+    if (ticket.used || Boolean(cachedTicket.used)) {
+      throw new BadRequestException('Tiket sudah dipakai, tidak dapat disimpan ke HP.');
     }
 
     return { ticket, cachedTicket };
@@ -881,99 +827,14 @@ export class TicketsService {
     };
   }
 
-  async writeTicketToNfc(
-    tokenId: number,
-    actor: { walletAddress?: string; organizerUserId?: number },
-  ) {
-    if (!this.nfcService) {
-      throw new BadRequestException('Layanan NFC tidak tersedia.');
-    }
-
-    const { ticket } = await this.assertCanWriteTicketNfc(tokenId, actor);
-
-    const secret = this.getNfcSecret();
-    const result = await this.nfcService.writeTicketTag((tagUid) =>
-      buildNfcTagText({
-        tokenId,
-        ownerWallet: ticket.owner,
-        tagUid,
-        secret,
-      }),
-    );
-
-    await this.ticketCacheRepository.update(
-      { tokenId },
-      { nfcTagUid: result.tagUid, syncedAt: new Date() },
-    );
-    this.removePendingNfcWrite(tokenId, actor.organizerUserId);
-
-    return {
-      success: true,
-      tokenId,
-      tagUid: result.tagUid,
-      ownerWallet: ticket.owner,
-      readerName: result.readerName,
-    };
-  }
-
-  async prepareNfcWrite(
-    tokenId: number,
-    actor: { tagUid: string; walletAddress?: string; organizerUserId?: number },
-  ) {
-    const normalizedUid = normalizeTagUid(actor.tagUid || '');
-    if (!normalizedUid) {
-      throw new BadRequestException('UID kartu NFC tidak valid.');
-    }
-
-    const { ticket } = await this.assertCanWriteTicketNfc(tokenId, actor);
-    const secret = this.getNfcSecret();
-    const rawText = buildNfcTagText({
-      tokenId,
-      ownerWallet: ticket.owner,
-      tagUid: normalizedUid,
-      secret,
-    });
-
-    return {
-      rawText,
-      tagUid: normalizedUid,
-      ownerWallet: ticket.owner,
-    };
-  }
-
-  async confirmNfcWrite(
-    tokenId: number,
-    actor: { tagUid: string; walletAddress?: string; organizerUserId?: number },
-  ) {
-    const normalizedUid = normalizeTagUid(actor.tagUid || '');
-    if (!normalizedUid) {
-      throw new BadRequestException('UID kartu NFC tidak valid.');
-    }
-
-    const { ticket } = await this.assertCanWriteTicketNfc(tokenId, actor);
-
-    await this.ticketCacheRepository.update(
-      { tokenId },
-      { nfcTagUid: normalizedUid, syncedAt: new Date() },
-    );
-    this.removePendingNfcWrite(tokenId, actor.organizerUserId);
-
-    return {
-      success: true,
-      tokenId,
-      tagUid: normalizedUid,
-      ownerWallet: ticket.owner,
-    };
-  }
-
   async provisionNfcHce(
     tokenId: number,
     actor: { walletAddress?: string },
   ) {
-    // Owner-only: do not pass organizerUserId so organizers cannot bypass the used-ticket guard.
-    const { ticket } = await this.assertCanWriteTicketNfc(tokenId, {
-      walletAddress: actor.walletAddress,
-    });
+    const { ticket } = await this.assertCanWriteTicketNfc(
+      tokenId,
+      actor.walletAddress,
+    );
     const activeListing = await this.resaleListingRepository.findOne({
       where: [
         { ticketCacheTokenId: tokenId, status: ResaleStatus.PENDING },
@@ -1016,14 +877,9 @@ export class TicketsService {
     }
 
     const secret = this.getNfcSecret();
-    const { tagUid, rawText, readerName } =
-      await this.nfcService.readTicketTag();
+    const { rawText, readerName } = await this.nfcService.readTicketTag();
 
-    const parsed = parseAndVerifyNfcTicketText({
-      rawText,
-      tagUid,
-      secret,
-    });
+    const parsed = parseAndVerifyNfcTicketText({ rawText, secret });
     if (!parsed) {
       throw new BadRequestException(
         'Tag NFC bukan tiket NFTix yang valid atau tanda tangan tidak cocok.',
@@ -1047,11 +903,7 @@ export class TicketsService {
     }
 
     const secret = this.getNfcSecret();
-    const parsed = parseAndVerifyNfcTicketText({
-      rawText,
-      tagUid: normalizedUid,
-      secret,
-    });
+    const parsed = parseAndVerifyNfcTicketText({ rawText, secret });
     if (!parsed) {
       throw new BadRequestException(
         'Tag NFC bukan tiket NFTix yang valid atau tanda tangan tidak cocok.',
@@ -1120,19 +972,12 @@ export class TicketsService {
             'Verifikasi KTP Wajib: Masukkan 16 digit NIK fisik pengunjung.',
           );
         }
-        const expectedProof = /^HCE[0-9A-F]{16}$/i.test(nfcTagUid)
-          ? computeNfcHceProof({
-              tokenId: dto.tokenId,
-              ownerWallet: walletTrimmed,
-              hceTagId: nfcTagUid,
-              secret: this.getNfcSecret(),
-            })
-          : computeNfcProof({
-              tokenId: dto.tokenId,
-              ownerWallet: walletTrimmed,
-              tagUid: nfcTagUid,
-              secret: this.getNfcSecret(),
-            });
+        const expectedProof = computeNfcHceProof({
+          tokenId: dto.tokenId,
+          ownerWallet: walletTrimmed,
+          hceTagId: nfcTagUid,
+          secret: this.getNfcSecret(),
+        });
         const actualBuf = Buffer.from(nfcProof.toLowerCase(), 'utf8');
         const expectedBuf = Buffer.from(expectedProof.toLowerCase(), 'utf8');
         if (
@@ -1502,20 +1347,10 @@ export class TicketsService {
         const verificationMethod = isManualMode
           ? 'Pengecekan Manual Gerbang'
           : isNfcMode
-            ? 'Tag NFC + KTP Fisik'
+            ? 'Tiket NFC di HP + KTP Fisik'
             : 'Passkey Perangkat (QR Dinamis)';
         const eventName = ticket.eventName || null;
         const categoryName = ticket.categoryName || null;
-
-        if (!isNfcMode && dto.organizerUserId) {
-          this.enqueuePendingNfcWrite(Number(dto.organizerUserId), {
-            tokenId: dto.tokenId,
-            eventName,
-            categoryName,
-            ownerName,
-            queuedAt: new Date().toISOString(),
-          });
-        }
 
         return {
           success: true,
@@ -1554,53 +1389,6 @@ export class TicketsService {
       );
     }
   }
-  getPendingNfcWrites(organizerUserId: number) {
-    return this.pendingNfcWriteQueue.get(Number(organizerUserId)) ?? [];
-  }
-
-  dismissPendingNfcWrite(organizerUserId: number, tokenId: number) {
-    this.removePendingNfcWrite(tokenId, organizerUserId);
-    return { success: true };
-  }
-
-  private enqueuePendingNfcWrite(
-    organizerUserId: number,
-    item: {
-      tokenId: number;
-      eventName: string | null;
-      categoryName: string | null;
-      ownerName: string | null;
-      queuedAt: string;
-    },
-  ) {
-    const existing = this.pendingNfcWriteQueue.get(organizerUserId) ?? [];
-    const filtered = existing.filter((x) => x.tokenId !== item.tokenId);
-    filtered.push(item);
-    this.pendingNfcWriteQueue.set(organizerUserId, filtered);
-  }
-
-  private removePendingNfcWrite(tokenId: number, organizerUserId?: number) {
-    if (organizerUserId !== undefined && organizerUserId !== null) {
-      const list = this.pendingNfcWriteQueue.get(Number(organizerUserId));
-      if (!list) return;
-      const next = list.filter((x) => x.tokenId !== tokenId);
-      if (next.length === 0) {
-        this.pendingNfcWriteQueue.delete(Number(organizerUserId));
-      } else {
-        this.pendingNfcWriteQueue.set(Number(organizerUserId), next);
-      }
-      return;
-    }
-    for (const [orgId, list] of this.pendingNfcWriteQueue.entries()) {
-      const next = list.filter((x) => x.tokenId !== tokenId);
-      if (next.length === 0) {
-        this.pendingNfcWriteQueue.delete(orgId);
-      } else {
-        this.pendingNfcWriteQueue.set(orgId, next);
-      }
-    }
-  }
-
   // Endpoint untuk mengecek status dan kepemilikan tiket on-chain (Gratis Gas)
   async getTicket(tokenId: number): Promise<{
     tokenId: number;
