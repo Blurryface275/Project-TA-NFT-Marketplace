@@ -1,5 +1,6 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, OneToMany, ManyToOne, JoinColumn } from 'typeorm';
 import { TicketCategory } from './ticket-category.entity';
+import { Organizer } from '../../organizers/entities/organizer.entity';
 
 // Status sinkronisasi event ke TicketContract (MySQL ditulis dulu, baru on-chain)
 export enum EventChainStatus {
@@ -46,6 +47,11 @@ export class Event{
 
     @Column({ name: 'organizers_id', type: 'int'})
     organizersId: number;
+
+    // RESTRICT: organizer yang masih punya event tidak bisa dihapus, supaya tiket terjual tidak ikut hilang
+    @ManyToOne(() => Organizer, { onDelete: 'RESTRICT' })
+    @JoinColumn({ name: 'organizers_id' })
+    organizer: Organizer;
 
     // Relasi One-to-Many: 1 Event memiliki banyak kategori tiket
     @OneToMany(() => TicketCategory, (cat) => cat.event)

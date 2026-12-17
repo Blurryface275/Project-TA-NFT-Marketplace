@@ -8,7 +8,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { hashNik } from '../common/nik-hash';
 import { Customer, IdentityStatus } from '../customers/entities/customer.entity';
@@ -559,7 +559,7 @@ describe('AuthService', () => {
 
       expect(manager.update).toHaveBeenCalledWith(
         Customer,
-        { id: 22 },
+        { id: 22, walletAddress: IsNull() },
         { walletAddress: '0x2222222222222222222222222222222222222222' },
       );
       expect(manager.create).toHaveBeenCalledWith(PasskeyCredential, {
@@ -603,7 +603,7 @@ describe('AuthService', () => {
       expect(manager.update).toHaveBeenNthCalledWith(
         1,
         Customer,
-        { id: 22 },
+        { id: 22, walletAddress: IsNull() },
         {
           walletAddress: '0x2222222222222222222222222222222222222222',
           identityStatus: IdentityStatus.PENDING,
@@ -616,6 +616,22 @@ describe('AuthService', () => {
         { walletAddress: null, identityStatus: IdentityStatus.FAILED },
       );
     }, 20000);
+
+    it('rejects a second wallet when the account already has one', async () => {
+      userRepository.findOne.mockResolvedValue({ id: 1, customer: { id: 22 } });
+      manager.update.mockResolvedValueOnce({ affected: 0 });
+
+      await expect(
+        service.setupWallet({
+          userId: 1,
+          walletAddress: '0x4444444444444444444444444444444444444444',
+          pubX: '1',
+          pubY: '2',
+          credentialId: 'cred-2',
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(manager.save).not.toHaveBeenCalled();
+    });
 
     it('throws NotFoundException when user or customer is missing', async () => {
       userRepository.findOne.mockResolvedValue(null);

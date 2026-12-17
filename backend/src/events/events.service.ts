@@ -585,9 +585,15 @@ export class EventsService {
         createBlockNumber = createReceipt.blockNumber.toString();
       }
 
-      const saleStartDate = event.saleStartTime
-        ? new Date(event.saleStartTime)
-        : new Date();
+      // Event reguler tidak punya jam buka: catat waktu sekarang ke MySQL dulu, lalu kirim nilai yang sama ke chain.
+      // Dibulatkan ke detik karena kolom datetime dan uint64 di kontrak tidak menyimpan milidetik.
+      if (!event.saleStartTime) {
+        event.saleStartTime = new Date(Math.floor(Date.now() / 1000) * 1000);
+        await this.eventRepository.update(event.id, {
+          saleStartTime: event.saleStartTime,
+        });
+      }
+      const saleStartDate = new Date(event.saleStartTime);
       const saleTx = await this.walletClient.writeContract({
         address: this.contractAddress,
         abi: TICKET_CONTRACT_ABI,

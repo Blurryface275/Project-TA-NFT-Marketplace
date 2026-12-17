@@ -101,8 +101,11 @@ export default function ResaleDetailClient({
               return;
             }
 
-            const pollRes = await checkOrderStatusAction(result.orderId);
-            if (pollRes.success && (pollRes.status === "paid" || pollRes.status === "sold")) {
+            // Koneksi putus dihitung satu percobaan gagal, bukan menghentikan pengecekan
+            const pollRes = await checkOrderStatusAction(result.orderId).catch(
+              () => ({ success: false }),
+            );
+            if (pollRes.success && pollRes.status === "paid") {
               clearInterval(interval);
               setStatusMsg({
                 type: "success",
@@ -140,6 +143,13 @@ export default function ResaleDetailClient({
           }, 2000);
         },
         onPending: function () {
+          // QRIS / VA dibayar di luar popup: pantau statusnya di halaman Pesanan
+          if (result.orderId) {
+            router.push(
+              `/dashboard/orders?order_id=${encodeURIComponent(result.orderId)}`,
+            );
+            return;
+          }
           setStatusMsg({
             type: "success",
             text: "Menunggu pembayaran via QRIS atau virtual account.",
@@ -153,8 +163,17 @@ export default function ResaleDetailClient({
           });
           setIsBuying(false);
         },
-        onClose: function () {
+        onClose: async function () {
+          // Pembeli bisa saja sudah membayar sebelum menutup popup: cek sekali ke Midtrans
+          const orderStatus = result.orderId
+            ? await checkOrderStatusAction(result.orderId).catch(() => null)
+            : null;
           setIsBuying(false);
+          if (orderStatus?.success && orderStatus.status !== "pending") {
+            router.push(
+              `/dashboard/orders?order_id=${encodeURIComponent(result.orderId)}`,
+            );
+          }
         },
       });
     } catch (err) {

@@ -196,8 +196,15 @@ describe('EventsService - MySQL-first create synchronization', () => {
       },
     );
     eventRepository.update.mockImplementation(
-      async (_id: number, patch: { chainStatus: EventChainStatus }) => {
-        callOrder.push(`db:status:${patch.chainStatus}`);
+      async (
+        _id: number,
+        patch: { chainStatus?: EventChainStatus; saleStartTime?: Date },
+      ) => {
+        callOrder.push(
+          patch.saleStartTime
+            ? 'db:saleStartTime'
+            : `db:status:${patch.chainStatus}`,
+        );
         return { affected: 1 };
       },
     );
@@ -244,7 +251,12 @@ describe('EventsService - MySQL-first create synchronization', () => {
     const setSaleCall = writeContractMock.mock.calls[1][0] as {
       args: [bigint, bigint];
     };
-    expect(setSaleCall.args[1]).toBeGreaterThan(0n);
+    // event reguler: nilai di MySQL harus sama dengan yang dikirim ke chain
+    const savedSaleStart = (
+      eventRepository.update.mock.calls[0] as [number, { saleStartTime: Date }]
+    )[1].saleStartTime;
+    expect(savedSaleStart.getTime()).toBe(Number(setSaleCall.args[1]) * 1000);
+    expect(res.event.saleStartTime).toEqual(savedSaleStart);
     expect(writeContractMock).toHaveBeenNthCalledWith(
       3,
       expect.objectContaining({
@@ -300,6 +312,7 @@ describe('EventsService - MySQL-first create synchronization', () => {
       'db:transaction',
       'write:createEvent',
       'receipt:0xcreateEvent',
+      'db:saleStartTime',
       'write:setSaleStartTime',
       'receipt:0xsetSaleStartTime',
       'write:addCategory',

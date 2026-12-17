@@ -22,7 +22,7 @@ import { LoginDto } from './dto/login.dto';
 import { SetupWalletDto } from './dto/setup-wallet.dto';
 
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, IsNull } from 'typeorm';
 
 import * as bcrypt from 'bcryptjs';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
@@ -272,9 +272,10 @@ export class AuthService {
 
     // 1. MySQL dulu: simpan wallet + passkey dan commit dengan identity_status PENDING
     const savedPasskey = await this.dataSource.transaction(async (manager) => {
-      await manager.update(
+      // Cek + simpan dalam satu UPDATE: dua aktivasi bersamaan tidak bisa sama-sama lolos
+      const claim = await manager.update(
         Customer,
-        { id: user.customer.id },
+        { id: user.customer.id, walletAddress: IsNull() },
         {
           walletAddress: setupWalletDto.walletAddress,
           ...(user.customer.kycRecord
@@ -282,6 +283,11 @@ export class AuthService {
             : {}),
         },
       );
+      if (!claim.affected) {
+        throw new ConflictException(
+          'Dompet akun ini sudah terdaftar. Silakan login ulang.',
+        );
+      }
 
       const passkeyCredential = manager.create(PasskeyCredential, {
         publicKeyX: setupWalletDto.pubX,

@@ -91,25 +91,10 @@ export default function FlashSaleClient({
   }, []);
 
   // Normalisasi data event dengan jadwal flash sale
-  // Untuk event yang belum memiliki saleStartTime di database, berikan jadwal drop terdekat
-  const flashSaleItems = events.map((evt, idx) => {
-    // Simulasi jadwal terukur: event pertama Live, event kedua & ketiga upcoming
-    let scheduleIso = evt.saleStartTime;
-    if (!scheduleIso) {
-      if (idx === 0) {
-        // Event 1: Sedang Berlangsung (Live)
-        scheduleIso = new Date(Date.now() - 3600000).toISOString();
-      } else if (idx === 1) {
-        // Event 2: Buka 2 jam lagi
-        scheduleIso = new Date(Date.now() + 2 * 3600000 + 15 * 60000).toISOString();
-      } else {
-        // Event lainnya: Buka besok jam 19:00
-        const tomorrow = new Date();
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        tomorrow.setHours(19, 0, 0, 0);
-        scheduleIso = tomorrow.toISOString();
-      }
-    }
+  // Event reguler juga punya saleStartTime, jadi penanda flash sale adalah saleEndTime yang terisi
+  const flashSaleItems = events.flatMap((evt) => {
+    const scheduleIso = evt.saleStartTime;
+    if (!scheduleIso || !evt.saleEndTime) return [];
 
     const remaining = calculateTimeRemaining(scheduleIso, evt.startDate);
     const prices = (evt.ticketCategories || []).map((c) => Number(c.price));
@@ -117,14 +102,14 @@ export default function FlashSaleClient({
 
     // Perhitungan status jendela waktu Flash Sale
     const nowMs = nowTimestamp;
-    const startMs = scheduleIso ? new Date(scheduleIso).getTime() : 0;
-    const endMs = evt.saleEndTime ? new Date(evt.saleEndTime).getTime() : null;
+    const startMs = new Date(scheduleIso).getTime();
+    const endMs = new Date(evt.saleEndTime).getTime();
 
-    const isUpcoming = Boolean(startMs && nowMs < startMs);
-    const isLive = Boolean(startMs && nowMs >= startMs && (!endMs || nowMs <= endMs));
-    const isSpillover = Boolean(endMs && nowMs > endMs);
+    const isUpcoming = nowMs < startMs;
+    const isLive = nowMs >= startMs && nowMs <= endMs;
+    const isSpillover = nowMs > endMs;
 
-    return {
+    return [{
       ...evt,
       scheduledTimeIso: scheduleIso,
       remaining,
@@ -132,7 +117,7 @@ export default function FlashSaleClient({
       isUpcoming,
       isLive,
       isSpillover,
-    };
+    }];
   });
 
   const filteredItems = flashSaleItems.filter((item) => {
@@ -227,6 +212,11 @@ export default function FlashSaleClient({
       </div>
 
       {/* 3. Flash Sale Cards Grid */}
+      {filteredItems.length === 0 && (
+        <p className="py-12 text-center text-sm text-[#736E65]">
+          Belum ada sesi flash sale.
+        </p>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
         {filteredItems.map((item) => {
           const isLive = item.remaining.isLive;

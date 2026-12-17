@@ -88,18 +88,21 @@ export default function OrdersList({
 
     (async () => {
       while (!stopped && Date.now() - startedAt < POLL_LIMIT_MS) {
-        const res = await checkOrderStatusAction(watchOrderId);
+        const res = await checkOrderStatusAction(watchOrderId).catch(
+          () => null,
+        );
         if (stopped) return;
-        if (!res.success) {
+        if (res?.success) {
+          applyStatus(watchOrderId, res);
+          setWatch({ status: res.status, message: res.message });
+          if (FINAL_STATUSES.includes(res.status)) return;
+        } else {
+          // Satu kegagalan tidak menghentikan pemantauan: dicoba lagi di putaran berikutnya
           setWatch({
             status: "unknown",
-            message: res.message || "Status pesanan belum bisa dicek.",
+            message: "Koneksi ke server terganggu. Status akan dicek ulang otomatis.",
           });
-          return;
         }
-        applyStatus(watchOrderId, res);
-        setWatch({ status: res.status, message: res.message });
-        if (FINAL_STATUSES.includes(res.status)) return;
         await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
       }
     })();

@@ -258,8 +258,9 @@ export default function BuyTicketCard({
   // 1. UPCOMING: Waktu sekarang belum mencapai saleStartTime
   const isFlashSaleUpcoming = Boolean(saleStartMs && now < saleStartMs);
   // 2. LIVE FLASH SALE: Sedang berada dalam rentang jendela waktu saleStartTime s/d saleEndTime
+  //    (event reguler juga punya saleStartTime, tapi saleEndTime-nya kosong)
   const isFlashSaleLive = Boolean(
-    saleStartMs && now >= saleStartMs && (!saleEndMs || now <= saleEndMs),
+    saleStartMs && saleEndMs && now >= saleStartMs && now <= saleEndMs,
   );
   // 3. SPILLOVER / PENJUALAN UMUM: Batas waktu flash sale berakhir, sisa kuota ditumpahkan ke publik
   const isSpillover = Boolean(saleEndMs && now > saleEndMs);
@@ -417,7 +418,10 @@ export default function BuyTicketCard({
                 return;
               }
 
-              const orderStatus = await checkOrderStatusAction(snapRes.orderId);
+              // Koneksi putus dihitung satu percobaan gagal, bukan menghentikan pengecekan
+              const orderStatus = await checkOrderStatusAction(
+                snapRes.orderId,
+              ).catch(() => ({ success: false }));
 
               if (orderStatus.success && orderStatus.status === "paid") {
                 clearInterval(interval);
@@ -455,7 +459,7 @@ export default function BuyTicketCard({
                     orderStatus.message ||
                     (orderStatus.status === "refunded"
                       ? "Transaksi Gagal — Dana Anda telah dikembalikan otomatis."
-                      : "Transaksi Gagal — Pembayaran dibatalkan atau pengembalian dana diproses manual."),
+                      : "Transaksi Gagal — Pembayaran tidak berhasil."),
                 });
                 setIsLoading(false);
                 return;
@@ -508,9 +512,20 @@ export default function BuyTicketCard({
             });
             setIsLoading(false);
           },
-          onClose: function () {
+          onClose: async function () {
             console.log("[SNAP] Checkout closed by user");
+            // Pembeli bisa saja sudah membayar sebelum menutup popup: cek sekali ke Midtrans
+            const orderId = snapRes.orderId;
+            const orderStatus = orderId
+              ? await checkOrderStatusAction(orderId).catch(() => null)
+              : null;
             setIsLoading(false);
+            if (orderId && orderStatus?.success && orderStatus.status !== "pending") {
+              pendingSnapRef.current = null;
+              router.push(
+                `/dashboard/orders?order_id=${encodeURIComponent(orderId)}`,
+              );
+            }
           },
         });
       } catch (snapErr) {
