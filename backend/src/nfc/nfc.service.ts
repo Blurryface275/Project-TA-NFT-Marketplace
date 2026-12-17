@@ -158,17 +158,18 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
   }
 
   registerReader(reader: NfcReaderLike): void {
-    reader.autoProcessing = true;
+    // Mode otomatis nfc-pcsc menolak HP (ISO 14443-4) sebelum event 'card', jadi UID dibaca sendiri.
+    reader.autoProcessing = false;
+    let presentCard: NfcCardLike | null = null;
     this.readers.set(reader.name, reader);
     this.logger.log(`Reader NFC terdeteksi: ${reader.name}`);
 
-    reader.on('card', (card: NfcCardLike) => {
-      const uid = normalizeTagUid(card?.uid ?? '');
+    const registerTap = (card: NfcCardLike, uid: string) => {
       const tap: NfcTapTarget = {
         uid,
         readerName: reader.name,
         reader,
-        card,
+        card: { ...card, uid },
       };
       this.activeCards.set(reader.name, tap);
 
@@ -179,9 +180,22 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
           waiter.resolve(tap);
         }
       }
+    };
+
+    reader.on('card', (card: NfcCardLike) => {
+      presentCard = card;
+      if (card?.uid !== undefined) {
+        registerTap(card, normalizeTagUid(card.uid));
+        return;
+      }
+      void this.readCardUid(reader).then((uid) => {
+        // Kartu bisa sudah diangkat selama UID dibaca
+        if (presentCard === card) registerTap(card, uid);
+      });
     });
 
     reader.on('card.off', () => {
+      presentCard = null;
       this.activeCards.delete(reader.name);
     });
 
@@ -192,10 +206,30 @@ export class NfcService implements OnModuleInit, OnModuleDestroy {
     });
 
     reader.on('end', () => {
+      presentCard = null;
       this.activeCards.delete(reader.name);
       this.readers.delete(reader.name);
       this.logger.log(`Reader NFC dilepas: ${reader.name}`);
     });
+  }
+
+  // UID kosong tetap diteruskan: tiket di HP (HCE) tidak memerlukan UID fisik.
+  private async readCardUid(reader: NfcReaderLike): Promise<string> {
+    try {
+      const response = await reader.transmit!(
+        Buffer.from('FFCA000000', 'hex'),
+        12,
+      );
+      if (response.length > 2 && response.readUInt16BE(response.length - 2) === 0x9000) {
+        return normalizeTagUid(response.subarray(0, -2).toString('hex'));
+      }
+      this.logger.warn(`UID kartu di ${reader.name} tidak terbaca.`);
+    } catch (err) {
+      this.logger.warn(
+        `Gagal membaca UID kartu di ${reader.name}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    return '';
   }
 
   getStatus(): {
